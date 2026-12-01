@@ -29,14 +29,13 @@ package io.github.astrapi69.lethenon;
  * {@link CanonicalEncoding#encodeChain} writes a chain of one, in hexadecimal (#104)
  * <p>
  * Monero fixes its genesis in the code the same way, as {@code GENESIS_TX} and
- * {@code GENESIS_NONCE} ({@code src/cryptonote_config.h:239-240}). {@link ConsensusRules} checks
- * an anchor when it is built; {@code lethenon genesis} prints the bytes of a candidate.
+ * {@code GENESIS_NONCE} ({@code src/cryptonote_config.h:239-240}). {@link ConsensusRules} checks an
+ * anchor when it is built; {@code lethenon genesis} prints the bytes of a candidate.
  *
  * @param chainIdentifier
  *            the chain the block starts
  * @param canonicalHex
  *            the block's canonical bytes, hexadecimal
  */
-public record GenesisAnchor(String chainIdentifier, String canonicalHex)
-{
+public record GenesisAnchor(String chainIdentifier, String canonicalHex) {
 }

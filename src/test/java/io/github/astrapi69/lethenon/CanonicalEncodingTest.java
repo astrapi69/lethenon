@@ -56,14 +56,15 @@ class CanonicalEncodingTest
 
 	private static TransactionBody aStealthTransfer()
 	{
-		return aTransferTo(new Destination(AddressScheme.STEALTH_V1, Bytes.of(new byte[] { 4, 5, 6 }),
-			Bytes.of(new byte[] { 7, 8, 9 }), 200));
+		return aTransferTo(new Destination(AddressScheme.STEALTH_V1,
+			Bytes.of(new byte[] { 4, 5, 6 }), Bytes.of(new byte[] { 7, 8, 9 }), 200));
 	}
 
 	private static TransactionBody aTransferTo(final Destination recipient)
 	{
 		return new TransactionBody(Chain.IDENTIFIER, 7L, Bytes.of(new byte[] { 1, 2, 3 }),
-			recipient, Amount.ofLeth(12L), Amount.ofLethe(500L), "no permanent record about people");
+			recipient, Amount.ofLeth(12L), Amount.ofLethe(500L),
+			"no permanent record about people");
 	}
 
 	private static TransactionBody withRecipient(final TransactionBody body,

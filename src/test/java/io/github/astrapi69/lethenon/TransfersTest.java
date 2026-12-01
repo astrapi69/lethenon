@@ -67,8 +67,8 @@ class TransfersTest
 		waiting.add(Transfers.prepare(sender, SignatureSuite.ED25519, chain, waiting, SOMEONE,
 			Amount.ofLeth(3L), Amount.ZERO, "first"));
 
-		SignedTransaction second = Transfers.prepare(sender, SignatureSuite.ED25519, chain,
-			waiting, SOMEONE, Amount.ofLeth(4L), Amount.ZERO, "second");
+		SignedTransaction second = Transfers.prepare(sender, SignatureSuite.ED25519, chain, waiting,
+			SOMEONE, Amount.ofLeth(4L), Amount.ZERO, "second");
 
 		assertEquals(1L, second.body().nonce());
 	}
@@ -77,8 +77,9 @@ class TransfersTest
 	void whatTheWaitingTransfersSpendIsNotAvailableAgain()
 	{
 		Amount holding = Replay.verify(chain).finalState().balanceOf(account);
-		List<SignedTransaction> waiting = List.of(Transfers.prepare(sender, SignatureSuite.ED25519,
-			chain, List.of(), SOMEONE, holding.minus(Amount.ofLeth(1L)), Amount.ZERO, "almost all"));
+		List<SignedTransaction> waiting = List
+			.of(Transfers.prepare(sender, SignatureSuite.ED25519, chain, List.of(), SOMEONE,
+				holding.minus(Amount.ofLeth(1L)), Amount.ZERO, "almost all"));
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 			() -> Transfers.prepare(sender, SignatureSuite.ED25519, chain, waiting, SOMEONE,
@@ -101,13 +102,14 @@ class TransfersTest
 	@Test
 	void aChainThatDoesNotVerifyPreparesNothing()
 	{
-		List<BlockBody> tampered = new ArrayList<>(TestChains.chainWith(account,
-			Transfers.prepare(sender, SignatureSuite.ED25519, chain, List.of(), SOMEONE,
-				Amount.ofLeth(1L), Amount.ZERO, "in a block")));
+		List<BlockBody> tampered = new ArrayList<>(
+			TestChains.chainWith(account, Transfers.prepare(sender, SignatureSuite.ED25519, chain,
+				List.of(), SOMEONE, Amount.ofLeth(1L), Amount.ZERO, "in a block")));
 		BlockBody last = tampered.getLast();
-		tampered.set(1, new BlockBody(last.chainIdentifier(), last.height(), Bytes.of(new byte[32]),
-			last.beneficiary(), last.transactions(), last.timestamp(), last.difficulty(),
-			last.pun()));
+		tampered.set(1,
+			new BlockBody(last.chainIdentifier(), last.height(), Bytes.of(new byte[32]),
+				last.beneficiary(), last.transactions(), last.timestamp(), last.difficulty(),
+				last.pun()));
 
 		assertThrows(ChainRejected.class, () -> Transfers.prepare(sender, SignatureSuite.ED25519,
 			tampered, List.of(), SOMEONE, Amount.ofLeth(1L), Amount.ZERO, "on a broken chain"));

@@ -97,9 +97,10 @@ class LargeBlocksTest
 		Bytes classical = holder.spendKey(SignatureSuite.ED25519);
 		Bytes postQuantum = holder.spendKey(SignatureSuite.ML_DSA_65);
 		Destination someone = Destination.direct(Bytes.of(new byte[] { 7 }));
-		SignedTransaction funding = holder.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L,
-			classical, Destination.direct(postQuantum), Amount.ofLeth(1_000L), Amount.ZERO,
-			"funding"), SignatureSuite.ED25519);
+		SignedTransaction funding = holder.sign(
+			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, classical,
+				Destination.direct(postQuantum), Amount.ofLeth(1_000L), Amount.ZERO, "funding"),
+			SignatureSuite.ED25519);
 		List<BlockBody> chain = extended(genesis, MINER, List.of(funding));
 		long nonce = 0L;
 		for (int block = 0; block < LARGE_BLOCKS; block++)
@@ -107,9 +108,9 @@ class LargeBlocksTest
 			List<SignedTransaction> transfers = new ArrayList<>();
 			for (int index = 0; index < TRANSFERS_PER_BLOCK; index++)
 			{
-				transfers.add(holder.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce++,
-					postQuantum, someone, Amount.ofLethe(1L), Amount.ZERO, ""),
-					SignatureSuite.ML_DSA_65));
+				transfers.add(
+					holder.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce++, postQuantum,
+						someone, Amount.ofLethe(1L), Amount.ZERO, ""), SignatureSuite.ML_DSA_65));
 			}
 			chain = extended(chain, MINER, transfers);
 		}

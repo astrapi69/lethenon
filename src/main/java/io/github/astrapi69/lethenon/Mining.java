@@ -61,8 +61,7 @@ public final class Mining
 	 * @param waiting
 	 *            the transfers to carry, in the order they wait; the block carries the longest
 	 *            prefix that fits the chain's size limit. Ignored for the genesis block, which
-	 *            carries the
-	 *            allocation instead
+	 *            carries the allocation instead
 	 * @param pun
 	 *            the words mining starts from
 	 * @param now
@@ -92,8 +91,7 @@ public final class Mining
 	 * @param waiting
 	 *            the transfers to carry, in the order they wait; the block carries the longest
 	 *            prefix that fits the chain's size limit. Ignored for the genesis block, which
-	 *            carries the
-	 *            allocation instead
+	 *            carries the allocation instead
 	 * @param pun
 	 *            the words mining starts from
 	 * @param now
@@ -113,8 +111,9 @@ public final class Mining
 		}
 		if (!Chain.isKnown(chainIdentifier))
 		{
-			throw new IllegalArgumentException("'" + chainIdentifier + "' names no chain; there are '"
-				+ Chain.IDENTIFIER + "' and '" + Chain.TEST_IDENTIFIER + "'");
+			throw new IllegalArgumentException(
+				"'" + chainIdentifier + "' names no chain; there are '" + Chain.IDENTIFIER
+					+ "' and '" + Chain.TEST_IDENTIFIER + "'");
 		}
 		if (!chain.isEmpty() && !chainIdentifier.equals(chain.getFirst().chainIdentifier()))
 		{
@@ -146,8 +145,7 @@ public final class Mining
 	private static List<SignedTransaction> fitting(final BlockBody empty,
 		final List<SignedTransaction> waiting)
 	{
-		Optional<BlockLimits> limits = ConsensusRules.LETHENON
-			.limitsFor(empty.chainIdentifier());
+		Optional<BlockLimits> limits = ConsensusRules.LETHENON.limitsFor(empty.chainIdentifier());
 		if (limits.isEmpty())
 		{
 			return waiting;
@@ -156,14 +154,13 @@ public final class Mining
 	}
 
 	/**
-	 * The longest prefix of the waiting transfers that keeps the block within the given size,
-	 * with room for what mining adds to the pun
+	 * The longest prefix of the waiting transfers that keeps the block within the given size, with
+	 * room for what mining adds to the pun
 	 */
 	static List<SignedTransaction> fitting(final BlockBody empty,
 		final List<SignedTransaction> waiting, final int maximumBytes)
 	{
-		long room = (long)maximumBytes - CanonicalEncoding.blockSize(empty)
-			- MINING_SUFFIX_BYTES;
+		long room = (long)maximumBytes - CanonicalEncoding.blockSize(empty) - MINING_SUFFIX_BYTES;
 		int carried = 0;
 		for (SignedTransaction transfer : waiting)
 		{

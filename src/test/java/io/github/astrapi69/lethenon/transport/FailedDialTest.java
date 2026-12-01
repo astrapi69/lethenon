@@ -52,12 +52,12 @@ import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.Wallet;
 
 /**
- * What a node does with a learnt address whose dial fails (ADR 0003, #278, #296): the address
- * stays in the book and waits, and the node fills its slots from the others. The failures are
- * made, not hoped for: nodes the hub has already been connected to are closed before the newcomer
- * dials them, so their ports refuse the connection. The others connect to the hub one after the
- * other, which fixes the order the hub passes their addresses on in, and with it the order the
- * newcomer dials them in.
+ * What a node does with a learnt address whose dial fails (ADR 0003, #278, #296): the address stays
+ * in the book and waits, and the node fills its slots from the others. The failures are made, not
+ * hoped for: nodes the hub has already been connected to are closed before the newcomer dials them,
+ * so their ports refuse the connection. The others connect to the hub one after the other, which
+ * fixes the order the hub passes their addresses on in, and with it the order the newcomer dials
+ * them in.
  */
 class FailedDialTest
 {
@@ -92,15 +92,18 @@ class FailedDialTest
 				() -> notConnected(newcomer) == 1);
 			// the open node counts as a peer before its address leaves the addresses heard of
 			// (#325): wait until the book has settled, not only until the peers stand
-			await(() -> "the open node connected and confirmed; peers " + newcomer.peers().size()
-				+ ", heard of " + newcomer.heardOf(),
+			await(
+				() -> "the open node connected and confirmed; peers " + newcomer.peers().size()
+					+ ", heard of " + newcomer.heardOf(),
 				() -> newcomer.peers().size() == 2 && newcomer.heardOf().size() == 1);
 			assertEquals(newcomer.waitingAddresses(), newcomer.heardOf(),
 				() -> "the refused address is not heard of, or does not wait; refusals "
 					+ newcomer.refusals());
 			assertEquals(1, newcomer.heardOf().size(), () -> "heard of " + newcomer.heardOf());
-			assertTrue(newcomer.refusals().stream().anyMatch(refusal -> refusal.contains(NOT_CONNECTED)
-				&& refusal.contains("it waits 60 s before the next attempt (1 counted failure)")),
+			assertTrue(
+				newcomer.refusals().stream()
+					.anyMatch(refusal -> refusal.contains(NOT_CONNECTED) && refusal
+						.contains("it waits 60 s before the next attempt (1 counted failure)")),
 				() -> "no refusal names the wait: " + newcomer.refusals());
 		}
 		finally
@@ -132,12 +135,14 @@ class FailedDialTest
 				() -> notConnected(newcomer) == 3);
 			// a peer counts before its address leaves the addresses heard of (#325): wait until
 			// the book has settled; the three refused addresses stay heard of, so three is the end
-			await(() -> "the newcomer full and its book settled; peers " + newcomer.peers().size()
-				+ ", heard of " + newcomer.heardOf() + ", refusals " + newcomer.refusals(),
+			await(
+				() -> "the newcomer full and its book settled; peers " + newcomer.peers().size()
+					+ ", heard of " + newcomer.heardOf() + ", refusals " + newcomer.refusals(),
 				() -> newcomer.peers().size() == Node.MAXIMUM_OUTGOING
 					&& newcomer.heardOf().size() == 3);
 			assertTrue(newcomer.waitingAddresses().containsAll(newcomer.heardOf()),
-				() -> "heard of " + newcomer.heardOf() + ", waiting " + newcomer.waitingAddresses());
+				() -> "heard of " + newcomer.heardOf() + ", waiting "
+					+ newcomer.waitingAddresses());
 		}
 		finally
 		{
@@ -169,16 +174,18 @@ class FailedDialTest
 			{
 				await("the address confirmed at the hub", () -> hub.peers().size() == 1);
 				newcomer.connect("127.0.0.1", hubPort);
-				await(() -> "the newcomer in its handshake with " + address + "; refusals "
-					+ newcomer.refusals(),
+				await(
+					() -> "the newcomer in its handshake with " + address + "; refusals "
+						+ newcomer.refusals(),
 					() -> !held.isEmpty() && newcomer.handshakingAddresses().contains(address));
 
 				Optional<List<PeerAddress>> waitingWhenItLeft = leftItsHandshakeWhileTheBookWasHeld(
 					addressBookOf(newcomer, false), held.get(0), address,
 					newcomer::handshakingAddresses, newcomer::waitingAddresses);
 
-				await(() -> "the failure recorded; waiting " + newcomer.waitingAddresses()
-					+ ", refusals " + newcomer.refusals(),
+				await(
+					() -> "the failure recorded; waiting " + newcomer.waitingAddresses()
+						+ ", refusals " + newcomer.refusals(),
 					() -> !newcomer.handshakingAddresses().contains(address)
 						&& newcomer.waitingAddresses().contains(address));
 				assertEquals(Optional.empty(), waitingWhenItLeft,
@@ -216,16 +223,19 @@ class FailedDialTest
 			try (Socket announcing = announcedAtTheHub(genesis, hubPort, address.port()))
 			{
 				newcomer.connect("127.0.0.1", hubPort);
-				await(() -> "the newcomer in its handshake with " + address + "; refusals "
-					+ newcomer.refusals(),
+				await(
+					() -> "the newcomer in its handshake with " + address + "; refusals "
+						+ newcomer.refusals(),
 					() -> !held.isEmpty() && newcomer.handshakingAddresses().contains(address));
 
 				List<PeerAddress> heardOfWhenItStood;
 				synchronized (addressBookOf(newcomer, false))
 				{
 					sayHello(held.get(0), address.port());
-					await(() -> "the dialled peer admitted; peers " + newcomer.peers().size()
-						+ ", refusals " + newcomer.refusals(), () -> newcomer.peers().size() == 2);
+					await(
+						() -> "the dialled peer admitted; peers " + newcomer.peers().size()
+							+ ", refusals " + newcomer.refusals(),
+						() -> newcomer.peers().size() == 2);
 					heardOfWhenItStood = newcomer.heardOf();
 				}
 

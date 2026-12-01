@@ -70,8 +70,8 @@ class TestNetworkSeedsOnTheCommandLineTest extends AbstractCliTest
 		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
 		assertEquals(0, run(password, "mine", "--testnet", "--chain", servedFile.toString(),
 			"--wallet", wallet), err);
-		assertEquals(0, run(password, "mine", "--chain", servedFile.toString(), "--wallet",
-			wallet), err);
+		assertEquals(0, run(password, "mine", "--chain", servedFile.toString(), "--wallet", wallet),
+			err);
 		served = new ChainFile(servedFile).require();
 	}
 
@@ -85,11 +85,12 @@ class TestNetworkSeedsOnTheCommandLineTest extends AbstractCliTest
 		{
 			socks.route(seed.host(), seed.port(), stand.listen(0));
 
-			assertEquals(0, run("", "node", "--chain", empty.toString(), "--listen", "0",
-				"--proxy", socks.address().toString(), "--for", "2"), err);
+			assertEquals(0, run("", "node", "--chain", empty.toString(), "--listen", "0", "--proxy",
+				socks.address().toString(), "--for", "2"), err);
 
-			assertTrue(socks.requests().stream().anyMatch(
-				request -> request.host().equals(seed.host()) && request.port() == seed.port()),
+			assertTrue(
+				socks.requests().stream().anyMatch(
+					request -> request.host().equals(seed.host()) && request.port() == seed.port()),
 				socks.requests().toString());
 		}
 		assertEquals(served, new ChainFile(empty).require());

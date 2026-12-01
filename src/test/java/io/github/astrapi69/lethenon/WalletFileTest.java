@@ -62,7 +62,8 @@ class WalletFileTest
 		.toCharArray();
 
 	/** The password of the wallet 0.1.0 wrote; it protects synthetic entropy and nothing else */
-	private static final char[] PASSWORD_OF_THE_010_WALLET = "wallet written by 0.1.0".toCharArray();
+	private static final char[] PASSWORD_OF_THE_010_WALLET = "wallet written by 0.1.0"
+		.toCharArray();
 
 	@TempDir
 	Path directory;
@@ -158,8 +159,8 @@ class WalletFileTest
 	}
 
 	/**
-	 * A wallet 0.1.0 wrote is in the MCRYPT layout, and lethenon never writes a wallet file over
-	 * an existing one - so that wallet stays in that layout for good, and has to keep opening. The
+	 * A wallet 0.1.0 wrote is in the MCRYPT layout, and lethenon never writes a wallet file over an
+	 * existing one - so that wallet stays in that layout for good, and has to keep opening. The
 	 * file is the release's own output, see src/test/resources/wallet/README.md
 	 */
 	@Test
@@ -197,8 +198,8 @@ class WalletFileTest
 	void somethingElseInTheEnvelopeUnderTheWalletMarker_isRefusedAsNotAWallet() throws Exception
 	{
 		Path file = directory.resolve("other.lethwf");
-		Files.write(file, PassphraseEnvelope.encrypt(WalletFile.FILE_MAGIC, new byte[37],
-			password.clone()));
+		Files.write(file,
+			PassphraseEnvelope.encrypt(WalletFile.FILE_MAGIC, new byte[37], password.clone()));
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 			() -> WalletFile.read(file, password.clone()));
@@ -214,8 +215,8 @@ class WalletFileTest
 	}
 
 	/**
-	 * Keeps every buffer handed out, and a copy of it as it was then: the copy shows the buffer held
-	 * a secret, the buffer itself shows whether it still does
+	 * Keeps every buffer handed out, and a copy of it as it was then: the copy shows the buffer
+	 * held a secret, the buffer itself shows whether it still does
 	 */
 	private static final class Buffers implements Consumer<byte[]>
 	{
@@ -267,7 +268,8 @@ class WalletFileTest
 
 		Wallet read = WalletFile.read(file, password.clone(), buffers);
 
-		assertArrayEquals(original.entropy(), read.entropy(), "the wallet read is the wallet written");
+		assertArrayEquals(original.entropy(), read.entropy(),
+			"the wallet read is the wallet written");
 		buffers.assertEachHeldASecretAndIsZeroNow(1);
 	}
 
@@ -278,7 +280,8 @@ class WalletFileTest
 	{
 		Buffers buffers = new Buffers();
 
-		WalletFile.read(copyOf010Wallet(copyDirectory), PASSWORD_OF_THE_010_WALLET.clone(), buffers);
+		WalletFile.read(copyOf010Wallet(copyDirectory), PASSWORD_OF_THE_010_WALLET.clone(),
+			buffers);
 
 		buffers.assertEachHeldASecretAndIsZeroNow(1);
 	}
@@ -290,8 +293,8 @@ class WalletFileTest
 		Path file = directory.resolve("other.lethwf");
 		byte[] notAWallet = new byte[37];
 		java.util.Arrays.fill(notAWallet, (byte)7);
-		Files.write(file, PassphraseEnvelope.encrypt(WalletFile.FILE_MAGIC, notAWallet,
-			password.clone()));
+		Files.write(file,
+			PassphraseEnvelope.encrypt(WalletFile.FILE_MAGIC, notAWallet, password.clone()));
 		Buffers buffers = new Buffers();
 
 		assertThrows(IllegalArgumentException.class,
@@ -303,7 +306,8 @@ class WalletFileTest
 	private static Path copyOf010Wallet(final Path directory) throws Exception
 	{
 		Path copy = directory.resolve("written-by-0.1.0.lethw");
-		try (var source = WalletFileTest.class.getResourceAsStream("/wallet/written-by-0.1.0.lethw"))
+		try (
+			var source = WalletFileTest.class.getResourceAsStream("/wallet/written-by-0.1.0.lethw"))
 		{
 			Files.copy(source, copy);
 		}

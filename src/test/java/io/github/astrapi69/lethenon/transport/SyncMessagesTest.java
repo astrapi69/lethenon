@@ -45,8 +45,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.astrapi69.lethenon.Bytes;
 
 /**
- * The payloads of GET_CHAIN, CHAIN and GET_BLOCKS: their shape, and the bounds a peer cannot
- * exceed
+ * The payloads of GET_CHAIN, CHAIN and GET_BLOCKS: their shape, and the bounds a peer cannot exceed
  */
 class SyncMessagesTest
 {
@@ -86,8 +85,9 @@ class SyncMessagesTest
 		List<Long> heights = Locator.of(hashes(100)).hashes().stream()
 			.map(SyncMessagesTest::heightOf).toList();
 
-		assertEquals(List.of(99L, 98L, 97L, 96L, 95L, 94L, 93L, 92L, 91L, 90L, 88L, 84L, 76L, 60L,
-			28L, 0L), heights);
+		assertEquals(
+			List.of(99L, 98L, 97L, 96L, 95L, 94L, 93L, 92L, 91L, 90L, 88L, 84L, 76L, 60L, 28L, 0L),
+			heights);
 	}
 
 	@Test

@@ -45,18 +45,18 @@ import io.github.astrapi69.lethenon.Bytes;
 /**
  * What a node's ports do once {@link Node#close()} has returned (#325). A listener whose accept
  * runs on a virtual thread is not closed when ServerSocket.close() returns: the JDK finishes the
- * close on the accepting thread, and until that thread has run, the port completes handshakes
- * into its backlog and resets them afterwards. A dial right after close() then reads "Connection
- * reset" instead of being refused, which is how FailedDialTest failed under load: the ports of
- * the nodes it closed took the newcomer's dials
+ * close on the accepting thread, and until that thread has run, the port completes handshakes into
+ * its backlog and resets them afterwards. A dial right after close() then reads "Connection reset"
+ * instead of being refused, which is how FailedDialTest failed under load: the ports of the nodes
+ * it closed took the newcomer's dials
  */
 class ClosedNodeTest
 {
 
 	private static final int DIALS = 40;
 
-	private static final PeerAddress ONION = PeerAddress.parse(
-		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.onion:18484");
+	private static final PeerAddress ONION = PeerAddress
+		.parse("cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.onion:18484");
 
 	private final List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 }));
 
@@ -67,8 +67,7 @@ class ClosedNodeTest
 	}
 
 	/** The node's two listeners, by name */
-	record Port(String name, Listener listener)
-	{
+	record Port(String name, Listener listener) {
 		@Override
 		public String toString()
 		{
@@ -79,9 +78,9 @@ class ClosedNodeTest
 	static Stream<Port> ports()
 	{
 		return Stream.of(new Port("the clearnet port", node -> node.listen(0)),
-			new Port("the onion service's port", node -> node
-				.anonymityZone(Outbound.through(new PeerAddress("127.0.0.1", 1)), 2)
-				.listenAnonymously(ONION, 0, 16)));
+			new Port("the onion service's port",
+				node -> node.anonymityZone(Outbound.through(new PeerAddress("127.0.0.1", 1)), 2)
+					.listenAnonymously(ONION, 0, 16)));
 	}
 
 	/**

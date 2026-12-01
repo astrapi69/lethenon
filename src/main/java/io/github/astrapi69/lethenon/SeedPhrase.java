@@ -52,9 +52,9 @@ import javax.crypto.spec.PBEKeySpec;
  * makes that checkable. Nothing here is a primitive: SHA-256 is the chain's own digest, PBKDF2 is
  * the platform's. The family has no seed phrase.
  * <p>
- * The word list is the BIP-39 English list, carried as a resource and checked against its
- * published SHA-256 before it is used. A list that was altered - one word, one line ending - would
- * turn every phrase into a different wallet, so it fails closed instead.
+ * The word list is the BIP-39 English list, carried as a resource and checked against its published
+ * SHA-256 before it is used. A list that was altered - one word, one line ending - would turn every
+ * phrase into a different wallet, so it fails closed instead.
  *
  * @see <a href="https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki">BIP-39</a>
  */
@@ -62,12 +62,10 @@ public final class SeedPhrase
 {
 
 	/** The SHA-256 of the English word list as BIP-39 publishes it */
-	static final String WORD_LIST_SHA_256 =
-		"2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda";
+	static final String WORD_LIST_SHA_256 = "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda";
 
 	/**
-	 * PBKDF2 over HMAC-SHA512. A literal because crypt-api names no PBKDF2 factory
-	 * (crypt-api#15)
+	 * PBKDF2 over HMAC-SHA512. A literal because crypt-api names no PBKDF2 factory (crypt-api#15)
 	 */
 	private static final String KEY_STRETCHING = "PBKDF2WithHmacSHA512";
 
@@ -185,10 +183,10 @@ public final class SeedPhrase
 	/**
 	 * The words of a phrase as somebody typed or pasted it: any whitespace between them, the
 	 * non-breaking space and every other Unicode space separator included, and commas; a number in
-	 * front of a word, as a backup sheet numbers it ({@code 1.}, {@code 1)}, {@code 01},
-	 * {@code 1:} or bare), is dropped; any case (#286). No word of the list holds a digit or a
-	 * comma, so nothing of a word is lost; what is left that is no word is refused later, as an
-	 * unknown word or a wrong count
+	 * front of a word, as a backup sheet numbers it ({@code 1.}, {@code 1)}, {@code 01}, {@code 1:}
+	 * or bare), is dropped; any case (#286). No word of the list holds a digit or a comma, so
+	 * nothing of a word is lost; what is left that is no word is refused later, as an unknown word
+	 * or a wrong count
 	 *
 	 * @param phrase
 	 *            the phrase
@@ -249,8 +247,8 @@ public final class SeedPhrase
 	}
 
 	/**
-	 * The 64 byte seed of BIP-39: PBKDF2-HMAC-SHA512 over the words, salted with "mnemonic" and
-	 * the passphrase, 2048 rounds, both in Unicode NFKD
+	 * The 64 byte seed of BIP-39: PBKDF2-HMAC-SHA512 over the words, salted with "mnemonic" and the
+	 * passphrase, 2048 rounds, both in Unicode NFKD
 	 *
 	 * @param words
 	 *            the phrase
@@ -325,8 +323,7 @@ public final class SeedPhrase
 		if (!WORD_LIST_SHA_256.equals(digest))
 		{
 			throw new IllegalStateException("the BIP-39 word list has SHA-256 " + digest
-				+ " instead of " + WORD_LIST_SHA_256
-				+ "; every phrase would name another wallet");
+				+ " instead of " + WORD_LIST_SHA_256 + "; every phrase would name another wallet");
 		}
 		return List.of(new String(content, StandardCharsets.UTF_8).strip().split("\n"));
 	}

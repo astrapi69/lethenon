@@ -75,7 +75,8 @@ class AddressTextTest
 		Bytes account = SAMPLE.spendKey(SignatureSuite.withIdentifier(suite));
 		for (String chain : List.of(Chain.IDENTIFIER, Chain.TEST_IDENTIFIER))
 		{
-			assertEquals(account, AddressText.account(AddressText.ofAccount(account, chain), chain));
+			assertEquals(account,
+				AddressText.account(AddressText.ofAccount(account, chain), chain));
 		}
 	}
 
@@ -225,17 +226,18 @@ class AddressTextTest
 	@DisplayName("a published address and the address of an account are not taken for each other")
 	void theTwoKinds_areNotTakenForEachOther()
 	{
-		IllegalArgumentException accountAsPublished = assertThrows(
-			IllegalArgumentException.class, () -> AddressText
-				.published(AddressText.ofAccount(ACCOUNT, Chain.IDENTIFIER), Chain.IDENTIFIER));
-		IllegalArgumentException publishedAsAccount = assertThrows(
-			IllegalArgumentException.class, () -> AddressText
-				.account(AddressText.of(ADDRESS, Chain.IDENTIFIER), Chain.IDENTIFIER));
+		IllegalArgumentException accountAsPublished = assertThrows(IllegalArgumentException.class,
+			() -> AddressText.published(AddressText.ofAccount(ACCOUNT, Chain.IDENTIFIER),
+				Chain.IDENTIFIER));
+		IllegalArgumentException publishedAsAccount = assertThrows(IllegalArgumentException.class,
+			() -> AddressText.account(AddressText.of(ADDRESS, Chain.IDENTIFIER), Chain.IDENTIFIER));
 
-		assertEquals("this is the address of an account (3 parts), not a published address "
-			+ "(4 parts)", accountAsPublished.getMessage());
-		assertEquals("this is a published address (4 parts), not the address of an account "
-			+ "(3 parts)", publishedAsAccount.getMessage());
+		assertEquals(
+			"this is the address of an account (3 parts), not a published address " + "(4 parts)",
+			accountAsPublished.getMessage());
+		assertEquals(
+			"this is a published address (4 parts), not the address of an account " + "(3 parts)",
+			publishedAsAccount.getMessage());
 	}
 
 	@Test
@@ -368,8 +370,8 @@ class AddressTextTest
 			{
 				grouped.append(written, start, Math.min(start + 4, written.length())).append(' ');
 			}
-			for (String text : List.of(written.toUpperCase(Locale.ROOT),
-				grouped.toString(), written.substring(0, 30) + "\t" + written.substring(30),
+			for (String text : List.of(written.toUpperCase(Locale.ROOT), grouped.toString(),
+				written.substring(0, 30) + "\t" + written.substring(30),
 				written.substring(0, 50) + "\r\n" + written.substring(50),
 				"  \t" + written + "\r\n", "\n" + grouped.toString().toUpperCase(Locale.ROOT)))
 			{
@@ -392,8 +394,9 @@ class AddressTextTest
 			IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 				() -> AddressText.published(text, Chain.TEST_IDENTIFIER));
 
-			assertEquals(String.format("position %d holds U+%04X, and an address holds no such "
-				+ "character", index + 1, codePoint), refused.getMessage());
+			assertEquals(String.format(
+				"position %d holds U+%04X, and an address holds no such " + "character", index + 1,
+				codePoint), refused.getMessage());
 		}
 	}
 
@@ -424,8 +427,9 @@ class AddressTextTest
 	@DisplayName("a recorded address and PublishedAddress.parse normalise as the recipient readers do")
 	void theRecordedReader_normalisesTheSameWay()
 	{
-		String grouped = " " + AddressText.of(ADDRESS, Chain.IDENTIFIER).toUpperCase(Locale.ROOT)
-			.replace(":", " : ") + "\n";
+		String grouped = " "
+			+ AddressText.of(ADDRESS, Chain.IDENTIFIER).toUpperCase(Locale.ROOT).replace(":", " : ")
+			+ "\n";
 
 		assertEquals(ADDRESS, AddressText.recorded(grouped));
 		assertEquals(ADDRESS, PublishedAddress.parse(grouped));

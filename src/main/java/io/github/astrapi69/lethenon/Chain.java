@@ -41,15 +41,16 @@ import java.util.Optional;
  * (#133), an anchored genesis block for the main chain - they are {@code lethenon-2} and
  * {@code lethenon-test-2} (lethenon#137). The identifiers before them, {@code lethenon-1} and
  * {@code lethenon-test-1}, are retired: a version before 0.3.0 read a chain of 0.3.0 without a word
- * and computed other balances, and a version of the new rules would do the same with an old chain. An identifier is
- * the one thing every version checks first, so a new one makes both sides refuse instead.
+ * and computed other balances, and a version of the new rules would do the same with an old chain.
+ * An identifier is the one thing every version checks first, so a new one makes both sides refuse
+ * instead.
  */
 public final class Chain
 {
 
 	/**
-	 * The identifier of the main chain under the rules from lethenon 0.4.0 on (#137), which goes into
-	 * every signature made for it
+	 * The identifier of the main chain under the rules from lethenon 0.4.0 on (#137), which goes
+	 * into every signature made for it
 	 */
 	public static final String IDENTIFIER = "lethenon-2";
 
@@ -74,11 +75,9 @@ public final class Chain
 	 */
 	public static Optional<String> retiredBecause(final String identifier)
 	{
-		return Optional.ofNullable(RETIRED.get(identifier))
-			.map(successor -> "chain '" + identifier
-				+ "' was started under the rules before lethenon 0.4.0; under the rules from 0.4.0 on the "
-				+ (IDENTIFIER.equals(successor) ? "main" : "test") + " chain is '" + successor
-				+ "'");
+		return Optional.ofNullable(RETIRED.get(identifier)).map(successor -> "chain '" + identifier
+			+ "' was started under the rules before lethenon 0.4.0; under the rules from 0.4.0 on the "
+			+ (IDENTIFIER.equals(successor) ? "main" : "test") + " chain is '" + successor + "'");
 	}
 
 	/**

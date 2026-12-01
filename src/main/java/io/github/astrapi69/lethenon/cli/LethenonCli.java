@@ -34,18 +34,16 @@ import picocli.CommandLine.Command;
  * file, which only its password opens. There is no server and no network here: a balance is
  * computed from the chain file, never asked of anybody.
  * <p>
- * A password is never an argument - an argument list is visible to every process on the machine.
- * It is read from the first line of standard input.
+ * A password is never an argument - an argument list is visible to every process on the machine. It
+ * is read from the first line of standard input.
  * <p>
- * Exit codes: 0 done; 1 refused, with the reason on standard error - a chain that does not
- * verify, a wrong password, a transfer the account cannot cover; 2 a command line that was not
- * understood.
+ * Exit codes: 0 done; 1 refused, with the reason on standard error - a chain that does not verify,
+ * a wrong password, a transfer the account cannot cover; 2 a command line that was not understood.
  */
-@Command(name = "lethenon", mixinStandardHelpOptions = true, versionProvider = BuildVersion.class,
-	description = "A protest chain against the politics of surveillance.",
-	subcommands = { WalletCommand.class, MineCommand.class, SendCommand.class,
-			FaucetCommand.class, BalanceCommand.class, SweepCommand.class,
-			NodeCommand.class, GenesisCommand.class, SyncCommand.class, ExportCommand.class })
+@Command(name = "lethenon", mixinStandardHelpOptions = true, versionProvider = BuildVersion.class, description = "A protest chain against the politics of surveillance.", subcommands = {
+		WalletCommand.class, MineCommand.class, SendCommand.class, FaucetCommand.class,
+		BalanceCommand.class, SweepCommand.class, NodeCommand.class, GenesisCommand.class,
+		SyncCommand.class, ExportCommand.class })
 public class LethenonCli
 {
 
@@ -57,8 +55,8 @@ public class LethenonCli
 	}
 
 	/**
-	 * Runs the command line and returns its exit code instead of ending the process, so that it
-	 * can be driven from tests
+	 * Runs the command line and returns its exit code instead of ending the process, so that it can
+	 * be driven from tests
 	 *
 	 * @param args
 	 *            the command line

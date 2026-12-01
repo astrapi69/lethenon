@@ -33,13 +33,13 @@ import java.util.stream.Collectors;
  * of a seed phrase (#286) and anywhere in an address (ADR 0007, #309). Both readers take them from
  * this one list.
  * <p>
- * The list is enumerated code point by code point rather than written as a character class such
- * as {@code [\s\p{Z}]}, so that a later Unicode version of the Java runtime does not change what a
+ * The list is enumerated code point by code point rather than written as a character class such as
+ * {@code [\s\p{Z}]}, so that a later Unicode version of the Java runtime does not change what a
  * reader accepts. On OpenJDK 25 it is exactly what {@code [\s\p{Z}]} matches, which is what the
  * phrase reader split at before; {@code TypedTextTest} checks that over every code point.
  * <p>
- * One list, not one function: between words a space separates, inside an address it is dropped,
- * so the two readers use it differently.
+ * One list, not one function: between words a space separates, inside an address it is dropped, so
+ * the two readers use it differently.
  */
 final class TypedText
 {

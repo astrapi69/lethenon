@@ -48,8 +48,8 @@ class FaucetCommand extends TransferCommand
 {
 
 	/**
-	 * What the faucet hands out: less than one reward of block 1, which pays 1,983.998016 LETH under
-	 * the declining reward (#133), so that the faucet works once block 1 is mined (#148)
+	 * What the faucet hands out: less than one reward of block 1, which pays 1,983.998016 LETH
+	 * under the declining reward (#133), so that the faucet works once block 1 is mined (#148)
 	 */
 	static final String AMOUNT_TEXT = "1000";
 

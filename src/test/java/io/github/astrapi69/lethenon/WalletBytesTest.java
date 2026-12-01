@@ -24,16 +24,16 @@
  */
 package io.github.astrapi69.lethenon;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Base64;
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.HexFormat;
 
 import org.junit.jupiter.api.Test;
@@ -98,7 +98,8 @@ class WalletBytesTest
 
 		byte[] sealed = WalletFile.toBytes(wallet, password.clone());
 
-		assertFalse(HexFormat.of().formatHex(sealed).contains(HexFormat.of().formatHex(wallet.entropy())),
+		assertFalse(
+			HexFormat.of().formatHex(sealed).contains(HexFormat.of().formatHex(wallet.entropy())),
 			"the entropy is in the bytes in the clear");
 		assertFalse(new String(sealed, StandardCharsets.ISO_8859_1)
 			.contains(wallet.phrase().split(" ")[0] + " "), "the phrase is in the bytes");

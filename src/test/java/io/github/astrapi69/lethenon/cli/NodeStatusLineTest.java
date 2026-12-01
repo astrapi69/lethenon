@@ -47,9 +47,9 @@ import io.github.astrapi69.lethenon.ChainFile;
 
 /**
  * A running node says how it stands at an interval, not only when it stops: a seed node runs for
- * months, and its operator reads the journal (#149). The line counts refusals and names no
- * address, because a remote address is personal data and a line repeated every minute would leave
- * the journal's retention to decide how long it is kept.
+ * months, and its operator reads the journal (#149). The line counts refusals and names no address,
+ * because a remote address is personal data and a line repeated every minute would leave the
+ * journal's retention to decide how long it is kept.
  * <p>
  * The timeout is part of the test: a wait that comes out as 0 milliseconds is a wait without a
  * limit, and a node whose --for ends that way never stops. That is what happened when the rounding
@@ -74,8 +74,9 @@ class NodeStatusLineTest extends AbstractCliTest
 		String password = aPassword();
 		String wallet = directory.resolve("miner.wallet").toString();
 		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
-		assertEquals(0, run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet",
-			wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 		assertEquals(0, run(password, "mine", "--chain", chain.toString(), "--wallet", wallet),
 			err);
 	}
@@ -128,8 +129,8 @@ class NodeStatusLineTest extends AbstractCliTest
 	}
 
 	/**
-	 * The wait between two looks at the clock. 0 means "no limit" to the stop's latch, so a wait that
-	 * is merely short must never come out as 0, and a --for that is over must end the loop
+	 * The wait between two looks at the clock. 0 means "no limit" to the stop's latch, so a wait
+	 * that is merely short must never come out as 0, and a --for that is over must end the loop
 	 */
 	@ParameterizedTest(name = "{0}")
 	@CsvSource(delimiter = '|', textBlock = """
@@ -147,11 +148,13 @@ class NodeStatusLineTest extends AbstractCliTest
 	{
 		long now = 1_000_000_000_000L;
 
-		assertEquals(expected, NodeCommand.millisUntil(now, at(now, deadlineFromNow),
-			at(now, lineFromNow)), caseName);
+		assertEquals(expected,
+			NodeCommand.millisUntil(now, at(now, deadlineFromNow), at(now, lineFromNow)), caseName);
 	}
 
-	/** "none" is the 0 that NodeCommand reads as "not set"; anything else is nanoseconds from now */
+	/**
+	 * "none" is the 0 that NodeCommand reads as "not set"; anything else is nanoseconds from now
+	 */
 	private static long at(long now, String fromNow)
 	{
 		return "none".equals(fromNow) ? 0L : now + Long.parseLong(fromNow);

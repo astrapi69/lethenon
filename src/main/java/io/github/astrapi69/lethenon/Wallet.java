@@ -215,9 +215,8 @@ public final class Wallet
 	 */
 	public KeyPair viewKeyPair()
 	{
-		return DeterministicKeys.from(KeyPairGeneratorAlgorithm.X25519.getAlgorithm(),
-			Bytes.of(SeedDerivation.derive(Curve.CURVE25519, seed, PURPOSE, ACCOUNT, 1)
-				.privateKey()));
+		return DeterministicKeys.from(KeyPairGeneratorAlgorithm.X25519.getAlgorithm(), Bytes
+			.of(SeedDerivation.derive(Curve.CURVE25519, seed, PURPOSE, ACCOUNT, 1).privateKey()));
 	}
 
 	/**
@@ -272,8 +271,8 @@ public final class Wallet
 			case ED25519 -> 0;
 			case ML_DSA_65 -> 2;
 		};
-		Bytes keySeed = Bytes.of(
-			SeedDerivation.derive(Curve.ED25519, seed, PURPOSE, ACCOUNT, role).privateKey());
+		Bytes keySeed = Bytes
+			.of(SeedDerivation.derive(Curve.ED25519, seed, PURPOSE, ACCOUNT, role).privateKey());
 		return DeterministicKeys.from(suite.algorithm(), keySeed);
 	}
 }

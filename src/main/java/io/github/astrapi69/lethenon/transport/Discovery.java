@@ -54,8 +54,8 @@ final class Discovery
 		int outgoing();
 
 		/**
-		 * The most connections this dialer opens: {@link Node#MAXIMUM_OUTGOING} for clearnet
-		 * peers, the zone's maximum in the anonymity zone
+		 * The most connections this dialer opens: {@link Node#MAXIMUM_OUTGOING} for clearnet peers,
+		 * the zone's maximum in the anonymity zone
 		 */
 		int maximum();
 
@@ -110,9 +110,9 @@ final class Discovery
 	}
 
 	/**
-	 * A handshake succeeded: a listening peer's address is confirmed, and the peer is asked for
-	 * the addresses it knows. A peer that does not listen is not a node but a command, and is
-	 * not asked.
+	 * A handshake succeeded: a listening peer's address is confirmed, and the peer is asked for the
+	 * addresses it knows. A peer that does not listen is not a node but a command, and is not
+	 * asked.
 	 */
 	void connected(final Peer peer)
 	{
@@ -148,8 +148,8 @@ final class Discovery
 	}
 
 	/**
-	 * Addresses a peer passed on in answer to GET_PEERS: kept as heard of, and dialled while
-	 * there is room
+	 * Addresses a peer passed on in answer to GET_PEERS: kept as heard of, and dialled while there
+	 * is room
 	 *
 	 * @throws ProtocolViolation
 	 *             for PEERS nobody asked for
@@ -165,9 +165,9 @@ final class Discovery
 	}
 
 	/**
-	 * Dials addresses heard of or confirmed while this node has room for outgoing connections;
-	 * each dial runs on a thread of its own, so that a slow address holds up nothing else. Taking
-	 * an address starts the attempt on it, which sets its last try (#296): a retry waits again from
+	 * Dials addresses heard of or confirmed while this node has room for outgoing connections; each
+	 * dial runs on a thread of its own, so that a slow address holds up nothing else. Taking an
+	 * address starts the attempt on it, which sets its last try (#296): a retry waits again from
 	 * then, so a fill that runs before the outcome is recorded does not take it a second time. Two
 	 * fills at once never take the same address, a first attempt included ({@code take()})
 	 */
@@ -191,12 +191,12 @@ final class Discovery
 	 * {@code dialing} in one step: busy() is a copy, and a fill that ran at the same time and
 	 * copied {@code dialing} before the other put the address on it took the address as well
 	 * (#296). The room is counted inside the step too, {@code dialing} before the outgoing
-	 * connections: a dial counts as outgoing before it leaves {@code dialing}, so read in that order
-	 * the two never miss a dial under way, and two fills at once never take more addresses than
-	 * there are slots; read the other way, or outside the step, the last free slot went to both,
-	 * and one dial was refused for this node's own limit (#325). The step holds this discovery's
-	 * lock and, inside it, the address book's; nothing that holds either calls back into
-	 * discovery, and no caller of fill holds a lock of its own
+	 * connections: a dial counts as outgoing before it leaves {@code dialing}, so read in that
+	 * order the two never miss a dial under way, and two fills at once never take more addresses
+	 * than there are slots; read the other way, or outside the step, the last free slot went to
+	 * both, and one dial was refused for this node's own limit (#325). The step holds this
+	 * discovery's lock and, inside it, the address book's; nothing that holds either calls back
+	 * into discovery, and no caller of fill holds a lock of its own
 	 *
 	 * @return the address, now on {@code dialing}, or empty when there is none or no room
 	 */
@@ -214,9 +214,9 @@ final class Discovery
 
 	/**
 	 * Dials one address, and fills again once it is no longer counted as dialling, unless the node
-	 * had no room: between the slot a dial takes and its leaving {@code dialing} it is counted twice,
-	 * so a fill that ran meanwhile stopped one slot early, and only this fill sees the true count
-	 * (#278). After a failed dial it also takes the next address in place of the one that now
+	 * had no room: between the slot a dial takes and its leaving {@code dialing} it is counted
+	 * twice, so a fill that ran meanwhile stopped one slot early, and only this fill sees the true
+	 * count (#278). After a failed dial it also takes the next address in place of the one that now
 	 * waits (#296). A dial this node had no room for was not an attempt on the address, and gives
 	 * its last try back (#126, #296)
 	 *
@@ -232,7 +232,8 @@ final class Discovery
 		}
 		catch (NoRoom busy)
 		{
-			// this node was full, the address is not at fault: it stays to be dialled when there is room
+			// this node was full, the address is not at fault: it stays to be dialled when there is
+			// room
 			attempt.ifPresent(book::withdrawn);
 			refusals.add(address + ", learnt from a peer, was not dialled, it stays in the book: "
 				+ busy.getMessage());
@@ -241,8 +242,8 @@ final class Discovery
 		catch (IOException failed)
 		{
 			PeerBook.Failure failure = book.failed(address);
-			refusals.add(address + ", learnt from a peer, was not connected: "
-				+ failed.getMessage() + "; " + failure.describe());
+			refusals.add(address + ", learnt from a peer, was not connected: " + failed.getMessage()
+				+ "; " + failure.describe());
 		}
 		finally
 		{

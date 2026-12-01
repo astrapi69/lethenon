@@ -59,9 +59,8 @@ import io.github.astrapi69.lethenon.TransactionBody;
 import io.github.astrapi69.lethenon.Wallet;
 
 /**
- * Peer exchange after Monero's handshake (ADR 0003): a node passes on the addresses of nodes it
- * has itself been connected to, learns addresses from its peers, and connects to them while it
- * has room
+ * Peer exchange after Monero's handshake (ADR 0003): a node passes on the addresses of nodes it has
+ * itself been connected to, learns addresses from its peers, and connects to them while it has room
  */
 class PeerExchangeTest
 {
@@ -121,15 +120,17 @@ class PeerExchangeTest
 	@DisplayName("a command that handed over a transfer is never passed on as a peer")
 	void aCommandThatHandedOverATransfer_isNeverPassedOn() throws IOException
 	{
-		try (Node node = Node.on(genesis).keepingLocalAddresses(); Node listening = Node.on(genesis))
+		try (Node node = Node.on(genesis).keepingLocalAddresses();
+			Node listening = Node.on(genesis))
 		{
 			int port = node.listen(0);
 			int listeningPort = listening.listen(0);
 			listening.connect("127.0.0.1", port);
-			Handover.send(new PeerAddress("127.0.0.1", port), genesis, holder.sign(
-				new TransactionBody(Chain.TEST_IDENTIFIER, 0L, holder.spendKey(
-					SignatureSuite.ED25519), Destination.direct(Bytes.of(new byte[] { 7 })),
-					Amount.ofLeth(1L), Amount.ZERO, ""), SignatureSuite.ED25519));
+			Handover.send(new PeerAddress("127.0.0.1", port), genesis,
+				holder.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L,
+					holder.spendKey(SignatureSuite.ED25519),
+					Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L), Amount.ZERO,
+					""), SignatureSuite.ED25519));
 			await("the transfer", () -> node.pending().size() == 1);
 
 			List<PeerAddress> passedOn = askForPeers(port);
@@ -157,8 +158,8 @@ class PeerExchangeTest
 	/**
 	 * Whether a node has stopped dialling: twelve peers, or no address left to dial and no
 	 * handshake open. A learnt address whose dial fails waits (ADR 0003, #296), so a node can end
-	 * below twelve with only waiting addresses heard of, under load as well as with an address
-	 * that refuses (#278)
+	 * below twelve with only waiting addresses heard of, under load as well as with an address that
+	 * refuses (#278)
 	 */
 	private static boolean hasSettled(final Node node)
 	{
@@ -175,9 +176,9 @@ class PeerExchangeTest
 
 	private static String stateOf(final Node node)
 	{
-		return node.peers().size() + " peers, " + node.outgoingConnections() + " outgoing, heard of "
-			+ node.heardOf() + ", waiting " + node.waitingAddresses() + ", refusals "
-			+ node.refusals();
+		return node.peers().size() + " peers, " + node.outgoingConnections()
+			+ " outgoing, heard of " + node.heardOf() + ", waiting " + node.waitingAddresses()
+			+ ", refusals " + node.refusals();
 	}
 
 	static Stream<Arguments> learntAddressesThatRefuse()
@@ -214,8 +215,7 @@ class PeerExchangeTest
 			assertTrue(newcomer.outgoingConnections() <= Node.MAXIMUM_OUTGOING,
 				() -> "more than twelve outgoing; " + stateOf(newcomer));
 			assertTrue(
-				dialable(newcomer).isEmpty()
-					|| newcomer.peers().size() == Node.MAXIMUM_OUTGOING,
+				dialable(newcomer).isEmpty() || newcomer.peers().size() == Node.MAXIMUM_OUTGOING,
 				() -> "below twelve while an address could still be dialled; " + stateOf(newcomer));
 			assertTrue(!newcomer.refusals().isEmpty() || newcomer.heardOf().size() == NOT_DIALLED,
 				() -> "with no dial failed, the addresses beyond the twelve are not all heard of; "
@@ -234,8 +234,9 @@ class PeerExchangeTest
 		try (Node node = Node.on(genesis); Socket socket = handshake(node.listen(0)))
 		{
 			DataInputStream in = new DataInputStream(socket.getInputStream());
-			Frames.write(new DataOutputStream(socket.getOutputStream()), new Frame(
-				MessageType.PEERS, new PeerList(List.of(new PeerAddress("127.0.0.1", 1))).encode()));
+			Frames.write(new DataOutputStream(socket.getOutputStream()),
+				new Frame(MessageType.PEERS,
+					new PeerList(List.of(new PeerAddress("127.0.0.1", 1))).encode()));
 
 			assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME));
 			await("the reason", () -> node.refusals().stream()
@@ -311,9 +312,10 @@ class PeerExchangeTest
 					new Frame(MessageType.HELLO, Hello.of(genesis, 18480, 42L).encode()));
 				readUntil(in, MessageType.GET_PEERS);
 
-				Frames.write(out, new Frame(MessageType.PEERS,
-					new PeerList(List.of(new PeerAddress("127.0.0.1", 18481),
-						new PeerAddress("10.0.0.1", 18482), reachable)).encode()));
+				Frames.write(out,
+					new Frame(MessageType.PEERS,
+						new PeerList(List.of(new PeerAddress("127.0.0.1", 18481),
+							new PeerAddress("10.0.0.1", 18482), reachable)).encode()));
 
 				await("the reachable address", () -> node.heardOf().contains(reachable));
 				assertEquals(List.of(reachable), node.heardOf());

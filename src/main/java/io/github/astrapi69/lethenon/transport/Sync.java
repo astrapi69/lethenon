@@ -69,8 +69,7 @@ public final class Sync
 	 * @param blocksAfter
 	 *            how many it holds now
 	 */
-	public record Synced(String chainIdentifier, long blocksBefore, long blocksAfter)
-	{
+	public record Synced(String chainIdentifier, long blocksBefore, long blocksAfter) {
 
 		/**
 		 * How many blocks the sync took from the peer
@@ -139,8 +138,9 @@ public final class Sync
 			}
 			catch (IOException unreachable)
 			{
-				throw new IOException("the peer at " + peer + " cannot be reached: "
-					+ unreachable.getMessage(), unreachable);
+				throw new IOException(
+					"the peer at " + peer + " cannot be reached: " + unreachable.getMessage(),
+					unreachable);
 			}
 			waitForTheTip(node, peer, within);
 			List<BlockBody> after = node.chain();
@@ -166,8 +166,9 @@ public final class Sync
 		}
 		catch (IOException unanswered)
 		{
-			throw new IOException("the peer at " + peer + " gave no genesis block: "
-				+ unanswered.getMessage(), unanswered);
+			throw new IOException(
+				"the peer at " + peer + " gave no genesis block: " + unanswered.getMessage(),
+				unanswered);
 		}
 	}
 
@@ -195,17 +196,21 @@ public final class Sync
 			}
 			else if (announced != null || !node.refusals().isEmpty())
 			{
-				throw new IOException("the peer at " + peer + (announced == null
-					? " refused the handshake" : " broke off at " + reached(node))
+				throw new IOException("the peer at " + peer
+					+ (announced == null
+						? " refused the handshake"
+						: " broke off at " + reached(node))
 					+ ": " + String.join("; ", node.refusals()));
 			}
 			pause();
 		}
-		throw new IOException("the peer at " + peer + (announced == null
-			? " did not shake hands"
-			: " announced height " + announced.bestHeight() + ", and this chain reached "
-				+ reached(node))
-			+ " within " + within.toMillis() + " ms" + refusalsOf(node));
+		throw new IOException(
+			"the peer at " + peer
+				+ (announced == null
+					? " did not shake hands"
+					: " announced height " + announced.bestHeight() + ", and this chain reached "
+						+ reached(node))
+				+ " within " + within.toMillis() + " ms" + refusalsOf(node));
 	}
 
 	private static boolean holds(final List<BlockBody> chain, final Hello announced)

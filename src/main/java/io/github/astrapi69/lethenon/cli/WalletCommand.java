@@ -30,21 +30,21 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Callable;
 
-import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import io.github.astrapi69.lethenon.AddressText;
 import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
+import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 /**
  * Makes a wallet file: a new wallet, or one brought back from its 24 words
  */
-@Command(name = "wallet", description = "Create a wallet, or restore one from its 24 words.",
-	subcommands = { WalletCommand.Create.class, WalletCommand.Restore.class })
+@Command(name = "wallet", description = "Create a wallet, or restore one from its 24 words.", subcommands = {
+		WalletCommand.Create.class, WalletCommand.Restore.class })
 class WalletCommand
 {
 
@@ -199,14 +199,14 @@ class WalletCommand
 		for (String chain : List.of(Chain.TEST_IDENTIFIER, Chain.IDENTIFIER))
 		{
 			String name = Chain.IDENTIFIER.equals(chain) ? "main chain" : "test chain";
-			System.out.println("account (ed25519), " + name + ": "
-				+ ChainCommand.accountText(account, chain));
+			System.out.println(
+				"account (ed25519), " + name + ": " + ChainCommand.accountText(account, chain));
 		}
 		for (String chain : List.of(Chain.TEST_IDENTIFIER, Chain.IDENTIFIER))
 		{
 			String name = Chain.IDENTIFIER.equals(chain) ? "main chain" : "test chain";
-			System.out.println("address (publish this), " + name + ": "
-				+ AddressText.of(wallet.address(), chain));
+			System.out.println(
+				"address (publish this), " + name + ": " + AddressText.of(wallet.address(), chain));
 		}
 	}
 }

@@ -48,8 +48,7 @@ import picocli.CommandLine.Option;
 class SyncCommand implements Callable<Integer>
 {
 
-	@Option(names = "--chain", required = true,
-		description = "the chain file; empty, it starts from the node's genesis block")
+	@Option(names = "--chain", required = true, description = "the chain file; empty, it starts from the node's genesis block")
 	Path chain;
 
 	@Option(names = "--peer", required = true, description = "host:port of the node")
@@ -59,8 +58,7 @@ class SyncCommand implements Callable<Integer>
 		+ "127.0.0.1:9050; needed for an onion address (ADR 0004)")
 	String proxy;
 
-	@Option(names = "--within", defaultValue = "300",
-		description = "give up after this many seconds; default: ${DEFAULT-VALUE}")
+	@Option(names = "--within", defaultValue = "300", description = "give up after this many seconds; default: ${DEFAULT-VALUE}")
 	long seconds;
 
 	/**
@@ -77,8 +75,8 @@ class SyncCommand implements Callable<Integer>
 		{
 			return run(System.out);
 		}
-		catch (ChainRejected | IllegalArgumentException | IllegalStateException
-			| SecurityException | IOException refused)
+		catch (ChainRejected | IllegalArgumentException | IllegalStateException | SecurityException
+			| IOException refused)
 		{
 			System.err.println(refused.getMessage());
 			return 1;
@@ -89,13 +87,13 @@ class SyncCommand implements Callable<Integer>
 	{
 		PeerAddress address = PeerAddress.parse(peer);
 		ChainCommand.refuseAnOnionPeerWithoutTor(List.of(address), proxy != null, "--proxy");
-		Outbound outbound = proxy == null ? Outbound.DIRECT
+		Outbound outbound = proxy == null
+			? Outbound.DIRECT
 			: Outbound.through(PeerAddress.parse(proxy));
 		Sync.Synced synced = Sync.once(new ChainFile(chain), address, Duration.ofSeconds(seconds),
 			outbound);
-		out.println("chain " + synced.chainIdentifier() + " from the node at " + address
-			+ ": took " + synced.taken() + " block(s), now at height "
-			+ (synced.blocksAfter() - 1));
+		out.println("chain " + synced.chainIdentifier() + " from the node at " + address + ": took "
+			+ synced.taken() + " block(s), now at height " + (synced.blocksAfter() - 1));
 		return 0;
 	}
 }

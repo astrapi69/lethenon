@@ -66,8 +66,9 @@ class StealthOnTheCommandLineTest extends AbstractCliTest
 		// block 0 pays the burn account (#148), block 1 the holder
 		assertEquals(0, run(holderPassword, "mine", "--testnet", "--chain", chain.toString(),
 			"--wallet", holderWallet), err);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 	}
 
 	@Test
@@ -80,23 +81,28 @@ class StealthOnTheCommandLineTest extends AbstractCliTest
 		String address = matchIn(ADDRESS, out);
 		String payeeAccount = matchIn(ACCOUNT, out);
 
-		assertEquals(0, run(holderPassword, "send", "--chain", chain.toString(), "--wallet",
-			holderWallet, "--to-address", address, "--amount", "20", "--memo",
-			"to an address that appears once"), err);
+		assertEquals(0,
+			run(holderPassword, "send", "--chain", chain.toString(), "--wallet", holderWallet,
+				"--to-address", address, "--amount", "20", "--memo",
+				"to an address that appears once"),
+			err);
 		assertTrue(out.contains("a one-time destination of"),
 			"the sender's own terminal does not write down which destination it derived: " + out);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 
-		assertEquals(0, run(payeePassword, "balance", "--chain", chain.toString(), "--wallet",
-			payeeWallet), err);
+		assertEquals(0,
+			run(payeePassword, "balance", "--chain", chain.toString(), "--wallet", payeeWallet),
+			err);
 		assertTrue(out.contains("recognised 1"), out);
 
-		assertEquals(0, run(payeePassword, "sweep", "--chain", chain.toString(), "--wallet",
-			payeeWallet), err);
+		assertEquals(0,
+			run(payeePassword, "sweep", "--chain", chain.toString(), "--wallet", payeeWallet), err);
 		assertTrue(out.contains("signed 1 transfer sweeping 20.00000000 LETH"), out);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 
 		Replay replay = Replay.verify(new ChainFile(chain).read());
 
@@ -145,8 +151,8 @@ class StealthOnTheCommandLineTest extends AbstractCliTest
 		String wallet = directory.resolve("empty.wallet").toString();
 		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
 
-		assertEquals(0,
-			run(password, "sweep", "--chain", chain.toString(), "--wallet", wallet), err);
+		assertEquals(0, run(password, "sweep", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 
 		assertTrue(out.contains("nothing to sweep"), out);
 	}

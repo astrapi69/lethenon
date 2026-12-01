@@ -60,8 +60,9 @@ class NodeShutdownTest extends AbstractCliTest
 		String password = aPassword();
 		String wallet = directory.resolve("w.wallet").toString();
 		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
-		assertEquals(0, run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet",
-			wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 		int nobodyListens;
 		try (ServerSocket probe = new ServerSocket(0))
 		{
@@ -70,10 +71,11 @@ class NodeShutdownTest extends AbstractCliTest
 		Path stdout = directory.resolve("stdout.txt");
 		Path stderr = directory.resolve("stderr.txt");
 
-		Process node = new ProcessBuilder(javaCommand(), "-cp", System.getProperty("java.class.path"),
-			LethenonCli.class.getName(), "node", "--chain", chain.toString(), "--listen", "0",
-			"--no-discovery", "--peer", "127.0.0.1:" + nobodyListens)
-			.redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
+		Process node = new ProcessBuilder(javaCommand(), "-cp",
+			System.getProperty("java.class.path"), LethenonCli.class.getName(), "node", "--chain",
+			chain.toString(), "--listen", "0", "--no-discovery", "--peer",
+			"127.0.0.1:" + nobodyListens).redirectOutput(stdout.toFile())
+				.redirectError(stderr.toFile()).start();
 		try
 		{
 			awaitLine(stdout, "node on ", node);
@@ -111,16 +113,15 @@ class NodeShutdownTest extends AbstractCliTest
 			}
 			if (!process.isAlive())
 			{
-				throw new AssertionError("the node ended before it started: exit "
-					+ process.exitValue());
+				throw new AssertionError(
+					"the node ended before it started: exit " + process.exitValue());
 			}
 			Thread.sleep(100);
 		}
 		throw new AssertionError("no line starting with '" + start + "' within 60 s");
 	}
 
-	private static long linesStartingWith(final String text, final String start)
-		throws IOException
+	private static long linesStartingWith(final String text, final String start) throws IOException
 	{
 		List<String> lines = new ArrayList<>();
 		try (BufferedReader reader = new BufferedReader(new java.io.StringReader(text)))

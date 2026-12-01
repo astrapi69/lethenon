@@ -33,7 +33,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Callable;
 
-import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import io.github.astrapi69.lethenon.AddressText;
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
@@ -43,6 +42,7 @@ import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
 import io.github.astrapi69.lethenon.transport.PeerAddress;
+import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import picocli.CommandLine.Option;
 
 /**
@@ -51,9 +51,10 @@ import picocli.CommandLine.Option;
  * <p>
  * The transfers waiting for a block live in the chain's database beside the blocks (ADR 0006), each
  * signed transfer in its canonical encoding. {@code send} adds to them, {@code mine} empties them
- * into a block, and writes the block and what still waits in one transaction. It is not part of the chain and nobody has to
- * trust it: a block made from it is replayed before it is written, and a transfer that does not
- * hold makes {@code mine} refuse rather than write a chain that would not verify.
+ * into a block, and writes the block and what still waits in one transaction. It is not part of the
+ * chain and nobody has to trust it: a block made from it is replayed before it is written, and a
+ * transfer that does not hold makes {@code mine} refuse rather than write a chain that would not
+ * verify.
  */
 abstract class ChainCommand implements Callable<Integer>
 {
@@ -61,8 +62,7 @@ abstract class ChainCommand implements Callable<Integer>
 	@Option(names = "--chain", required = true, description = "the chain file")
 	Path chain;
 
-	@Option(names = "--wallet", required = true,
-		description = "the wallet file; its password is read from the first line of standard input")
+	@Option(names = "--wallet", required = true, description = "the wallet file; its password is read from the first line of standard input")
 	Path wallet;
 
 	/**
@@ -75,8 +75,8 @@ abstract class ChainCommand implements Callable<Integer>
 		{
 			return run(System.out);
 		}
-		catch (ChainRejected | IllegalArgumentException | IllegalStateException
-			| SecurityException | IOException refused)
+		catch (ChainRejected | IllegalArgumentException | IllegalStateException | SecurityException
+			| IOException refused)
 		{
 			System.err.println(refused.getMessage());
 			return 1;
@@ -109,8 +109,8 @@ abstract class ChainCommand implements Callable<Integer>
 	/**
 	 * Opens the wallet with the given password and overwrites it afterwards, on success and on
 	 * failure. The array is this command's own, read from standard input; WalletFile reads it
-	 * without touching it, in either layout (#45), so this is the one wipe there is. Package-visible
-	 * so that the zeros can be asserted rather than assumed
+	 * without touching it, in either layout (#45), so this is the one wipe there is.
+	 * Package-visible so that the zeros can be asserted rather than assumed
 	 *
 	 * @param password
 	 *            the password, zero-filled when this returns
@@ -247,8 +247,8 @@ abstract class ChainCommand implements Callable<Integer>
 	}
 
 	/**
-	 * An account in its written form for a chain, as every command prints it and --to takes it:
-	 * its network, its key and a checksum (ADR 0007, #309)
+	 * An account in its written form for a chain, as every command prints it and --to takes it: its
+	 * network, its key and a checksum (ADR 0007, #309)
 	 *
 	 * @param account
 	 *            the account key

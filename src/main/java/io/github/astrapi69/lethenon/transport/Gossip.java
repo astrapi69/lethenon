@@ -92,8 +92,8 @@ final class Gossip
 	}
 
 	/**
-	 * Asks a peer that announced more cumulative work for its chain at once, instead of waiting
-	 * for its next block (ADR 0003, handshake); what it then sends is verified like any fetch
+	 * Asks a peer that announced more cumulative work for its chain at once, instead of waiting for
+	 * its next block (ADR 0003, handshake); what it then sends is verified like any fetch
 	 */
 	void askIfAhead(final Peer peer)
 	{
@@ -134,8 +134,8 @@ final class Gossip
 			case GET_CHAIN -> peer.send(new Frame(MessageType.CHAIN,
 				local.answer(Locator.decode(frame.payload())).encode()));
 			case CHAIN -> onChain(peer, ChainEntry.decode(frame.payload()));
-			case GET_BLOCKS -> peer.send(new Frame(MessageType.BLOCKS,
-				CanonicalEncoding.encodeChain(local.blocksFor(BlockRequest.decode(frame.payload())))));
+			case GET_BLOCKS -> peer.send(new Frame(MessageType.BLOCKS, CanonicalEncoding
+				.encodeChain(local.blocksFor(BlockRequest.decode(frame.payload())))));
 			case BLOCKS -> onBlocks(peer, decodeBlocks(frame.payload()));
 			case GET_PEERS -> discovery.answer(peer);
 			case PEERS -> discovery.learn(peer, PeerList.decode(frame.payload()));
@@ -153,8 +153,8 @@ final class Gossip
 		{
 			case TRANSFER -> admit(decodeTransfer(frame.payload()), peer);
 			case GET_PEERS -> zone.discovery().answer(peer);
-			case PEERS -> zone.discovery().learn(peer, new PeerList(PeerList
-				.decode(frame.payload()).addresses().stream().filter(PeerAddress::isOnion).toList()));
+			case PEERS -> zone.discovery().learn(peer, new PeerList(PeerList.decode(frame.payload())
+				.addresses().stream().filter(PeerAddress::isOnion).toList()));
 			case BLOCK -> {
 				// a node that does not know it is in an anonymity zone relays its blocks to every
 				// peer; the zone does not take part in the chain, so the block is passed over
@@ -406,8 +406,8 @@ final class Gossip
 		}
 		catch (IllegalArgumentException undecodable)
 		{
-			throw new ProtocolViolation("bytes that do not decode as blocks: "
-				+ undecodable.getMessage());
+			throw new ProtocolViolation(
+				"bytes that do not decode as blocks: " + undecodable.getMessage());
 		}
 	}
 
@@ -419,8 +419,8 @@ final class Gossip
 		}
 		catch (IllegalArgumentException undecodable)
 		{
-			throw new ProtocolViolation("bytes that do not decode as a transfer: "
-				+ undecodable.getMessage());
+			throw new ProtocolViolation(
+				"bytes that do not decode as a transfer: " + undecodable.getMessage());
 		}
 	}
 }

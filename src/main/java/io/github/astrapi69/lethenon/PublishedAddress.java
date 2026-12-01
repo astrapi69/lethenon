@@ -45,8 +45,7 @@ import java.security.PublicKey;
  * @param spendKey
  *            the public key of the account, which is what a transfer finally names
  */
-public record PublishedAddress(Bytes viewKey, Bytes spendKey)
-{
+public record PublishedAddress(Bytes viewKey, Bytes spendKey) {
 
 	/** What separates the two keys in the written form, which is what a sender is handed */
 	public static final String SEPARATOR = ":";

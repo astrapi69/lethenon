@@ -85,7 +85,8 @@ class LocalChainTest
 	@DisplayName("a full answer is marked so that a further GET_CHAIN follows")
 	void aFullAnswer_isMarkedForMore() throws ProtocolViolation
 	{
-		List<Bytes> full = java.util.Collections.nCopies(ChainEntry.LIMIT, Bytes.of(new byte[] { 3 }));
+		List<Bytes> full = java.util.Collections.nCopies(ChainEntry.LIMIT,
+			Bytes.of(new byte[] { 3 }));
 
 		assertTrue(assertInstanceOfFetching(on(genesis).plan(new ChainEntry(0L, full))).more());
 	}
@@ -103,8 +104,7 @@ class LocalChainTest
 	@DisplayName("an answer sharing a height this chain does not have is a protocol violation")
 	void anAnswerBeyondTheTip_isAViolation()
 	{
-		assertThrows(ProtocolViolation.class,
-			() -> on(two).plan(new ChainEntry(3L, List.of())));
+		assertThrows(ProtocolViolation.class, () -> on(two).plan(new ChainEntry(3L, List.of())));
 	}
 
 	@Test
@@ -131,15 +131,18 @@ class LocalChainTest
 	@DisplayName("a candidate with more work becomes the chain, and the rest of the fetch goes on")
 	void aCandidateWithMoreWork_becomesTheChain() throws ProtocolViolation
 	{
-		List<BlockBody> theirs = extended(extended(extended(genesis, Bytes.of(new byte[] { 8 }),
-			List.of()), MINER, List.of()), MINER, List.of());
+		List<BlockBody> theirs = extended(
+			extended(extended(genesis, Bytes.of(new byte[] { 8 }), List.of()), MINER, List.of()),
+			MINER, List.of());
 		LocalChain local = on(two);
 
 		LocalChain.Outcome outcome = local.consider(fetchOn(genesis, theirs.subList(1, 4)));
 
 		assertEquals(theirs, local.blocks());
-		assertEquals(new LocalChain.Outcome.Switched(new Fetch(3L, Blocks.hashOf(theirs.getLast()),
-			List.of(), List.of(), false)), outcome);
+		assertEquals(
+			new LocalChain.Outcome.Switched(
+				new Fetch(3L, Blocks.hashOf(theirs.getLast()), List.of(), List.of(), false)),
+			outcome);
 		assertTrue(local.knows(theirs.getLast()));
 		assertFalse(local.knows(two.getLast()), "the dropped blocks are forgotten");
 	}
@@ -165,8 +168,7 @@ class LocalChainTest
 
 		assertEquals(new LocalChain.Outcome.Stale(),
 			on(two).consider(fetchOn(theirs, four.subList(3, 5))));
-		assertEquals(new LocalChain.Outcome.Stale(),
-			on(two).consider(fetchOn(four, List.of())));
+		assertEquals(new LocalChain.Outcome.Stale(), on(two).consider(fetchOn(four, List.of())));
 	}
 
 	@Test

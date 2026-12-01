@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.KeyPair;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -46,8 +45,8 @@ import io.github.astrapi69.mystic.crypt.key.Ed25519KeyBlinding;
  * The destination is the one-time public key {@code P = S + H(s)*B}, a real Ed25519 public key, so
  * a transfer out of it is verified by the same rule as any other transfer - there is no second
  * spending path in the chain. The recipient signs with the blinded scalar {@code b + H(s) mod l},
- * which only it can compute: the payer knows the shared secret and therefore the tweak, but not
- * the spend private key.
+ * which only it can compute: the payer knows the shared secret and therefore the tweak, but not the
+ * spend private key.
  */
 class StealthFundsCanBeSpentTest
 {
@@ -73,9 +72,8 @@ class StealthFundsCanBeSpentTest
 			view.getPrivate(), spend.getPrivate());
 
 		assertEquals(AddressScheme.STEALTH_V2, destination.scheme());
-		assertEquals(destination.key(),
-			TransactionSigner.asBytes(oneTimeKey.publicKey()), "a destination nobody holds the "
-				+ "private half of is money nobody can move (#21)");
+		assertEquals(destination.key(), TransactionSigner.asBytes(oneTimeKey.publicKey()),
+			"a destination nobody holds the " + "private half of is money nobody can move (#21)");
 		assertNotEquals(address.spendKey(), destination.key(),
 			"and it is still not the published key itself");
 	}
@@ -93,11 +91,10 @@ class StealthFundsCanBeSpentTest
 
 		Ed25519ExpandedPrivateKey oneTimeKey = OneTimeAddresses.oneTimeKey(destination, address,
 			view.getPrivate(), spend.getPrivate());
-		SignedTransaction spending = TransactionSigner.sign(
-			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, destination.key(),
+		SignedTransaction spending = TransactionSigner
+			.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L, destination.key(),
 				Destination.direct(elsewhere), Amount.ofLeth(2L), Amount.ZERO,
-				"spent from an address that appeared once"),
-			oneTimeKey);
+				"spent from an address that appeared once"), oneTimeKey);
 		BlockBody spent = block(3L, paid, spending);
 
 		Replay replay = Replay.verify(CanonicalEncoding
@@ -122,8 +119,7 @@ class StealthFundsCanBeSpentTest
 		Ed25519ExpandedPrivateKey payersAttempt = Ed25519KeyBlinding
 			.blind((java.security.interfaces.EdECPrivateKey)payer.getPrivate(), tweak);
 
-		assertNotEquals(destination.key(),
-			TransactionSigner.asBytes(payersAttempt.publicKey()),
+		assertNotEquals(destination.key(), TransactionSigner.asBytes(payersAttempt.publicKey()),
 			"blinding the wrong spend key cannot land on the recipient's destination");
 
 		BlockBody genesis = genesis();
@@ -134,8 +130,8 @@ class StealthFundsCanBeSpentTest
 			payersAttempt);
 		BlockBody stolen = block(3L, paid, theft);
 
-		ChainRejected refused = assertThrows(ChainRejected.class, () -> Replay.verify(
-			CanonicalEncoding.readChain(
+		ChainRejected refused = assertThrows(ChainRejected.class,
+			() -> Replay.verify(CanonicalEncoding.readChain(
 				CanonicalEncoding.encodeChain(List.of(burned(), genesis, paid, stolen)))));
 
 		assertTrue(refused.getMessage().contains("signature does not match its sender"),
@@ -165,8 +161,9 @@ class StealthFundsCanBeSpentTest
 		BlockBody genesis = genesis();
 		BlockBody paid = block(2L, genesis, transferFromThePayer(unspendable, Amount.ofLeth(5L)));
 
-		ChainRejected refused = assertThrows(ChainRejected.class, () -> Replay.verify(
-			CanonicalEncoding.readChain(CanonicalEncoding.encodeChain(List.of(burned(), genesis, paid)))));
+		ChainRejected refused = assertThrows(ChainRejected.class,
+			() -> Replay.verify(CanonicalEncoding
+				.readChain(CanonicalEncoding.encodeChain(List.of(burned(), genesis, paid)))));
 
 		assertTrue(refused.getMessage().contains("private half of nothing"), refused.getMessage());
 	}
@@ -181,11 +178,10 @@ class StealthFundsCanBeSpentTest
 		BlockBody genesis = genesis();
 		BlockBody paid = block(2L, genesis, transferFromThePayer(destination, Amount.ofLeth(4L)));
 
-		SignedTransaction spending = TransactionSigner.sign(
-			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, destination.key(),
+		SignedTransaction spending = TransactionSigner
+			.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L, destination.key(),
 				Destination.direct(payee.spendKey(SignatureSuite.ED25519)), Amount.ofLeth(4L),
-				Amount.ZERO, "swept into the account itself"),
-			payee.oneTimeKey(destination));
+				Amount.ZERO, "swept into the account itself"), payee.oneTimeKey(destination));
 		BlockBody spent = block(3L, paid, spending);
 
 		Replay replay = Replay.verify(CanonicalEncoding
@@ -201,8 +197,8 @@ class StealthFundsCanBeSpentTest
 		final Amount amount)
 	{
 		return TransactionSigner.sign(
-			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, payerKey, destination, amount, Amount.ZERO,
-				"paid to an address that appears once"),
+			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, payerKey, destination, amount,
+				Amount.ZERO, "paid to an address that appears once"),
 			SignatureSuite.ED25519, payer.getPrivate());
 	}
 
@@ -228,8 +224,9 @@ class StealthFundsCanBeSpentTest
 	private BlockBody block(final long height, final BlockBody previous,
 		final SignedTransaction transfer)
 	{
-		return Blocks.mine(new BlockBody(Chain.TEST_IDENTIFIER, height, Blocks.hashOf(previous),
-			payerKey, List.of(transfer), 1_759_000_000_000L + height * 120_000L, 8,
-			"block " + height), 1_000_000L).orElseThrow();
+		return Blocks.mine(
+			new BlockBody(Chain.TEST_IDENTIFIER, height, Blocks.hashOf(previous), payerKey,
+				List.of(transfer), 1_759_000_000_000L + height * 120_000L, 8, "block " + height),
+			1_000_000L).orElseThrow();
 	}
 }

@@ -113,7 +113,8 @@ class AmountTest
 			"0.00000001, 1", " 3 , 300000000" })
 	void parseLeth_readsWhatAPersonTypes_exactly(final String typed, final long lethe)
 	{
-		org.junit.jupiter.api.Assertions.assertEquals(Amount.ofLethe(lethe), Amount.parseLeth(typed));
+		org.junit.jupiter.api.Assertions.assertEquals(Amount.ofLethe(lethe),
+			Amount.parseLeth(typed));
 	}
 
 	@org.junit.jupiter.params.ParameterizedTest(name = "\"{0}\" is refused")

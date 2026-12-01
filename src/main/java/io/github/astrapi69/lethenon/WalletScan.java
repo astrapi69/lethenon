@@ -57,8 +57,7 @@ import java.util.Set;
  *            how many transfers were looked at, ours and everybody else's
  */
 public record WalletScan(List<Received> received, Amount balance, long blocksRead,
-	long transactionsRead)
-{
+	long transactionsRead) {
 
 	/**
 	 * One payment that belongs to the scanning wallet
@@ -73,15 +72,13 @@ public record WalletScan(List<Received> received, Amount balance, long blocksRea
 	 * @param memo
 	 *            the memo signed with it
 	 */
-	public record Received(long height, Destination destination, Amount amount, String memo)
-	{
+	public record Received(long height, Destination destination, Amount amount, String memo) {
 	}
 
 	/**
 	 * Keeps the payments as an unmodifiable copy, so a scan cannot be changed after it was made
 	 */
-	public WalletScan
-	{
+	public WalletScan {
 		received = List.copyOf(received);
 	}
 
@@ -112,8 +109,8 @@ public record WalletScan(List<Received> received, Amount balance, long blocksRea
 				TransactionBody body = transaction.body();
 				if (OneTimeAddresses.belongsTo(body.recipient(), address, viewPrivateKey))
 				{
-					received.add(new Received(block.height(), body.recipient(), body.amount(),
-						body.memo()));
+					received.add(
+						new Received(block.height(), body.recipient(), body.amount(), body.memo()));
 				}
 			}
 		}

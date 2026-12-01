@@ -35,8 +35,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * A node neither learns nor passes on an address that points into a machine or its local
- * network, whatever its configuration (#194), after Monero's {@code sanitize_peerlist}
+ * A node neither learns nor passes on an address that points into a machine or its local network,
+ * whatever its configuration (#194), after Monero's {@code sanitize_peerlist}
  * ({@code src/p2p/net_node.inl}) and {@code peerlist_manager::is_host_allowed}
  * ({@code src/p2p/net_peerlist.h}), master {@code fe786010b76b}
  */
@@ -44,8 +44,7 @@ class LocalAddressesTest
 {
 
 	/** A host, and why it is in the list */
-	record Host(String name, String host)
-	{
+	record Host(String name, String host) {
 		@Override
 		public String toString()
 		{

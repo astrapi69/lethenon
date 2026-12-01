@@ -41,16 +41,14 @@ import io.github.astrapi69.lethenon.Bytes;
  * @param hashes
  *            the hashes, newest first, the genesis block last
  */
-record Locator(List<Bytes> hashes)
-{
+record Locator(List<Bytes> hashes) {
 
 	/** The most hashes a locator may carry: enough for a chain of 2^50 blocks */
 	static final int LIMIT = 64;
 
 	private static final int ONE_BY_ONE = 10;
 
-	Locator
-	{
+	Locator {
 		hashes = List.copyOf(hashes);
 	}
 
@@ -96,8 +94,7 @@ record Locator(List<Bytes> hashes)
 		int count = Wire.readInt(in);
 		if (count < 1 || count > LIMIT)
 		{
-			throw new ProtocolViolation(
-				"a locator of " + count + " hashes, outside 1 to " + LIMIT);
+			throw new ProtocolViolation("a locator of " + count + " hashes, outside 1 to " + LIMIT);
 		}
 		List<Bytes> hashes = new ArrayList<>();
 		for (int index = 0; index < count; index++)

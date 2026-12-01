@@ -90,8 +90,9 @@ class NodeCommandTest extends AbstractCliTest
 	@DisplayName("node --peer on an empty file takes the peer's chain")
 	void aPeerOnAnEmptyFile_takesThePeersChain() throws IOException
 	{
-		assertEquals(0, run(password, "mine", "--testnet", "--chain", chain.toString(),
-			"--wallet", wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 		assertEquals(0, run(password, "mine", "--chain", chain.toString(), "--wallet", wallet),
 			err);
 		List<BlockBody> theirs = new ChainFile(chain).require();
@@ -100,8 +101,8 @@ class NodeCommandTest extends AbstractCliTest
 		{
 			int port = peer.listen(0);
 
-			assertEquals(0, run("", "node", "--chain", empty.toString(), "--listen", "0",
-				"--peer", "127.0.0.1:" + port, "--for", "2"), err);
+			assertEquals(0, run("", "node", "--chain", empty.toString(), "--listen", "0", "--peer",
+				"127.0.0.1:" + port, "--for", "2"), err);
 		}
 
 		assertEquals(theirs, new ChainFile(empty).require());
@@ -112,9 +113,13 @@ class NodeCommandTest extends AbstractCliTest
 	void aMainChain_isRefused() throws Exception
 	{
 		// a main chain file as the start day writes it; this build does not start one itself
-		Files.write(chain, CanonicalEncoding.encodeChain(List.of(Blocks.mine(Mining.nextBlock(
-			Chain.IDENTIFIER, List.of(), Genesis.NOBODY, List.of(), "main", System.currentTimeMillis()),
-			1_000_000L).orElseThrow())));
+		Files
+			.write(chain,
+				CanonicalEncoding
+					.encodeChain(List.of(Blocks
+						.mine(Mining.nextBlock(Chain.IDENTIFIER, List.of(), Genesis.NOBODY,
+							List.of(), "main", System.currentTimeMillis()), 1_000_000L)
+						.orElseThrow())));
 
 		assertEquals(1, run("", "node", "--chain", chain.toString(), "--listen", "0", "--for", "1"),
 			out);
@@ -125,8 +130,9 @@ class NodeCommandTest extends AbstractCliTest
 	@DisplayName("--mine without --wallet fails with a message")
 	void mineWithoutAWallet_fails()
 	{
-		assertEquals(1, run("", "node", "--chain", chain.toString(), "--listen", "0", "--mine",
-			"--for", "1"), out);
+		assertEquals(1,
+			run("", "node", "--chain", chain.toString(), "--listen", "0", "--mine", "--for", "1"),
+			out);
 		assertTrue(err.contains("--wallet"), err);
 	}
 

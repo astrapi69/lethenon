@@ -31,8 +31,8 @@ import java.net.Socket;
 import java.util.Objects;
 
 /**
- * How a connection to a peer leaves this machine: directly, or through a SOCKS5 proxy such as a
- * Tor daemon (ADR 0004, step 1).
+ * How a connection to a peer leaves this machine: directly, or through a SOCKS5 proxy such as a Tor
+ * daemon (ADR 0004, step 1).
  * <p>
  * Through a proxy, the peer's host is handed over unresolved, so the proxy resolves it and nothing
  * about the peer reaches the local DNS; the JDK's SOCKS client then sends it as a domain name. A
@@ -99,13 +99,17 @@ public final class Outbound
 			throw new IOException("the onion address " + target + " is reached only through Tor, "
 				+ "so only through Tor's SOCKS proxy, and this connection has none");
 		}
-		Socket socket = proxy == null ? new Socket()
-			: new Socket(new Proxy(Proxy.Type.SOCKS,
-				new InetSocketAddress(proxy.host(), proxy.port())));
+		Socket socket = proxy == null
+			? new Socket()
+			: new Socket(
+				new Proxy(Proxy.Type.SOCKS, new InetSocketAddress(proxy.host(), proxy.port())));
 		try
 		{
-			socket.connect(proxy == null ? new InetSocketAddress(target.host(), target.port())
-				: InetSocketAddress.createUnresolved(target.host(), target.port()), timeoutMillis);
+			socket.connect(
+				proxy == null
+					? new InetSocketAddress(target.host(), target.port())
+					: InetSocketAddress.createUnresolved(target.host(), target.port()),
+				timeoutMillis);
 			return socket;
 		}
 		catch (IOException unreachable)

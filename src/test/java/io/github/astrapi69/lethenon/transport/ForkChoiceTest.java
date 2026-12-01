@@ -76,9 +76,8 @@ class ForkChoiceTest
 
 	private SignedTransaction transfer(final long nonce, final long leth)
 	{
-		return holder.sign(new TransactionBody(genesis.getFirst().chainIdentifier(), nonce,
-			account, SOMEONE, Amount.ofLeth(leth), Amount.ZERO, leth + " LETH"),
-			SignatureSuite.ED25519);
+		return holder.sign(new TransactionBody(genesis.getFirst().chainIdentifier(), nonce, account,
+			SOMEONE, Amount.ofLeth(leth), Amount.ZERO, leth + " LETH"), SignatureSuite.ED25519);
 	}
 
 	private List<BlockBody> chainOf(final Bytes miner, final int blocks)
@@ -188,12 +187,13 @@ class ForkChoiceTest
 		List<BlockBody> forkStart = List.of(genesis.getFirst(), first);
 		Wallet nobody = Wallet.create();
 		Bytes empty = nobody.spendKey(SignatureSuite.ED25519);
-		SignedTransaction unfunded = nobody.sign(new TransactionBody(
-			genesis.getFirst().chainIdentifier(), 0L, empty, SOMEONE, Amount.ofLeth(1L),
-			Amount.ZERO, "from nothing"), SignatureSuite.ED25519);
-		BlockBody invalid = Blocks.mine(Mining.nextBlock(forkStart, THEIRS, List.of(unfunded),
-			"unfunded", Networks.GENESIS_TIME + 2 * DifficultyRule.TARGET_BLOCK_MILLIS),
-			1_000_000L).orElseThrow();
+		SignedTransaction unfunded = nobody
+			.sign(new TransactionBody(genesis.getFirst().chainIdentifier(), 0L, empty, SOMEONE,
+				Amount.ofLeth(1L), Amount.ZERO, "from nothing"), SignatureSuite.ED25519);
+		BlockBody invalid = Blocks
+			.mine(Mining.nextBlock(forkStart, THEIRS, List.of(unfunded), "unfunded",
+				Networks.GENESIS_TIME + 2 * DifficultyRule.TARGET_BLOCK_MILLIS), 1_000_000L)
+			.orElseThrow();
 		List<BlockBody> fork = List.of(first, invalid);
 		Hello claim = Hello.of(genesis);
 		Hello heavy = new Hello(claim.protocolVersion(), claim.chainIdentifier(),
@@ -206,8 +206,8 @@ class ForkChoiceTest
 			Frames.write(out, new Frame(MessageType.HELLO, heavy.encode()));
 			Frames.read(in, Frames.MAXIMUM_FRAME);
 			assertEquals(MessageType.GET_CHAIN, Frames.read(in, Frames.MAXIMUM_FRAME).type());
-			Frames.write(out, new Frame(MessageType.CHAIN, new ChainEntry(0L,
-				fork.stream().map(Blocks::hashOf).toList()).encode()));
+			Frames.write(out, new Frame(MessageType.CHAIN,
+				new ChainEntry(0L, fork.stream().map(Blocks::hashOf).toList()).encode()));
 			assertEquals(new BlockRequest(1L, 2),
 				BlockRequest.decode(Frames.read(in, Frames.MAXIMUM_FRAME).payload()));
 

@@ -8,7 +8,8 @@
  *
  * Publishing and signing came back with lethenon#30, when there was something to publish: the
  * library, for the milestone 5 plugin (gradle/publishing.gradle). The coverage report came back on
- * 2026-12-01 (gradle/testing.gradle): a report, with no floor that fails the build. A license plugin
+ * 2026-12-01 (gradle/testing.gradle): a report, with no floor that fails the build. The family's
+ * formatter came the same day (gradle/formatting.gradle): check fails on unformatted sources. A license plugin
  * and a coverage floor come back when they are decided. A build that carries a release path nobody has run is
  * the shape the sibling project paid for at its 8.6 release (mystic-crypt-ui#431), so the snapshot
  * path is run once before anything depends on it.
@@ -25,6 +26,7 @@ plugins {
     id 'jacoco'
     alias(libs.plugins.gradle.versions.plugin)
     alias(libs.plugins.nmcp.gradle.plugin)
+    alias(libs.plugins.spotless.plugin.gradle)
     alias(libs.plugins.test.results.complete)
     alias(libs.plugins.version.catalog.update)
 }
@@ -77,6 +79,7 @@ tasks.named('check') {
 
 apply from: "gradle/repositories.gradle"
 apply from: "gradle/dependencies.gradle"
+apply from: "gradle/formatting.gradle"
 apply from: "gradle/testing.gradle"
 apply from: "gradle/tagging.gradle"
 apply from: "gradle/packaging.gradle"

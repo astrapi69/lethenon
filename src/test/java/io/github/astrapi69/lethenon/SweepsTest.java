@@ -59,11 +59,11 @@ class SweepsTest
 			OneTimeAddresses.newEphemeralKeyPair());
 		Destination second = OneTimeAddresses.destinationFor(payee.address(),
 			OneTimeAddresses.newEphemeralKeyPair());
-		List<BlockBody> chain = chainPaying(List.of(payment(first, 0L, Amount.ofLeth(3L)),
-			payment(second, 1L, Amount.ofLeth(5L))));
+		List<BlockBody> chain = chainPaying(
+			List.of(payment(first, 0L, Amount.ofLeth(3L)), payment(second, 1L, Amount.ofLeth(5L))));
 
-		List<SignedTransaction> sweep = Sweeps.prepare(payee, chain, new ArrayList<>(),
-			Amount.ZERO, "swept");
+		List<SignedTransaction> sweep = Sweeps.prepare(payee, chain, new ArrayList<>(), Amount.ZERO,
+			"swept");
 
 		assertEquals(2, sweep.size(), "one transfer per destination, not one for both");
 		assertEquals(List.of(first.key(), second.key()),
@@ -110,8 +110,9 @@ class SweepsTest
 			OneTimeAddresses.newEphemeralKeyPair());
 		List<BlockBody> chain = chainPaying(List.of(payment(dust, 0L, Amount.ofLeth(1L))));
 
-		assertEquals(List.of(), Sweeps.prepare(payee, chain, new ArrayList<>(), Amount.ofLeth(1L),
-			"nothing to gain"), "moving a destination for exactly its fee gains nothing and "
+		assertEquals(List.of(),
+			Sweeps.prepare(payee, chain, new ArrayList<>(), Amount.ofLeth(1L), "nothing to gain"),
+			"moving a destination for exactly its fee gains nothing and "
 				+ "publishes the link for free");
 	}
 
@@ -149,15 +150,13 @@ class SweepsTest
 	@DisplayName("what a direct payment put on the account is not what a sweep moves")
 	void aDirectPayment_isNotSwept()
 	{
-		List<BlockBody> chain = chainPaying(
-			List.of(payment(Destination.direct(payee.spendKey(SignatureSuite.ED25519)), 0L,
-				Amount.ofLeth(7L))));
+		List<BlockBody> chain = chainPaying(List.of(payment(
+			Destination.direct(payee.spendKey(SignatureSuite.ED25519)), 0L, Amount.ofLeth(7L))));
 
 		assertEquals(List.of(),
 			Sweeps.prepare(payee, chain, new ArrayList<>(), Amount.ZERO, "already home"));
 		assertNotEquals(Amount.ZERO,
-			Replay.verify(chain).finalState()
-				.balanceOf(payee.spendKey(SignatureSuite.ED25519)),
+			Replay.verify(chain).finalState().balanceOf(payee.spendKey(SignatureSuite.ED25519)),
 			"it is already on the account, which is why there is nothing to sweep");
 	}
 
@@ -165,8 +164,7 @@ class SweepsTest
 		final Amount amount)
 	{
 		return TransactionSigner.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce, payerKey,
-			destination, amount, Amount.ZERO, "paid"), SignatureSuite.ED25519,
-			payer.getPrivate());
+			destination, amount, Amount.ZERO, "paid"), SignatureSuite.ED25519, payer.getPrivate());
 	}
 
 	private List<BlockBody> chainPaying(final List<SignedTransaction> payments)
@@ -192,8 +190,7 @@ class SweepsTest
 	{
 		BlockBody previous = chain.getLast();
 		return Blocks.mine(new BlockBody(Chain.TEST_IDENTIFIER, previous.height() + 1L,
-			Blocks.hashOf(previous), payerKey, transfers,
-			previous.timestamp() + 120_000L, 8, "block " + (previous.height() + 1L)), 1_000_000L)
-			.orElseThrow();
+			Blocks.hashOf(previous), payerKey, transfers, previous.timestamp() + 120_000L, 8,
+			"block " + (previous.height() + 1L)), 1_000_000L).orElseThrow();
 	}
 }

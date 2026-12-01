@@ -82,8 +82,8 @@ class NativeLibraryInClassLoadersTest
 
 		assertEquals(List.of(), failures(said), "sqlite-jdbc logged a failure to load its library");
 		assertWritten("other", said, "lethenon.lethenon");
-		assertTrue(said.contains("answered 1"), () -> "the other program's connection answered: "
-			+ said);
+		assertTrue(said.contains("answered 1"),
+			() -> "the other program's connection answered: " + said);
 		assertEquals(1, librariesInTheCache(), "lethenon put the library into the cache");
 	}
 
@@ -117,7 +117,8 @@ class NativeLibraryInClassLoadersTest
 			"host-name");
 
 		assertWritten("host-name", said, "host.lethenon");
-		assertTrue(said.contains("lib.name " + HOST_NAME), () -> "the host's name is back: " + said);
+		assertTrue(said.contains("lib.name " + HOST_NAME),
+			() -> "the host's name is back: " + said);
 	}
 
 	@Test
@@ -139,8 +140,10 @@ class NativeLibraryInClassLoadersTest
 	@DisplayName("a lethenon on an interrupted thread goes on at once past a claim nobody finishes and keeps its interrupt, and one on a thread that is not waits the five seconds and writes (#241)")
 	void aStaleClaim_letsAnInterruptedLethenonGoOn() throws Exception
 	{
-		List<String> said = hosted(List.of("-D" + SqliteNativeLibrary.CLAIMED_PROPERTY
-			+ "=a lethenon that never finishes"), "stale-claim", "stale-claim");
+		List<String> said = hosted(
+			List.of(
+				"-D" + SqliteNativeLibrary.CLAIMED_PROPERTY + "=a lethenon that never finishes"),
+			"stale-claim", "stale-claim");
 
 		assertEquals(List.of(), failures(said), "sqlite-jdbc logged a failure to load its library");
 		assertWritten("stale-claim", said, "patient.lethenon");
@@ -165,8 +168,8 @@ class NativeLibraryInClassLoadersTest
 	 * the temporary directory under this test's directory, and checks that the host could see what
 	 * it reports: it ended, its capture of sqlite-jdbc's log works, and no SLF4J took the log
 	 */
-	private List<String> hosted(final List<String> options, final String scenario,
-		final String run) throws IOException, InterruptedException
+	private List<String> hosted(final List<String> options, final String scenario, final String run)
+		throws IOException, InterruptedException
 	{
 		Path chains = Files.createDirectories(directory.resolve(run).resolve("chains"));
 		Path temporary = Files.createDirectories(directory.resolve(run).resolve("tmp"));
@@ -219,7 +222,8 @@ class NativeLibraryInClassLoadersTest
 		byte[] header = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
 		for (String chain : chains)
 		{
-			assertTrue(said.contains("written " + chain), () -> chain + " reported written: " + said);
+			assertTrue(said.contains("written " + chain),
+				() -> chain + " reported written: " + said);
 			Path file = directory.resolve(run).resolve("chains").resolve(chain);
 			try (InputStream in = Files.newInputStream(file))
 			{

@@ -41,9 +41,9 @@ import org.junit.jupiter.params.provider.ValueSource;
  * CRYPTONOTE_BLOCK_FUTURE_TIME_LIMIT; on the test chain from height 0 (#96), and on the main chain
  * from height 0 (#109)
  * <p>
- * The chains here start with genesis blocks mined at chosen times, so they replay under the rule both
- * chains run with the main chain's genesis anchor (#137) left out: the limits are the subject, and
- * the anchor would refuse every main chain but its own.
+ * The chains here start with genesis blocks mined at chosen times, so they replay under the rule
+ * both chains run with the main chain's genesis anchor (#137) left out: the limits are the subject,
+ * and the anchor would refuse every main chain but its own.
  */
 class FutureTimestampTest
 {
@@ -63,8 +63,9 @@ class FutureTimestampTest
 		BlockBody genesis = Blocks.mine(Mining.nextBlock(identifier, List.of(), HOLDER, List.of(),
 			"in the beginning", genesisTime), 1_000_000L).orElseThrow();
 		List<BlockBody> chain = new ArrayList<>(List.of(genesis));
-		chain.add(Blocks.mine(Mining.nextBlock(identifier, chain, HOLDER, List.of(), "next",
-			nextTime), 1_000_000L).orElseThrow());
+		chain.add(
+			Blocks.mine(Mining.nextBlock(identifier, chain, HOLDER, List.of(), "next", nextTime),
+				1_000_000L).orElseThrow());
 		return List.copyOf(chain);
 	}
 
@@ -79,10 +80,9 @@ class FutureTimestampTest
 
 	@ParameterizedTest(name = "{0}, the clock {1} ms before the block time minus two hours")
 	@CsvSource({ Chain.TEST_IDENTIFIER + ", 1", Chain.TEST_IDENTIFIER + ", 1000",
-		Chain.TEST_IDENTIFIER + ", 3600000", Chain.IDENTIFIER + ", 1", Chain.IDENTIFIER + ", 1000",
-		Chain.IDENTIFIER + ", 3600000" })
-	void aBlockMoreThanTwoHoursAhead_isRejected(final String chainIdentifier,
-		final long tooEarly)
+			Chain.TEST_IDENTIFIER + ", 3600000", Chain.IDENTIFIER + ", 1",
+			Chain.IDENTIFIER + ", 1000", Chain.IDENTIFIER + ", 3600000" })
+	void aBlockMoreThanTwoHoursAhead_isRejected(final String chainIdentifier, final long tooEarly)
 	{
 		List<BlockBody> chain = chainOf(chainIdentifier, 1_759_000_000_000L,
 			1_759_000_000_000L + 5L * 60L * 60L * 1_000L);
@@ -102,8 +102,8 @@ class FutureTimestampTest
 	{
 		List<BlockBody> chain = chainOf(chainIdentifier, 1_759_000_000_000L, 1_759_000_120_000L);
 
-		assertEquals(2L, TestChains.replay(chain, UNANCHORED,
-			chain.getLast().timestamp() - TWO_HOURS).blocks());
+		assertEquals(2L,
+			TestChains.replay(chain, UNANCHORED, chain.getLast().timestamp() - TWO_HOURS).blocks());
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -113,8 +113,8 @@ class FutureTimestampTest
 	{
 		List<BlockBody> chain = chainOf(chainIdentifier, 1_759_000_000_000L, 1_759_000_120_000L);
 
-		ChainRejected rejected = assertThrows(ChainRejected.class, () -> Replay
-			.verify(chain.subList(0, 1), UNANCHORED,
+		ChainRejected rejected = assertThrows(ChainRejected.class,
+			() -> Replay.verify(chain.subList(0, 1), UNANCHORED,
 				chain.getFirst().timestamp() - TWO_HOURS - 1L));
 
 		assertTrue(rejected.getMessage().contains("block 0"), rejected.getMessage());

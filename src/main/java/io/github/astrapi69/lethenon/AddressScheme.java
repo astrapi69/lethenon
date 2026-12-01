@@ -29,8 +29,8 @@ package io.github.astrapi69.lethenon;
  * identifier).
  * <p>
  * The identifier is this chain's own, like {@link SignatureSuite#identifier()}: it goes into signed
- * bytes, so it must not change when anything upstream is renamed. A scheme this build does not
- * know is refused, never read as some other one - funds sent under it could not be attributed to
+ * bytes, so it must not change when anything upstream is renamed. A scheme this build does not know
+ * is refused, never read as some other one - funds sent under it could not be attributed to
  * anybody.
  */
 public enum AddressScheme implements Scheme

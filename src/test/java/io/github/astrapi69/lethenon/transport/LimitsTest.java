@@ -73,8 +73,9 @@ class LimitsTest
 			hub.connectAll(addresses);
 
 			await("twelve peers", () -> hub.peers().size() == Node.MAXIMUM_OUTGOING);
-			assertTrue(hub.refusals().stream()
-				.anyMatch(reason -> reason.contains(Node.MAXIMUM_OUTGOING + " outgoing")),
+			assertTrue(
+				hub.refusals().stream()
+					.anyMatch(reason -> reason.contains(Node.MAXIMUM_OUTGOING + " outgoing")),
 				hub.refusals().toString());
 			// a configured peer refused for the node's own limit keeps its pause (#177)
 			assertTrue(hub.refusals().stream()
@@ -115,8 +116,9 @@ class LimitsTest
 				assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME),
 					"closed without a HELLO");
 			}
-			assertTrue(node.refusals().stream()
-				.anyMatch(reason -> reason.contains(Node.MAXIMUM_INCOMING + " incoming")),
+			assertTrue(
+				node.refusals().stream()
+					.anyMatch(reason -> reason.contains(Node.MAXIMUM_INCOMING + " incoming")),
 				node.refusals().toString());
 			assertEquals(Node.MAXIMUM_INCOMING, node.peers().size());
 		}
@@ -134,8 +136,8 @@ class LimitsTest
 	void aPeerThatDoesNotAnswer_isDisconnected() throws IOException
 	{
 		Hello ours = Hello.of(genesis);
-		Hello ahead = new Hello(ours.protocolVersion(), ours.chainIdentifier(),
-			ours.genesisHash(), 10L, ours.bestHash(), BigInteger.TWO.pow(100));
+		Hello ahead = new Hello(ours.protocolVersion(), ours.chainIdentifier(), ours.genesisHash(),
+			10L, ours.bestHash(), BigInteger.TWO.pow(100));
 		try (Node node = Node.on(genesis))
 		{
 			node.answerWithin(300);
@@ -179,8 +181,8 @@ class LimitsTest
 	void aPeerThatAnswered_mayStayQuietAfterwards() throws IOException, InterruptedException
 	{
 		Hello ours = Hello.of(genesis);
-		Hello ahead = new Hello(ours.protocolVersion(), ours.chainIdentifier(),
-			ours.genesisHash(), 10L, ours.bestHash(), BigInteger.TWO.pow(100));
+		Hello ahead = new Hello(ours.protocolVersion(), ours.chainIdentifier(), ours.genesisHash(),
+			10L, ours.bestHash(), BigInteger.TWO.pow(100));
 		try (Node node = Node.on(genesis))
 		{
 			node.answerWithin(300);

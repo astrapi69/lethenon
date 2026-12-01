@@ -38,9 +38,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The genesis block's reward is burned, by a rule of the chain rather than by a construction
- * (#148, ADR 0005): block 0 pays it to the burn account, on both chains, and no transfer may
- * spend from there. The burned reward stays in every sum, so the supply invariant still holds.
+ * The genesis block's reward is burned, by a rule of the chain rather than by a construction (#148,
+ * ADR 0005): block 0 pays it to the burn account, on both chains, and no transfer may spend from
+ * there. The burned reward stays in every sum, so the supply invariant still holds.
  */
 class BurnedGenesisTest
 {
@@ -75,9 +75,9 @@ class BurnedGenesisTest
 		BlockBody genesis = genesis(chainIdentifier);
 		ChainState state = TestChains.replay(List.of(genesis)).finalState();
 
-		assertEquals(Genesis.NOBODY, genesis.beneficiary(), "a genesis block names the burn account");
-		assertEquals(Emission.FIRST_REWARD, state.balanceOf(Genesis.NOBODY),
-			"1,984 LETH, burned");
+		assertEquals(Genesis.NOBODY, genesis.beneficiary(),
+			"a genesis block names the burn account");
+		assertEquals(Emission.FIRST_REWARD, state.balanceOf(Genesis.NOBODY), "1,984 LETH, burned");
 		assertEquals(Emission.GENESIS_SUPPLY.minus(Emission.FIRST_REWARD),
 			state.balanceOf(ChainState.POOL));
 		assertEquals(state.supply(), state.total(),
@@ -121,9 +121,10 @@ class BurnedGenesisTest
 	@ValueSource(strings = { Chain.IDENTIFIER, Chain.TEST_IDENTIFIER })
 	void aTransferFromTheBurnAccount_isRefused(final String chainIdentifier)
 	{
-		SignedTransaction spending = TransactionSigner.sign(new TransactionBody(chainIdentifier, 0L,
-			Genesis.NOBODY, Destination.direct(minerKey()), Amount.ofLeth(1L), Amount.ZERO,
-			"the burned reward"), SignatureSuite.ED25519, miner.getPrivate());
+		SignedTransaction spending = TransactionSigner.sign(
+			new TransactionBody(chainIdentifier, 0L, Genesis.NOBODY, Destination.direct(minerKey()),
+				Amount.ofLeth(1L), Amount.ZERO, "the burned reward"),
+			SignatureSuite.ED25519, miner.getPrivate());
 		List<BlockBody> chain = new ArrayList<>(List.of(genesis(chainIdentifier)));
 		chain.add(Blocks.mine(new BlockBody(chainIdentifier, 1L, Blocks.hashOf(chain.getFirst()),
 			minerKey(), List.of(spending), NOW + DifficultyRule.TARGET_BLOCK_MILLIS,
@@ -151,7 +152,8 @@ class BurnedGenesisTest
 	@ValueSource(strings = { Chain.IDENTIFIER, Chain.TEST_IDENTIFIER })
 	void aGenesisBlockIsMinedForTheBurnAccount_whoeverAsks(final String chainIdentifier)
 	{
-		assertEquals(Genesis.NOBODY, Mining.nextBlock(chainIdentifier, List.of(), minerKey(),
-			List.of(), "mine", NOW).beneficiary());
+		assertEquals(Genesis.NOBODY,
+			Mining.nextBlock(chainIdentifier, List.of(), minerKey(), List.of(), "mine", NOW)
+				.beneficiary());
 	}
 }

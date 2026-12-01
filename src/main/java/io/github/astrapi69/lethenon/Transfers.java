@@ -64,7 +64,8 @@ public final class Transfers
 	 * @throws ChainRejected
 	 *             when the chain does not verify
 	 * @throws IllegalArgumentException
-	 *             when the account does not hold the amount plus the fee after the waiting transfers
+	 *             when the account does not hold the amount plus the fee after the waiting
+	 *             transfers
 	 */
 	public static SignedTransaction prepare(final Wallet sender, final SignatureSuite suite,
 		final List<BlockBody> chain, final List<SignedTransaction> waiting,
@@ -76,13 +77,13 @@ public final class Transfers
 		Amount available = availableTo(account, state, waiting);
 		if (available.compareTo(due) < 0)
 		{
-			throw new IllegalArgumentException("account " + account + " holds "
-				+ state.balanceOf(account) + " LETH, " + available
-				+ " after the transfers already waiting, and this transfer needs " + due);
+			throw new IllegalArgumentException(
+				"account " + account + " holds " + state.balanceOf(account) + " LETH, " + available
+					+ " after the transfers already waiting, and this transfer needs " + due);
 		}
 		long nonce = state.nextNonceOf(account) + countFrom(account, waiting);
-		return sender.sign(new TransactionBody(state.chainIdentifier(), nonce, account, recipient, amount,
-			fee, memo), suite);
+		return sender.sign(new TransactionBody(state.chainIdentifier(), nonce, account, recipient,
+			amount, fee, memo), suite);
 	}
 
 	private static Amount availableTo(final Bytes account, final ChainState state,

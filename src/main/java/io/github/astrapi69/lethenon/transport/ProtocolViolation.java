@@ -28,8 +28,8 @@ import java.io.IOException;
 
 /**
  * A peer broke the protocol: a frame above the limit, an unknown message type, bytes that do not
- * decode, a handshake that does not fit. The connection is closed; nothing a violating peer sent
- * is used.
+ * decode, a handshake that does not fit. The connection is closed; nothing a violating peer sent is
+ * used.
  */
 public final class ProtocolViolation extends IOException
 {

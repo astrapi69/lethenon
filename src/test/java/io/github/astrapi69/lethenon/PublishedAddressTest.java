@@ -80,9 +80,8 @@ class PublishedAddressTest
 	@DisplayName("an address whose keys are not keys is refused when it is used, with its reason")
 	void anAddressOfWrongKeys_isRefusedWhereItIsUsed()
 	{
-		PublishedAddress nonsense = PublishedAddress
-			.parse(Bytes.of(new byte[] { 1, 2, 3 }) + PublishedAddress.SEPARATOR
-				+ Bytes.of(new byte[] { 4, 5, 6 }));
+		PublishedAddress nonsense = PublishedAddress.parse(Bytes.of(new byte[] { 1, 2, 3 })
+			+ PublishedAddress.SEPARATOR + Bytes.of(new byte[] { 4, 5, 6 }));
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 			() -> OneTimeAddresses.destinationFor(nonsense,

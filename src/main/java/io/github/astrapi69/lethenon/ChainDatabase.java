@@ -45,10 +45,10 @@ import org.sqlite.JDBC;
  * 0006).
  * <p>
  * Every change is one transaction, taken with the write lock up front, so that a second program
- * waits for it instead of failing half way. Every read verifies what it reads before it returns
- * it: SQLite's own integrity check, heights from zero without a gap, every block under the hash
- * stored for it, and every block naming the hash of the one below. A database that fails is not
- * used and not repaired; the exception says what failed and where, and the file stays as it is.
+ * waits for it instead of failing half way. Every read verifies what it reads before it returns it:
+ * SQLite's own integrity check, heights from zero without a gap, every block under the hash stored
+ * for it, and every block naming the hash of the one below. A database that fails is not used and
+ * not repaired; the exception says what failed and where, and the file stays as it is.
  * <p>
  * The settings that make a commit survive a power cut are set on every connection, in
  * {@link #open(Path)}, and nowhere else.
@@ -97,8 +97,9 @@ final class ChainDatabase
 		}
 		catch (SQLException unreadable)
 		{
-			throw new IOException("the chain database at " + path + " cannot be read: "
-				+ unreadable.getMessage(), unreadable);
+			throw new IOException(
+				"the chain database at " + path + " cannot be read: " + unreadable.getMessage(),
+				unreadable);
 		}
 	}
 
@@ -130,8 +131,9 @@ final class ChainDatabase
 		}
 		catch (SQLException unreadable)
 		{
-			throw new IOException("the chain database at " + path + " cannot be read: "
-				+ unreadable.getMessage(), unreadable);
+			throw new IOException(
+				"the chain database at " + path + " cannot be read: " + unreadable.getMessage(),
+				unreadable);
 		}
 	}
 
@@ -179,8 +181,9 @@ final class ChainDatabase
 		}
 		catch (SQLException unwritable)
 		{
-			throw new IOException("the chain database at " + path + " cannot be written: "
-				+ unwritable.getMessage(), unwritable);
+			throw new IOException(
+				"the chain database at " + path + " cannot be written: " + unwritable.getMessage(),
+				unwritable);
 		}
 	}
 
@@ -207,8 +210,9 @@ final class ChainDatabase
 		}
 		catch (SQLException unreadable)
 		{
-			throw new IOException("the chain database at " + path + " cannot be read: "
-				+ unreadable.getMessage(), unreadable);
+			throw new IOException(
+				"the chain database at " + path + " cannot be read: " + unreadable.getMessage(),
+				unreadable);
 		}
 	}
 
@@ -334,13 +338,13 @@ final class ChainDatabase
 				Bytes hash = Blocks.hashOf(block);
 				if (!hash.equals(Bytes.of(rows.getBytes(2))))
 				{
-					throw refused("the block at height " + height
-						+ " does not have the hash stored for it");
+					throw refused(
+						"the block at height " + height + " does not have the hash stored for it");
 				}
 				if (below != null && !below.equals(block.previousHash()))
 				{
-					throw refused("the block at height " + height
-						+ " does not name the block below it");
+					throw refused(
+						"the block at height " + height + " does not name the block below it");
 				}
 				blocks.add(block);
 				below = hash;
@@ -358,13 +362,13 @@ final class ChainDatabase
 		}
 		catch (IllegalArgumentException unreadable)
 		{
-			throw refused("the block at height " + height + " cannot be decoded: "
-				+ unreadable.getMessage());
+			throw refused(
+				"the block at height " + height + " cannot be decoded: " + unreadable.getMessage());
 		}
 		if (decoded.size() != 1 || decoded.getFirst().height() != height)
 		{
-			throw refused("the bytes stored at height " + height + " are not the block of that "
-				+ "height");
+			throw refused(
+				"the bytes stored at height " + height + " are not the block of that " + "height");
 		}
 		return decoded.getFirst();
 	}
@@ -411,8 +415,8 @@ final class ChainDatabase
 
 	/**
 	 * How many blocks at the bottom of the chain the database holds already: the height above the
-	 * highest block it holds with the same hash, searched from the top, since a block's hash
-	 * covers every block below it
+	 * highest block it holds with the same hash, searched from the top, since a block's hash covers
+	 * every block below it
 	 */
 	private static int heldAlready(final Connection connection, final List<BlockBody> blocks)
 		throws SQLException
@@ -420,14 +424,14 @@ final class ChainDatabase
 		try (PreparedStatement hashAt = connection
 			.prepareStatement("SELECT hash FROM block WHERE height = ?"))
 		{
-			for (int height = Math.min(blocks.size(), storedCount(connection)) - 1; height >= 0;
-				height--)
+			for (int height = Math.min(blocks.size(), storedCount(connection))
+				- 1; height >= 0; height--)
 			{
 				hashAt.setLong(1, height);
 				try (ResultSet stored = hashAt.executeQuery())
 				{
-					if (stored.next() && Blocks.hashOf(blocks.get(height))
-						.equals(Bytes.of(stored.getBytes(1))))
+					if (stored.next()
+						&& Blocks.hashOf(blocks.get(height)).equals(Bytes.of(stored.getBytes(1))))
 					{
 						return height + 1;
 					}

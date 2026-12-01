@@ -128,7 +128,8 @@ class HandshakeTest
 				() -> first.refusals().size() == 1 && second.refusals().size() == 1);
 			assertEquals(List.of(), first.peers());
 			assertEquals(List.of(), second.peers());
-			assertTrue(first.refusals().getFirst().contains("genesis"), first.refusals().toString());
+			assertTrue(first.refusals().getFirst().contains("genesis"),
+				first.refusals().toString());
 		}
 	}
 
@@ -214,8 +215,9 @@ class HandshakeTest
 	@DisplayName("a work value of any size survives the wire")
 	void aLargeWork_survivesTheWire() throws IOException
 	{
-		Hello large = new Hello(Hello.PROTOCOL_VERSION, Chain.TEST_IDENTIFIER, Bytes.of(new byte[32]),
-			7L, Bytes.of(new byte[32]), BigInteger.TWO.pow(256).multiply(BigInteger.valueOf(500_000)));
+		Hello large = new Hello(Hello.PROTOCOL_VERSION, Chain.TEST_IDENTIFIER,
+			Bytes.of(new byte[32]), 7L, Bytes.of(new byte[32]),
+			BigInteger.TWO.pow(256).multiply(BigInteger.valueOf(500_000)));
 
 		assertEquals(large, Hello.decode(large.encode()));
 	}

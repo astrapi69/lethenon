@@ -90,8 +90,9 @@ class WalletTest
 		}
 		Wallet known = Wallet.restore(SecretSharing.split(entropy, 2, 2));
 
-		assertEquals("abandon amount liar amount expire adjust cage candy arch gather drum bullet "
-			+ "absurd math era live bid rhythm alien crouch range attend journey unaware",
+		assertEquals(
+			"abandon amount liar amount expire adjust cage candy arch gather drum bullet "
+				+ "absurd math era live bid rhythm alien crouch range attend journey unaware",
 			known.phrase());
 
 		assertEquals(
@@ -102,8 +103,8 @@ class WalletTest
 			last32(known.address().viewKey()));
 		assertEquals(
 			Bytes.ofHex("f25ed3a473f93af9ac8ff2769fd85f3f9e95afbaaee139bc43d8606321804624"),
-			Bytes.of(SigningPayload
-				.digestOf(known.spendKey(SignatureSuite.ML_DSA_65).toByteArray())));
+			Bytes.of(
+				SigningPayload.digestOf(known.spendKey(SignatureSuite.ML_DSA_65).toByteArray())));
 	}
 
 	@Test
@@ -123,11 +124,12 @@ class WalletTest
 	{
 		Wallet sender = Wallet.create();
 		Bytes senderKey = sender.spendKey(SignatureSuite.ED25519);
-		SignedTransaction payment = sender.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L, senderKey,
-			OneTimeAddresses.destinationFor(original.address(),
-				OneTimeAddresses.newEphemeralKeyPair()),
-			Amount.ofLeth(9L), Amount.ZERO, "paid before the wallet was lost"),
-			SignatureSuite.ED25519);
+		SignedTransaction payment = sender
+			.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L, senderKey,
+				OneTimeAddresses.destinationFor(original.address(),
+					OneTimeAddresses.newEphemeralKeyPair()),
+				Amount.ofLeth(9L), Amount.ZERO, "paid before the wallet was lost"),
+				SignatureSuite.ED25519);
 		List<BlockBody> chain = chainWith(senderKey, payment);
 		Wallet restored = Wallet.restore(List.of(shares.get(1), shares.get(2), shares.get(4)));
 
@@ -229,8 +231,8 @@ class WalletTest
 	{
 		TransactionBody body = new TransactionBody(Chain.TEST_IDENTIFIER, 0L,
 			original.spendKey(SignatureSuite.ED25519),
-			Destination.direct(Bytes.of(new byte[] { 1 })),
-			Amount.ofLeth(1L), Amount.ZERO, "the right wallet, the wrong suite");
+			Destination.direct(Bytes.of(new byte[] { 1 })), Amount.ofLeth(1L), Amount.ZERO,
+			"the right wallet, the wrong suite");
 
 		assertThrows(IllegalArgumentException.class,
 			() -> original.sign(body, SignatureSuite.ML_DSA_65));

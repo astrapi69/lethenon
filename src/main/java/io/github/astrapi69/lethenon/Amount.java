@@ -45,7 +45,9 @@ public final class Amount implements Comparable<Amount>
 	/** How many lethe make one LETH */
 	public static final long LETHE_PER_LETH = 100_000_000L;
 
-	/** How many digits the text form has after the point, which is what makes it sortable as text */
+	/**
+	 * How many digits the text form has after the point, which is what makes it sortable as text
+	 */
 	public static final int DECIMALS = 8;
 
 	/** Nothing */
@@ -99,8 +101,8 @@ public final class Amount implements Comparable<Amount>
 		int point = text.indexOf('.');
 		if (point < 0 || text.length() - point - 1 != DECIMALS)
 		{
-			throw new IllegalArgumentException(
-				"an amount is written with exactly " + DECIMALS + " decimals, unlike '" + text + "'");
+			throw new IllegalArgumentException("an amount is written with exactly " + DECIMALS
+				+ " decimals, unlike '" + text + "'");
 		}
 		long whole = Long.parseLong(text.substring(0, point));
 		long fraction = Long.parseLong(text.substring(point + 1));

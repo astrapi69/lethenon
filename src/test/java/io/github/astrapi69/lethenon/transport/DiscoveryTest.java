@@ -62,10 +62,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import io.github.astrapi69.lethenon.Bytes;
 
 /**
- * Discovery does not dial an address whose connection is still in its handshake: between the
- * open socket and the added peer, the address is neither dialling nor a peer, and dialling it
- * again opened a second connection to the same node (#117). A dial this node refused for its own
- * limit leaves the address in the book (#126); one that failed keeps it too, and it waits (#296).
+ * Discovery does not dial an address whose connection is still in its handshake: between the open
+ * socket and the added peer, the address is neither dialling nor a peer, and dialling it again
+ * opened a second connection to the same node (#117). A dial this node refused for its own limit
+ * leaves the address in the book (#126); one that failed keeps it too, and it waits (#296).
  */
 class DiscoveryTest
 {
@@ -121,8 +121,7 @@ class DiscoveryTest
 			Socket ours = new Socket("127.0.0.1", server.getLocalPort());
 			Socket theirs = server.accept())
 		{
-			Discovery discovery = new Discovery(List.of(), new Refusals(), dialer,
-				threads);
+			Discovery discovery = new Discovery(List.of(), new Refusals(), dialer, threads);
 			Peer peer = peerOver(ours);
 			peer.expectPeers();
 
@@ -139,8 +138,7 @@ class DiscoveryTest
 	}
 
 	/** How a dial ends, and whether the address is still heard of afterwards */
-	record Ending(String name, IOException thrown, boolean keptInTheBook)
-	{
+	record Ending(String name, IOException thrown, boolean keptInTheBook) {
 		@Override
 		public String toString()
 		{
@@ -154,7 +152,8 @@ class DiscoveryTest
 			new Ending("refused for this node's own limit: the address is kept",
 				new NoRoom("this node has 12 outgoing connections, its limit (ADR 0003)"), true),
 			new Ending("refused for the anonymity zone's limit: the address is kept",
-				new NoRoom("the anonymity zone has 2 anonymity connection(s), its limit (ADR 0004)"),
+				new NoRoom(
+					"the anonymity zone has 2 anonymity connection(s), its limit (ADR 0004)"),
 				true),
 			new Ending("the address could not be reached: it is kept, and waits (#296)",
 				new IOException("Connection refused"), true));
@@ -206,8 +205,11 @@ class DiscoveryTest
 			threads.awaitTermination(5, TimeUnit.SECONDS);
 			assertEquals(ending.keptInTheBook(), discovery.heardOf().contains(NEW),
 				"heard of afterwards: " + discovery.heardOf());
-			assertTrue(refusals.recent().stream().anyMatch(reason -> reason.startsWith(NEW.toString())
-				&& reason.contains(ending.thrown().getMessage())), refusals.recent().toString());
+			assertTrue(
+				refusals.recent().stream()
+					.anyMatch(reason -> reason.startsWith(NEW.toString())
+						&& reason.contains(ending.thrown().getMessage())),
+				refusals.recent().toString());
 		}
 		finally
 		{
@@ -322,7 +324,8 @@ class DiscoveryTest
 
 			assertEquals(List.of(NEW, NEW), dialled,
 				"a fill between the end of the retry's handshake and its recorded failure");
-			assertEquals(List.of(NEW), discovery.waiting(), "waiting before the failure is recorded");
+			assertEquals(List.of(NEW), discovery.waiting(),
+				"waiting before the failure is recorded");
 			discovery.unreachable(NEW);
 			assertEquals(List.of(NEW), discovery.waiting());
 		}
@@ -523,12 +526,12 @@ class DiscoveryTest
 
 	/**
 	 * Two fills at once for the last free slot dial once: the room is counted inside the locked
-	 * step that takes the address, dialing before the outgoing connections, so the first fill
-	 * waits until the second has taken the address and then finds no room (#325). Before, the
-	 * second fill read the count, the first took an address and dialled it, and the second added a
-	 * dialing that no longer held it to a count that did not hold it yet and took a second address
-	 * for a slot that was gone: Node.connect refused it for the node's own limit, and the address
-	 * stayed undialled while the node was full, the third way FailedDialTest failed under load
+	 * step that takes the address, dialing before the outgoing connections, so the first fill waits
+	 * until the second has taken the address and then finds no room (#325). Before, the second fill
+	 * read the count, the first took an address and dialled it, and the second added a dialing that
+	 * no longer held it to a count that did not hold it yet and took a second address for a slot
+	 * that was gone: Node.connect refused it for the node's own limit, and the address stayed
+	 * undialled while the node was full, the third way FailedDialTest failed under load
 	 */
 	@Test
 	@DisplayName("two fills at once for the last free slot dial once")
@@ -538,12 +541,11 @@ class DiscoveryTest
 	}
 
 	/**
-	 * A dial under way while the room is counted is counted once, whichever way it moves
-	 * meanwhile: dialing is read before the outgoing connections, and a dial counts as outgoing
-	 * before it leaves dialing (#325). The node has one slot left and a dial under way for it;
-	 * while a fill reads the count of outgoing connections, that dial counts itself and leaves
-	 * dialing. Read the other way round, the fill missed it and took a second address for a slot
-	 * that was gone
+	 * A dial under way while the room is counted is counted once, whichever way it moves meanwhile:
+	 * dialing is read before the outgoing connections, and a dial counts as outgoing before it
+	 * leaves dialing (#325). The node has one slot left and a dial under way for it; while a fill
+	 * reads the count of outgoing connections, that dial counts itself and leaves dialing. Read the
+	 * other way round, the fill missed it and took a second address for a slot that was gone
 	 */
 	@Test
 	@DisplayName("a dial that moves while the room is counted is counted once")
@@ -844,7 +846,9 @@ class DiscoveryTest
 		}
 	}
 
-	/** Runs each dial on the thread that submits it, so that the order of a test is the order run */
+	/**
+	 * Runs each dial on the thread that submits it, so that the order of a test is the order run
+	 */
 	private static final class OnTheCallingThread extends AbstractExecutorService
 	{
 
@@ -972,8 +976,7 @@ class DiscoveryTest
 	{
 		return new Peer(socket, new DataInputStream(socket.getInputStream()),
 			new DataOutputStream(socket.getOutputStream()),
-			Hello.of(testGenesis(Bytes.of(new byte[] { 1 }))), Node.ANSWER_MILLIS,
-			reason -> {
+			Hello.of(testGenesis(Bytes.of(new byte[] { 1 }))), Node.ANSWER_MILLIS, reason -> {
 			});
 	}
 }

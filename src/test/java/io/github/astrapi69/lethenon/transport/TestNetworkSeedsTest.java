@@ -51,7 +51,8 @@ class TestNetworkSeedsTest
 	@DisplayName("the genesis hash in the code is the hash of the test network's genesis block")
 	void theGenesisHash_isTheTestNetworksGenesis()
 	{
-		assertEquals(TestNetworkSeeds.GENESIS_HASH, Blocks.hashOf(ChainFixtures.testNetworkGenesis().getFirst()));
+		assertEquals(TestNetworkSeeds.GENESIS_HASH,
+			Blocks.hashOf(ChainFixtures.testNetworkGenesis().getFirst()));
 	}
 
 	@Test
@@ -60,8 +61,8 @@ class TestNetworkSeedsTest
 	{
 		assertTrue(TestNetworkSeeds.serve(List.of()));
 		assertTrue(TestNetworkSeeds.serve(ChainFixtures.testNetworkGenesis()));
-		assertFalse(TestNetworkSeeds.serve(
-			List.of(Genesis.start(Chain.TEST_IDENTIFIER, "a chain of its own", 0L))));
+		assertFalse(TestNetworkSeeds
+			.serve(List.of(Genesis.start(Chain.TEST_IDENTIFIER, "a chain of its own", 0L))));
 	}
 
 	@Test

@@ -34,15 +34,15 @@ import java.util.Set;
 /**
  * The transfers waiting for a block, admitted only if the next block could carry them (ADR 0003)
  * <p>
- * A transfer is admitted when its chain identifier and schemes are admitted at the next height,
- * its signature verifies, its nonce is exactly the sender's next one counting the sender's
- * transfers already waiting, and the sender's balance covers it after them. A second transfer from
- * the same sender with the same nonce is a double spend: it is refused and the first one seen
- * stays, there is no replacement by fee.
+ * A transfer is admitted when its chain identifier and schemes are admitted at the next height, its
+ * signature verifies, its nonce is exactly the sender's next one counting the sender's transfers
+ * already waiting, and the sender's balance covers it after them. A second transfer from the same
+ * sender with the same nonce is a double spend: it is refused and the first one seen stays, there
+ * is no replacement by fee.
  * <p>
- * Transfers to a sender that are still waiting are not counted as part of its balance, the same
- * as {@link Transfers#prepare}: a pool of a sender's transfers is then valid in any block that
- * carries them in the order they wait, whatever else the block carries.
+ * Transfers to a sender that are still waiting are not counted as part of its balance, the same as
+ * {@link Transfers#prepare}: a pool of a sender's transfers is then valid in any block that carries
+ * them in the order they wait, whatever else the block carries.
  */
 public final class TransactionPool
 {
@@ -66,8 +66,7 @@ public final class TransactionPool
 	 * @param reason
 	 *            why it was refused, empty otherwise
 	 */
-	public record Admission(Outcome outcome, String reason)
-	{
+	public record Admission(Outcome outcome, String reason) {
 	}
 
 	/** The most transfers a pool holds (ADR 0003, limits) */
@@ -86,8 +85,7 @@ public final class TransactionPool
 	 * Admission checks a new transfer against this instead of applying the sender's waiting ones
 	 * again, so each signature is checked once (#92).
 	 */
-	private record Sender(long count, Amount spent)
-	{
+	private record Sender(long count, Amount spent) {
 		Sender with(final TransactionBody body)
 		{
 			return new Sender(count + 1, spent.plus(body.amount().plus(body.fee())));
@@ -110,8 +108,8 @@ public final class TransactionPool
 	}
 
 	/**
-	 * An empty pool with another limit, so that the limit can be shown to hold without thousands
-	 * of transfers
+	 * An empty pool with another limit, so that the limit can be shown to hold without thousands of
+	 * transfers
 	 */
 	TransactionPool(final Replay replay, final int limit)
 	{
@@ -138,9 +136,9 @@ public final class TransactionPool
 		long first = tip.nextNonceOf(body.sender());
 		if (body.nonce() >= first && body.nonce() < first + sender.count())
 		{
-			return new Admission(Outcome.REFUSED, "a double spend: account " + body.sender()
-				+ " already has a transfer with nonce " + body.nonce()
-				+ " waiting, and the first one seen stays");
+			return new Admission(Outcome.REFUSED,
+				"a double spend: account " + body.sender() + " already has a transfer with nonce "
+					+ body.nonce() + " waiting, and the first one seen stays");
 		}
 		if (waiting.size() >= limit)
 		{
@@ -175,8 +173,8 @@ public final class TransactionPool
 	}
 
 	/**
-	 * Moves the pool onto a new tip: every waiting transfer is offered again in its order, and
-	 * what the new chain carried already or no longer fits is dropped
+	 * Moves the pool onto a new tip: every waiting transfer is offered again in its order, and what
+	 * the new chain carried already or no longer fits is dropped
 	 *
 	 * @param replay
 	 *            the replay of the new chain

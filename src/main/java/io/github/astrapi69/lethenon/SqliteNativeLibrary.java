@@ -52,20 +52,19 @@ import org.sqlite.util.LibraryLoaderUtil;
  * {@code $XDG_CACHE_HOME/lethenon/native/<version>/<os>/}, or {@code ~/.cache/...} without
  * {@code XDG_CACHE_HOME}, and sqlite-jdbc is told through {@code org.sqlite.lib.path} and
  * {@code org.sqlite.lib.name} to load it from there, so it extracts nothing. A file already there
- * with the same bytes is kept as it is; a new one is written under a temporary name and moved
- * into place, so two processes starting at once do not race.
+ * with the same bytes is kept as it is; a new one is written under a temporary name and moved into
+ * place, so two processes starting at once do not race.
  * <p>
  * The two properties are set only while sqlite-jdbc loads the library, and taken back then. Every
- * sqlite-jdbc in the JVM reads them, and the JDK loads a native library into one class loader
- * only: a sqlite-jdbc in another class loader would fail on the file, log that as an error and
- * extract a copy of its own all the same. So only the first lethenon of a JVM points its
- * sqlite-jdbc at the cache, and it claims that in one step ({@code lethenon.sqlite.lib.claimed}).
- * A lethenon in another class loader, a plugin loaded again or one starting at the same moment,
- * waits until the first is done ({@code lethenon.sqlite.lib.prepared}) and leaves its sqlite-jdbc
- * to extract a copy as before. The claim stays for the life of the JVM, so a lethenon loaded after
- * the first one's class loader is gone extracts a copy of its own as well. A sqlite-jdbc that is
- * not lethenon's and loads its library in the milliseconds the properties are set still reads
- * them.
+ * sqlite-jdbc in the JVM reads them, and the JDK loads a native library into one class loader only:
+ * a sqlite-jdbc in another class loader would fail on the file, log that as an error and extract a
+ * copy of its own all the same. So only the first lethenon of a JVM points its sqlite-jdbc at the
+ * cache, and it claims that in one step ({@code lethenon.sqlite.lib.claimed}). A lethenon in
+ * another class loader, a plugin loaded again or one starting at the same moment, waits until the
+ * first is done ({@code lethenon.sqlite.lib.prepared}) and leaves its sqlite-jdbc to extract a copy
+ * as before. The claim stays for the life of the JVM, so a lethenon loaded after the first one's
+ * class loader is gone extracts a copy of its own as well. A sqlite-jdbc that is not lethenon's and
+ * loads its library in the milliseconds the properties are set still reads them.
  * <p>
  * A host that set {@code org.sqlite.lib.path} itself keeps its choice, and a name it set in
  * {@code org.sqlite.lib.name} is put back after the load. Where the directory cannot be written,
@@ -117,7 +116,8 @@ final class SqliteNativeLibrary
 			return;
 		}
 		prepared = true;
-		if (System.getProperty(PATH_PROPERTY) != null && System.getProperty(CLAIMED_PROPERTY) == null)
+		if (System.getProperty(PATH_PROPERTY) != null
+			&& System.getProperty(CLAIMED_PROPERTY) == null)
 		{
 			return;
 		}
@@ -202,8 +202,8 @@ final class SqliteNativeLibrary
 	/**
 	 * Waits, {@link #CLAIMANT_WAIT} at most, until the lethenon that claimed the library is done,
 	 * so that this one's sqlite-jdbc does not read the two properties while they point at a file
-	 * that is loaded in another class loader; past that it goes on, at the cost of one logged error.
-	 * An interrupted thread does not wait: it goes on at once and keeps its interrupt
+	 * that is loaded in another class loader; past that it goes on, at the cost of one logged
+	 * error. An interrupted thread does not wait: it goes on at once and keeps its interrupt
 	 */
 	private static void awaitTheClaimant()
 	{

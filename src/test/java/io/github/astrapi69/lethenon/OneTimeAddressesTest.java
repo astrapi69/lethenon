@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.KeyPair;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -129,9 +128,8 @@ class OneTimeAddressesTest
 			assertFalse(OneTimeAddresses.belongsTo(theirs, address, view.getPrivate()),
 				"a matching tag never decides: the destination is derived and compared too");
 		}
-		assertTrue(falseTags <= 8,
-			"one byte of tag rules out about 255 of every 256 transactions; " + falseTags
-				+ " of 64 collided, which would be a filter that filters nothing");
+		assertTrue(falseTags <= 8, "one byte of tag rules out about 255 of every 256 transactions; "
+			+ falseTags + " of 64 collided, which would be a filter that filters nothing");
 	}
 
 	@Test
@@ -143,8 +141,8 @@ class OneTimeAddressesTest
 		Destination destination = OneTimeAddresses.destinationFor(address,
 			OneTimeAddresses.newEphemeralKeyPair());
 		SignedTransaction transfer = TransactionSigner.sign(
-			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, senderKey, destination, Amount.ofLeth(3L),
-				Amount.ZERO, "paid to an address that appears once"),
+			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, senderKey, destination,
+				Amount.ofLeth(3L), Amount.ZERO, "paid to an address that appears once"),
 			SignatureSuite.ED25519, sender.getPrivate());
 
 		List<BlockBody> funded = TestChains.funding(Chain.TEST_IDENTIFIER, senderKey,

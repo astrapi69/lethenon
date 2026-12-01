@@ -46,8 +46,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * One message is one frame: a 4-byte length, a type byte, the payload (ADR 0003). The length is
- * checked before anything is allocated, so a peer cannot make a node reserve memory by announcing
- * a large frame.
+ * checked before anything is allocated, so a peer cannot make a node reserve memory by announcing a
+ * large frame.
  */
 class FramesTest
 {

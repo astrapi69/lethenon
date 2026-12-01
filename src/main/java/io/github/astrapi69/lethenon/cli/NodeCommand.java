@@ -57,18 +57,19 @@ import picocli.CommandLine.Option;
  * Runs a node of the test network on a chain file (ADR 0003): it listens, connects to a fixed list
  * of peers, relays and synchronises, and with --mine mines on its pool
  */
-@Command(name = "node", description = "Run a node of the test network, "
-	+ Chain.TEST_IDENTIFIER + ", on a chain "
+@Command(name = "node", description = "Run a node of the test network, " + Chain.TEST_IDENTIFIER
+	+ ", on a chain "
 	+ "file it keeps while it runs. With --mine it mines on its pool and pays the wallet, whose "
 	+ "password is the first line of standard input.")
 class NodeCommand implements Callable<Integer>
 {
 
-	/** How many peers the anonymity zone takes unless --tx-proxy says otherwise: Monero's example */
+	/**
+	 * How many peers the anonymity zone takes unless --tx-proxy says otherwise: Monero's example
+	 */
 	static final int DEFAULT_ANONYMITY_PEERS = 10;
 
-	@Option(names = "--chain", required = true,
-		description = "the chain file; empty, it is started with --mine or taken from a peer")
+	@Option(names = "--chain", required = true, description = "the chain file; empty, it is started with --mine or taken from a peer")
 	Path chain;
 
 	@Option(names = "--listen", required = true, description = "the TCP port, 0 for any free one")
@@ -113,17 +114,14 @@ class NodeCommand implements Callable<Integer>
 	@Option(names = "--wallet", description = "the wallet the mined blocks pay; needs --mine")
 	Path wallet;
 
-	@Option(names = "--pun", defaultValue = "watching is not protecting",
-		description = "the words mining varies; default: ${DEFAULT-VALUE}")
+	@Option(names = "--pun", defaultValue = "watching is not protecting", description = "the words mining varies; default: ${DEFAULT-VALUE}")
 	String pun;
 
-	@Option(names = "--for", defaultValue = "0",
-		description = "stop after this many seconds; default: run until interrupted")
+	@Option(names = "--for", defaultValue = "0", description = "stop after this many seconds; default: run until interrupted")
 	long seconds;
 
-	@Option(names = "--status-every", defaultValue = "60",
-		description = "print a status line every this many seconds, 0 for none; default: "
-			+ "${DEFAULT-VALUE}")
+	@Option(names = "--status-every", defaultValue = "60", description = "print a status line every this many seconds, 0 for none; default: "
+		+ "${DEFAULT-VALUE}")
 	long statusSeconds;
 
 	/**
@@ -140,8 +138,8 @@ class NodeCommand implements Callable<Integer>
 		{
 			return run(System.out);
 		}
-		catch (ChainRejected | IllegalArgumentException | IllegalStateException
-			| SecurityException | IOException refused)
+		catch (ChainRejected | IllegalArgumentException | IllegalStateException | SecurityException
+			| IOException refused)
 		{
 			System.err.println(refused.getMessage());
 			return 1;
@@ -151,11 +149,11 @@ class NodeCommand implements Callable<Integer>
 	/**
 	 * The peers this node dials: the ones given with --peer; without any, the test network's seed
 	 * nodes, unless --no-default-peers says no or the chain is one of its own (#197). --tx-proxy
-	 * alone does not count as Tor here: an onion peer given that way joins the anonymity zone, which
-	 * carries no chain.
+	 * alone does not count as Tor here: an onion peer given that way joins the anonymity zone,
+	 * which carries no chain.
 	 */
-	static List<PeerAddress> peersToDial(final List<PeerAddress> given, final boolean noDefaultPeers,
-		final boolean throughTor, final List<BlockBody> chain)
+	static List<PeerAddress> peersToDial(final List<PeerAddress> given,
+		final boolean noDefaultPeers, final boolean throughTor, final List<BlockBody> chain)
 	{
 		if (!given.isEmpty() || noDefaultPeers || !TestNetworkSeeds.serve(chain))
 		{
@@ -173,11 +171,13 @@ class NodeCommand implements Callable<Integer>
 		List<PeerAddress> given = peers.stream().map(PeerAddress::parse).toList();
 		ChainCommand.refuseAnOnionPeerWithoutTor(given, proxy != null || txProxy != null,
 			"--proxy, or with --tx-proxy for the anonymity zone");
-		Outbound outbound = proxy == null ? Outbound.DIRECT
+		Outbound outbound = proxy == null
+			? Outbound.DIRECT
 			: Outbound.through(PeerAddress.parse(proxy));
-		Bytes beneficiary = mine ? ChainCommand
-			.openWallet(wallet, ChainCommand.firstLineOfStandardInput())
-			.spendKey(SignatureSuite.ED25519) : null;
+		Bytes beneficiary = mine
+			? ChainCommand.openWallet(wallet, ChainCommand.firstLineOfStandardInput())
+				.spendKey(SignatureSuite.ED25519)
+			: null;
 		ChainFile file = new ChainFile(chain);
 		List<BlockBody> existing = file.read();
 		List<PeerAddress> addresses = peersToDial(given, noDefaultPeers, proxy != null, existing);
@@ -192,23 +192,26 @@ class NodeCommand implements Callable<Integer>
 		{
 			String zone = txProxy == null ? "" : startTheZone(node, txProxy);
 			zone += anonymousInbound == null ? "" : startTheOnionService(node, anonymousInbound);
-			int port = bind == null ? node.listen(listen)
+			int port = bind == null
+				? node.listen(listen)
 				: node.listen(InetAddress.getByName(bind), listen);
 			node.connectAll(addresses);
 			out.println("node on " + Chain.TEST_IDENTIFIER + ", listening on "
-				+ node.listeningOn().getHostAddress() + " port " + port + ", "
-				+ configured + ", connecting " + outbound + zone
-				+ (mine ? ", mining for "
-					+ ChainCommand.accountText(beneficiary, Chain.TEST_IDENTIFIER) : ""));
+				+ node.listeningOn().getHostAddress() + " port " + port + ", " + configured
+				+ ", connecting " + outbound + zone
+				+ (mine
+					? ", mining for " + ChainCommand.accountText(beneficiary, Chain.TEST_IDENTIFIER)
+					: ""));
 			Stop stop = Stop.onShutdown();
 			try
 			{
 				long minedBlocks = runUntilStopped(node, beneficiary, stop, out);
 				out.println("stopped at height " + (node.chain().size() - 1) + ", mined "
-					+ minedBlocks + " block(s), " + node.pending().size()
-					+ " transfer(s) waiting, " + node.peers().size() + " peer(s) connected"
-					+ (txProxy == null ? "" : ", " + node.anonymousPeers().size()
-						+ " anonymity peer(s)"));
+					+ minedBlocks + " block(s), " + node.pending().size() + " transfer(s) waiting, "
+					+ node.peers().size() + " peer(s) connected"
+					+ (txProxy == null
+						? ""
+						: ", " + node.anonymousPeers().size() + " anonymity peer(s)"));
 				node.refusals().forEach(System.err::println);
 				long notKept = node.refusalCount() - node.refusals().size();
 				if (notKept > 0)
@@ -351,16 +354,16 @@ class NodeCommand implements Callable<Integer>
 	}
 
 	/**
-	 * Reads &lt;onion&gt;:&lt;port&gt;,127.0.0.1:&lt;port&gt;[,max] and starts listening for the onion
-	 * service
+	 * Reads &lt;onion&gt;:&lt;port&gt;,127.0.0.1:&lt;port&gt;[,max] and starts listening for the
+	 * onion service
 	 *
 	 * @return what the start line says about it
 	 */
 	private static String startTheOnionService(final Node node, final String value)
 		throws IOException
 	{
-		String form = "--anonymous-inbound is <onion>:<port>,127.0.0.1:<port>[,max], not '"
-			+ value + "'";
+		String form = "--anonymous-inbound is <onion>:<port>,127.0.0.1:<port>[,max], not '" + value
+			+ "'";
 		String[] parts = value.split(",", -1);
 		if (parts.length < 2 || parts.length > 3)
 		{
@@ -415,8 +418,8 @@ class NodeCommand implements Callable<Integer>
 		}
 		if (!"tor".equals(parts[0]))
 		{
-			throw new IllegalArgumentException("--tx-proxy knows one network, tor, not '"
-				+ parts[0] + "' (ADR 0004)");
+			throw new IllegalArgumentException(
+				"--tx-proxy knows one network, tor, not '" + parts[0] + "' (ADR 0004)");
 		}
 		int maximum;
 		try
@@ -435,8 +438,8 @@ class NodeCommand implements Callable<Integer>
 
 	/**
 	 * The genesis block of an empty chain file: taken from the first peer that answers, and mined
-	 * with --mine only when there is no peer to take it from, so that a newcomer's node --mine joins
-	 * the test network instead of starting a chain of its own (#197)
+	 * with --mine only when there is no peer to take it from, so that a newcomer's node --mine
+	 * joins the test network instead of starting a chain of its own (#197)
 	 */
 	private List<BlockBody> start(final List<PeerAddress> addresses, final Bytes beneficiary,
 		final Outbound outbound, final PrintStream out) throws IOException
@@ -444,8 +447,8 @@ class NodeCommand implements Callable<Integer>
 		Optional<BlockBody> anchored = ConsensusRules.LETHENON.anchorFor(Chain.TEST_IDENTIFIER);
 		if (anchored.isPresent())
 		{
-			out.println("started from the genesis block fixed in the code for "
-				+ Chain.TEST_IDENTIFIER);
+			out.println(
+				"started from the genesis block fixed in the code for " + Chain.TEST_IDENTIFIER);
 			return List.of(anchored.get());
 		}
 		if (!addresses.isEmpty())
@@ -454,7 +457,8 @@ class NodeCommand implements Callable<Integer>
 		}
 		if (beneficiary != null)
 		{
-			BlockBody genesis = Genesis.start(Chain.TEST_IDENTIFIER, pun, System.currentTimeMillis());
+			BlockBody genesis = Genesis.start(Chain.TEST_IDENTIFIER, pun,
+				System.currentTimeMillis());
 			out.println("mined the genesis block of " + Chain.TEST_IDENTIFIER);
 			return List.of(genesis);
 		}
