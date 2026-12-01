@@ -168,6 +168,62 @@ class WalletTest
 		assertTrue(refused.getMessage().contains("checksum"), refused.getMessage());
 	}
 
+	/**
+	 * The checksum of 24 words is eight bits, so of the phrases with one wrong word one in 256
+	 * still carries a checksum that holds, and nothing in the words says it is another wallet's.
+	 * The wallets tried are numbered, so the one found is the same in every run
+	 */
+	@Test
+	void aWrongWordThatKeepsTheChecksum_isReadAsAnotherWallet()
+	{
+		Wallet wallet = firstNumberedWalletWhoseEighthWordCanAlsoBe("zoo");
+		List<String> words = new ArrayList<>(SeedPhrase.parse(wallet.phrase()));
+		assertNotEquals("zoo", words.get(7), "the premise: the eighth word is another one");
+		words.set(7, "zoo");
+
+		Wallet read = Wallet.fromPhrase(String.join(" ", words));
+
+		assertNotEquals(wallet.address(), read.address());
+	}
+
+	/**
+	 * The first wallet, its entropy counted up from zero in the last two bytes, whose phrase still
+	 * carries a valid checksum with the given word in the eighth place
+	 */
+	private static Wallet firstNumberedWalletWhoseEighthWordCanAlsoBe(final String word)
+	{
+		for (int number = 0; number < 0x10000; number++)
+		{
+			byte[] entropy = new byte[Wallet.ENTROPY_LENGTH];
+			entropy[30] = (byte)(number >>> 8);
+			entropy[31] = (byte)number;
+			List<String> words = new ArrayList<>(SeedPhrase.fromEntropy(entropy));
+			if (!words.get(7).equals(word) && holdsItsChecksumWith(words, 7, word))
+			{
+				return Wallet.ofEntropy(entropy);
+			}
+		}
+		throw new AssertionError("none of 65536 numbered wallets keeps its checksum with '" + word
+			+ "' as the eighth word, where one in 256 is expected to");
+	}
+
+	private static boolean holdsItsChecksumWith(final List<String> words, final int place,
+		final String word)
+	{
+		List<String> changed = new ArrayList<>(words);
+		changed.set(place, word);
+		try
+		{
+			SeedPhrase.toEntropy(changed);
+			return true;
+		}
+		catch (IllegalArgumentException checksumDoesNotMatch)
+		{
+			// what 255 changed phrases in 256 do, and what this search is looking past
+			return false;
+		}
+	}
+
 	@Test
 	void aShorterPhrase_isAValidPhraseButNoWallet()
 	{
