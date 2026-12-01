@@ -8,7 +8,8 @@ GRADLE := ./gradlew
 .DEFAULT_GOAL := help
 
 .PHONY: help build build-fast test clean run install-dist dist distribution-checksums \
-	release-distribution chain-fixtures jar javadoc dependencies publish-local
+	release-distribution chain-fixtures jar javadoc dependencies dependency-updates \
+	version-catalog-format version-catalog-update publish-local
 
 help:
 	@echo "lethenon - make targets"
@@ -29,7 +30,10 @@ help:
 	@echo "  jar                     the library jar"
 	@echo "  javadoc                 the javadoc"
 	@echo "  dependencies            print the dependency tree"
-	@echo "  publish-local           install into the local Maven repository"
+	@echo "  dependency-updates      report newer versions of dependencies and plugins"
+	@echo "  version-catalog-format  sort and format gradle/libs.versions.toml"
+	@echo "  version-catalog-update  write the newer versions into the catalog"
+	@echo "  publish-local          install into the local Maven repository"
 
 build:
 	$(GRADLE) clean build
@@ -71,6 +75,15 @@ javadoc:
 
 dependencies:
 	$(GRADLE) dependencies
+
+dependency-updates:
+	$(GRADLE) dependencyUpdates
+
+version-catalog-format:
+	$(GRADLE) versionCatalogFormat
+
+version-catalog-update:
+	$(GRADLE) versionCatalogUpdate
 
 publish-local:
 	$(GRADLE) publishToMavenLocal

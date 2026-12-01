@@ -1,0 +1,27 @@
+[versions]
+crypt-api-version = "10.3"
+crypt-data-version = "13.3.1"
+gradle-plugin-nmcp-version = "1.6.2"
+gradle-plugin-test-results-complete-version = "1.0"
+gradle-plugin-version-catalog-update-version = "1.1.2"
+gradle-plugin-versions-version = "0.67.0"
+junit-version = "6.1.3"
+mystic-crypt-version = "13.11"
+picocli-version = "4.7.7"
+sqlite-jdbc-version = "3.54.1.0"
+
+[libraries]
+crypt-api = { module = "io.github.astrapi69:crypt-api", version.ref = "crypt-api-version" }
+crypt-data = { module = "io.github.astrapi69:crypt-data", version.ref = "crypt-data-version" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit-version" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+mystic-crypt = { module = "io.github.astrapi69:mystic-crypt", version.ref = "mystic-crypt-version" }
+picocli = { module = "info.picocli:picocli", version.ref = "picocli-version" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc-version" }
+
+[plugins]
+gradle-versions-plugin = { id = "com.github.ben-manes.versions", version.ref = "gradle-plugin-versions-version" }
+nmcp-gradle-plugin = { id = "com.gradleup.nmcp", version.ref = "gradle-plugin-nmcp-version" }
+test-results-complete = { id = "io.github.astrapi69.test-results-complete", version.ref = "gradle-plugin-test-results-complete-version" }
+version-catalog-update = { id = "nl.littlerobots.version-catalog-update", version.ref = "gradle-plugin-version-catalog-update-version" }
