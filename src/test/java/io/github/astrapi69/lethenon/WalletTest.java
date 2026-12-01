@@ -156,11 +156,18 @@ class WalletTest
 		assertEquals(original.address(), fromWords.address());
 	}
 
+	/**
+	 * A wallet of fixed entropy and not one of fresh randomness: for one wallet in 256 this very
+	 * change keeps the checksum, which is the next test, so a test that takes any wallet fails once
+	 * in 256 runs
+	 */
 	@Test
-	void aPhraseWithOneWrongWord_isRefused_ratherThanReadAsAnotherWallet()
+	void aPhraseWithOneWrongWord_isRefused_whenItsChecksumNoLongerHolds()
 	{
-		List<String> words = new ArrayList<>(SeedPhrase.parse(original.phrase()));
-		words.set(7, words.get(7).equals("zoo") ? "zebra" : "zoo");
+		Wallet wallet = Wallet.ofEntropy(new byte[Wallet.ENTROPY_LENGTH]);
+		List<String> words = new ArrayList<>(SeedPhrase.parse(wallet.phrase()));
+		assertNotEquals("zoo", words.get(7), "the premise: the eighth word is another one");
+		words.set(7, "zoo");
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 			() -> Wallet.fromPhrase(String.join(" ", words)));

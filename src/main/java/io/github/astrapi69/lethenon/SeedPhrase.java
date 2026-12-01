@@ -43,8 +43,10 @@ import javax.crypto.spec.PBEKeySpec;
  * The words a person writes down to get a wallet back: BIP-39, English word list.
  * <p>
  * The entropy is turned into words with its own checksum - the first bits of its SHA-256 - so a
- * mistyped or swapped word is refused rather than restoring some other wallet. The words, and an
- * optional passphrase, are then stretched with PBKDF2-HMAC-SHA512 into the 64 byte seed the key
+ * mistyped or swapped word is refused rather than restoring some other wallet, as far as the
+ * checksum reaches: 24 words carry eight bits of it and 12 words four, so about one wrong phrase in
+ * 256, or in 16, still holds its checksum and is a valid phrase of another wallet. The words, and
+ * an optional passphrase, are then stretched with PBKDF2-HMAC-SHA512 into the 64 byte seed the key
  * derivation starts from.
  * <p>
  * BIP-39 rather than an own scheme for the same reason the derivation is SLIP-0010: a backup is
@@ -136,7 +138,9 @@ public final class SeedPhrase
 	 * @return the entropy
 	 * @throws IllegalArgumentException
 	 *             naming the word that is not in the list, a wrong word count, or a checksum that
-	 *             does not match - a phrase with one wrong word is never read as another wallet
+	 *             does not match. That refuses a phrase with one wrong word unless the wrong word
+	 *             happens to keep the checksum, which about one in 256 does for 24 words and one in
+	 *             16 for 12; such a phrase is returned as the entropy of another wallet
 	 */
 	public static byte[] toEntropy(final List<String> words)
 	{
