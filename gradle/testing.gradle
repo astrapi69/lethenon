@@ -43,6 +43,21 @@ tasks.register('testSummary') {
 
 test.finalizedBy tasks.named('testSummary')
 
+// The coverage report, as the siblings write it: XML for a coverage service, HTML to read. It is a
+// report only; no rule here fails the build below a floor.
+jacoco {
+    toolVersion = '0.8.16'
+}
+
+jacocoTestReport {
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+check.dependsOn jacocoTestReport
+
 /**
  * Writes src/test/resources/chain again - after an encoding change (lethenon#23) or a change of the
  * chain identifier (#137), the only reasons the fixtures change. Fresh keys every run; no private key
