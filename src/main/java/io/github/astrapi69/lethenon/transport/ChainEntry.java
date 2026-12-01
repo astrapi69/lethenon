@@ -40,14 +40,12 @@ import io.github.astrapi69.lethenon.Bytes;
  * @param hashes
  *            at most {@link #LIMIT} hashes of the blocks after it
  */
-record ChainEntry(long sharedHeight, List<Bytes> hashes)
-{
+record ChainEntry(long sharedHeight, List<Bytes> hashes) {
 
 	/** The most hashes one answer carries (ADR 0003, limits) */
 	static final int LIMIT = 500;
 
-	ChainEntry
-	{
+	ChainEntry {
 		hashes = List.copyOf(hashes);
 	}
 
@@ -70,8 +68,8 @@ record ChainEntry(long sharedHeight, List<Bytes> hashes)
 		int count = Wire.readInt(in);
 		if (sharedHeight < 0 || count < 0 || count > LIMIT)
 		{
-			throw new ProtocolViolation("a CHAIN answer sharing height " + sharedHeight
-				+ " with " + count + " hashes, outside 0 to " + LIMIT);
+			throw new ProtocolViolation("a CHAIN answer sharing height " + sharedHeight + " with "
+				+ count + " hashes, outside 0 to " + LIMIT);
 		}
 		List<Bytes> hashes = new ArrayList<>();
 		for (int index = 0; index < count; index++)

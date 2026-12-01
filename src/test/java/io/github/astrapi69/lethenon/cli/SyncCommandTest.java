@@ -61,8 +61,8 @@ class SyncCommandTest extends AbstractCliTest
 		{
 			int port = node.listen(0);
 
-			assertEquals(0, run("", "sync", "--chain", target.toString(), "--peer",
-				"127.0.0.1:" + port), err);
+			assertEquals(0,
+				run("", "sync", "--chain", target.toString(), "--peer", "127.0.0.1:" + port), err);
 		}
 
 		assertEquals(served, new ChainFile(target).require());
@@ -82,8 +82,8 @@ class SyncCommandTest extends AbstractCliTest
 			closed = socket.getLocalPort();
 		}
 
-		assertEquals(1, run("", "sync", "--chain", target.toString(), "--peer",
-			"127.0.0.1:" + closed));
+		assertEquals(1,
+			run("", "sync", "--chain", target.toString(), "--peer", "127.0.0.1:" + closed));
 
 		assertTrue(err.contains("127.0.0.1:" + closed), err);
 		assertFalse(Files.exists(target));

@@ -43,8 +43,8 @@ public final class CanonicalEncoding
 {
 
 	/**
-	 * The version of the transaction encoding, the first byte of a transfer's bytes and so of
-	 * every signing payload. Unchanged by lethenon#23: nothing about a transaction changed, and no
+	 * The version of the transaction encoding, the first byte of a transfer's bytes and so of every
+	 * signing payload. Unchanged by lethenon#23: nothing about a transaction changed, and no
 	 * signature should have to change with a block format
 	 */
 	public static final byte TRANSACTION_VERSION = 1;
@@ -298,7 +298,8 @@ public final class CanonicalEncoding
 			Amount amount = Amount.ofLethe(buffer.getLong());
 			Amount fee = Amount.ofLethe(buffer.getLong());
 			String memo = readText(buffer);
-			return new TransactionBody(chainIdentifier, nonce, sender, recipient, amount, fee, memo);
+			return new TransactionBody(chainIdentifier, nonce, sender, recipient, amount, fee,
+				memo);
 		}
 		catch (BufferUnderflowException ended)
 		{
@@ -349,8 +350,8 @@ public final class CanonicalEncoding
 		int length = buffer.getInt();
 		if (length < 0 || length > buffer.remaining())
 		{
-			throw new IllegalArgumentException("a field announces " + length + " bytes and "
-				+ buffer.remaining() + " are left");
+			throw new IllegalArgumentException(
+				"a field announces " + length + " bytes and " + buffer.remaining() + " are left");
 		}
 		byte[] content = new byte[length];
 		buffer.get(content);

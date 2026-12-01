@@ -37,11 +37,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The difficulty rule of lethenon#24, as a function of the blocks before: the minimum at genesis,
- * the previous block's difficulty between retargets, and every 30 blocks a step of at most two
- * bits towards two-minute blocks. Plus Bitcoin's median-time-past for timestamps.
+ * the previous block's difficulty between retargets, and every 30 blocks a step of at most two bits
+ * towards two-minute blocks. Plus Bitcoin's median-time-past for timestamps.
  * <p>
- * None of these blocks is mined: the rule reads only heights, timestamps and difficulties, so it
- * is tested without paying for proof of work.
+ * None of these blocks is mined: the rule reads only heights, timestamps and difficulties, so it is
+ * tested without paying for proof of work.
  */
 class DifficultyRuleTest
 {
@@ -137,8 +137,7 @@ class DifficultyRuleTest
 		assertTrue(DifficultyRule.timestampAllowed(List.of(), 0L), "the genesis block has none");
 	}
 
-	private static List<BlockBody> blocks(final int count, final int difficulty,
-		final long spacing)
+	private static List<BlockBody> blocks(final int count, final int difficulty, final long spacing)
 	{
 		List<BlockBody> blocks = new ArrayList<>();
 		for (int height = 0; height < count; height++)

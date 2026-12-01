@@ -33,8 +33,7 @@ package io.github.astrapi69.lethenon;
  *            the part minted, because the pool's share is below the tail reward; zero before the
  *            tail
  */
-public record BlockReward(Amount fromPool, Amount minted)
-{
+public record BlockReward(Amount fromPool, Amount minted) {
 
 	/**
 	 * What the miner receives

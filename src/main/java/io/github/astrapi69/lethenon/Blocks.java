@@ -78,8 +78,8 @@ public final class Blocks
 	}
 
 	/**
-	 * The hash of a block whose Merkle root is already known, for mining, which varies only the
-	 * pun and so hashes the same transfers on every attempt (#151)
+	 * The hash of a block whose Merkle root is already known, for mining, which varies only the pun
+	 * and so hashes the same transfers on every attempt (#151)
 	 */
 	private static Bytes hashOf(final BlockBody body, final Bytes merkleRoot)
 	{

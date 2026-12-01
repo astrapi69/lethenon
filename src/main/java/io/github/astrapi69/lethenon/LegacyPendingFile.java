@@ -33,11 +33,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The pending file of lethenon 0.5.0 and earlier, {@code <chain>.pending}: the transfers waiting for
- * a block, next to the chain file. One byte for its version, {@link ChainFile#PENDING_VERSION}, the
- * number of transfers as a four-byte integer, then each transfer as its length and its canonical
- * encoding. The migration reads it (#202), the export writes it (#224); both in this one place, so
- * that the two cannot read and write different formats.
+ * The pending file of lethenon 0.5.0 and earlier, {@code <chain>.pending}: the transfers waiting
+ * for a block, next to the chain file. One byte for its version, {@link ChainFile#PENDING_VERSION},
+ * the number of transfers as a four-byte integer, then each transfer as its length and its
+ * canonical encoding. The migration reads it (#202), the export writes it (#224); both in this one
+ * place, so that the two cannot read and write different formats.
  */
 final class LegacyPendingFile
 {

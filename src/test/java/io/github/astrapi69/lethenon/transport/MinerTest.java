@@ -62,8 +62,9 @@ class MinerTest
 
 	private SignedTransaction transfer(final long nonce)
 	{
-		return holder.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce, account,
-			Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(3L), Amount.ZERO, ""),
+		return holder.sign(
+			new TransactionBody(Chain.TEST_IDENTIFIER, nonce, account,
+				Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(3L), Amount.ZERO, ""),
 			SignatureSuite.ED25519);
 	}
 

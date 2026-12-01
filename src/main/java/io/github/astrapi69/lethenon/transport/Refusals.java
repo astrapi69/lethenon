@@ -32,9 +32,9 @@ import java.util.List;
  * how many there were in all (#183).
  * <p>
  * A seed node runs for months. An unbounded list grew with every refused connection and kept every
- * refused remote address, which is personal data, for the node's whole run. The count is kept
- * apart from the lines, because the status line counts refusals and must not stop counting when
- * the lines stop growing.
+ * refused remote address, which is personal data, for the node's whole run. The count is kept apart
+ * from the lines, because the status line counts refusals and must not stop counting when the lines
+ * stop growing.
  */
 final class Refusals
 {

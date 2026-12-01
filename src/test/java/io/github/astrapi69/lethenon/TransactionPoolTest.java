@@ -56,8 +56,8 @@ class TransactionPoolTest
 
 	private SignedTransaction transfer(final long nonce, final Amount amount, final String memo)
 	{
-		return sender.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce, account, SOMEONE, amount,
-			Amount.ZERO, memo), SignatureSuite.ED25519);
+		return sender.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce, account, SOMEONE,
+			amount, Amount.ZERO, memo), SignatureSuite.ED25519);
 	}
 
 	@Test
@@ -109,8 +109,7 @@ class TransactionPoolTest
 	}
 
 	record Refusal(String name, Function<TransactionPoolTest, SignedTransaction> transfer,
-		String reasonNames)
-	{
+		String reasonNames) {
 		@Override
 		public String toString()
 		{
@@ -127,20 +126,19 @@ class TransactionPoolTest
 				test -> test.transfer(0L, Amount.ofLeth(2_000_000_000L), "too much"),
 				"from an account holding"),
 			new Refusal("a signature over other bytes",
-				test -> test.tampered(test.transfer(0L, Amount.ofLeth(1L), "signed")),
-				"signature"),
+				test -> test.tampered(test.transfer(0L, Amount.ofLeth(1L), "signed")), "signature"),
 			new Refusal("another chain",
-				test -> test.sender.sign(new TransactionBody(Chain.IDENTIFIER, 0L,
-					test.account, SOMEONE, Amount.ofLeth(1L), Amount.ZERO, "elsewhere"),
-					SignatureSuite.ED25519),
+				test -> test.sender.sign(new TransactionBody(Chain.IDENTIFIER, 0L, test.account,
+					SOMEONE, Amount.ofLeth(1L), Amount.ZERO, "elsewhere"), SignatureSuite.ED25519),
 				Chain.IDENTIFIER));
 	}
 
 	private SignedTransaction tampered(final SignedTransaction signed)
 	{
 		TransactionBody body = signed.body();
-		return new SignedTransaction(new TransactionBody(body.chainIdentifier(), body.nonce(),
-			body.sender(), body.recipient(), Amount.ofLeth(2L), body.fee(), body.memo()),
+		return new SignedTransaction(
+			new TransactionBody(body.chainIdentifier(), body.nonce(), body.sender(),
+				body.recipient(), Amount.ofLeth(2L), body.fee(), body.memo()),
 			signed.suite(), signed.signature());
 	}
 
@@ -175,8 +173,8 @@ class TransactionPoolTest
 		pool.offer(first);
 		pool.offer(second);
 
-		List<SignedTransaction> dropped = pool.advanceTo(Replay.verify(
-			TestChains.chainWith(account, first)));
+		List<SignedTransaction> dropped = pool
+			.advanceTo(Replay.verify(TestChains.chainWith(account, first)));
 
 		assertEquals(List.of(first), dropped);
 		assertEquals(List.of(second), pool.waiting());
@@ -191,8 +189,8 @@ class TransactionPoolTest
 		pool.offer(waiting);
 		pool.offer(after);
 
-		List<SignedTransaction> dropped = pool.advanceTo(Replay.verify(
-			TestChains.chainWith(account, minedElsewhere)));
+		List<SignedTransaction> dropped = pool
+			.advanceTo(Replay.verify(TestChains.chainWith(account, minedElsewhere)));
 
 		assertEquals(List.of(waiting), dropped,
 			"the waiting transfer lost the race; the next one now takes its nonce");

@@ -60,11 +60,11 @@ import io.github.astrapi69.lethenon.Bytes;
 class AnonymousInboundTest
 {
 
-	private static final PeerAddress ONION_A = PeerAddress.parse(
-		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.onion:18484");
+	private static final PeerAddress ONION_A = PeerAddress
+		.parse("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.onion:18484");
 
-	private static final PeerAddress ONION_B = PeerAddress.parse(
-		"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.onion:18484");
+	private static final PeerAddress ONION_B = PeerAddress
+		.parse("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.onion:18484");
 
 	private final List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 }));
 
@@ -89,7 +89,8 @@ class AnonymousInboundTest
 	@DisplayName("a connection through the onion service is a zone peer on both ends")
 	void aConnectionThroughTheOnionService_isAZonePeerOnBothEnds() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node b = onionNode(socks, ONION_B);
+		try (Socks5Server socks = Socks5Server.start();
+			Node b = onionNode(socks, ONION_B);
 			Node a = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			a.connectAll(List.of(ONION_B));
@@ -105,7 +106,8 @@ class AnonymousInboundTest
 	@DisplayName("the zone HELLO names the onion address, the clearnet HELLO never does")
 	void theOnionAddress_travelsOnlyInTheZone() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node b = onionNode(socks, ONION_B);
+		try (Socks5Server socks = Socks5Server.start();
+			Node b = onionNode(socks, ONION_B);
 			Node a = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			a.connectAll(List.of(ONION_B));
@@ -123,7 +125,8 @@ class AnonymousInboundTest
 	@DisplayName("a third node finds a second onion node through the first, inside the zone")
 	void onionAddresses_arePassedOnInsideTheZone() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node a = onionNode(socks, ONION_A);
+		try (Socks5Server socks = Socks5Server.start();
+			Node a = onionNode(socks, ONION_A);
 			Node b = onionNode(socks, ONION_B);
 			Node c = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
@@ -139,20 +142,21 @@ class AnonymousInboundTest
 	}
 
 	/**
-	 * The silent address is a real onion node for b and a, and a mute listener for c alone: b
-	 * keeps it confirmed and passes it on for as long as the test runs. Up to 2026-11 b learnt it
-	 * from a handshake that left at once, dialled it itself, and forgot it when its own handshake
-	 * timed out: a c that asked b more than {@link Node#HANDSHAKE_MILLIS} later never heard of it,
-	 * filled its slot with a, and the test failed with no refusal (run 41783361755)
+	 * The silent address is a real onion node for b and a, and a mute listener for c alone: b keeps
+	 * it confirmed and passes it on for as long as the test runs. Up to 2026-11 b learnt it from a
+	 * handshake that left at once, dialled it itself, and forgot it when its own handshake timed
+	 * out: a c that asked b more than {@link Node#HANDSHAKE_MILLIS} later never heard of it, filled
+	 * its slot with a, and the test failed with no refusal (run 41783361755)
 	 */
 	@Test
 	@DisplayName("a learnt onion address that never says HELLO gives its zone slot back")
 	void aSilentOnionAddress_givesItsZoneSlotBack() throws Exception
 	{
-		PeerAddress silentOnion = PeerAddress.parse(
-			"ssssssssssssssssssssssssssssssssssssssssssssssssssssssss.onion:18484");
+		PeerAddress silentOnion = PeerAddress
+			.parse("ssssssssssssssssssssssssssssssssssssssssssssssssssssssss.onion:18484");
 		List<Socket> held = new java.util.concurrent.CopyOnWriteArrayList<>();
-		try (Socks5Server socks = Socks5Server.start(); Socks5Server routeOfC = Socks5Server.start();
+		try (Socks5Server socks = Socks5Server.start();
+			Socks5Server routeOfC = Socks5Server.start();
 			Node b = onionNode(socks, ONION_B, routeOfC);
 			Node speaking = onionNode(socks, silentOnion);
 			java.net.ServerSocket silent = new java.net.ServerSocket(0))
@@ -189,8 +193,9 @@ class AnonymousInboundTest
 					Thread.sleep(20L);
 				}
 				assertEquals(2, c.anonymousPeers().size(), "c: " + c.refusals());
-				assertEquals(1, c.refusals().stream()
-					.filter(reason -> reason.contains("ended the handshake")).count(),
+				assertEquals(1,
+					c.refusals().stream().filter(reason -> reason.contains("ended the handshake"))
+						.count(),
 					"the silent address waits after its handshake timed out, it is not dialled "
 						+ "again: " + c.refusals());
 				assertTrue(c.anonymousPeers().stream()
@@ -219,10 +224,11 @@ class AnonymousInboundTest
 	void anOnionAddressWhoseHandshakeEndsWithoutHello_staysInItsHandshake_untilItsFailureIsRecorded()
 		throws Exception
 	{
-		PeerAddress silentOnion = PeerAddress.parse(
-			"ssssssssssssssssssssssssssssssssssssssssssssssssssssssss.onion:18484");
+		PeerAddress silentOnion = PeerAddress
+			.parse("ssssssssssssssssssssssssssssssssssssssssssssssssssssssss.onion:18484");
 		List<Socket> held = new java.util.concurrent.CopyOnWriteArrayList<>();
-		try (Socks5Server socks = Socks5Server.start(); Socks5Server routeOfC = Socks5Server.start();
+		try (Socks5Server socks = Socks5Server.start();
+			Socks5Server routeOfC = Socks5Server.start();
 			Node b = onionNode(socks, ONION_B, routeOfC);
 			Node speaking = onionNode(socks, silentOnion);
 			java.net.ServerSocket silent = new java.net.ServerSocket(0))
@@ -246,16 +252,18 @@ class AnonymousInboundTest
 			try (Node c = Node.on(genesis).anonymityZone(Outbound.through(routeOfC.address()), 2))
 			{
 				c.connectAll(List.of(ONION_B));
-				await(() -> "c in its handshake with the silent onion address; refusals "
-					+ c.refusals(),
+				await(
+					() -> "c in its handshake with the silent onion address; refusals "
+						+ c.refusals(),
 					() -> !held.isEmpty() && c.anonymousHandshaking().contains(silentOnion));
 
 				Optional<List<PeerAddress>> waitingWhenItLeft = leftItsHandshakeWhileTheBookWasHeld(
 					addressBookOf(c, true), held.get(0), silentOnion, c::anonymousHandshaking,
 					c::anonymousWaitingAddresses);
 
-				await(() -> "the failure recorded; waiting " + c.anonymousWaitingAddresses()
-					+ ", refusals " + c.refusals(),
+				await(
+					() -> "the failure recorded; waiting " + c.anonymousWaitingAddresses()
+						+ ", refusals " + c.refusals(),
 					() -> !c.anonymousHandshaking().contains(silentOnion)
 						&& c.anonymousWaitingAddresses().contains(silentOnion));
 				assertEquals(Optional.empty(), waitingWhenItLeft,
@@ -281,7 +289,8 @@ class AnonymousInboundTest
 	void aNodeThatDoesNotDiscover_dialsNoLearntOnionAddress(final boolean beforeTheZone)
 		throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); Socks5Server routeOfC = Socks5Server.start();
+		try (Socks5Server socks = Socks5Server.start();
+			Socks5Server routeOfC = Socks5Server.start();
 			Node a = onionNode(socks, ONION_A, routeOfC);
 			Node b = onionNode(socks, ONION_B, routeOfC);
 			Node c = notDiscovering(routeOfC, beforeTheZone))
@@ -323,7 +332,8 @@ class AnonymousInboundTest
 	@DisplayName("no onion address reaches a clearnet PEERS answer")
 	void noOnionAddress_reachesTheClearnet() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node b = onionNode(socks, ONION_B);
+		try (Socks5Server socks = Socks5Server.start();
+			Node b = onionNode(socks, ONION_B);
 			Node a = onionNode(socks, ONION_A))
 		{
 			a.connectAll(List.of(ONION_B));
@@ -336,8 +346,8 @@ class AnonymousInboundTest
 				DataInputStream in = new DataInputStream(socket.getInputStream());
 				DataOutputStream out = new DataOutputStream(socket.getOutputStream());
 				Frames.read(in, Frames.MAXIMUM_FRAME);
-				Frames.write(out, new Frame(MessageType.HELLO,
-					Hello.of(genesis, 18999, 77L).encode()));
+				Frames.write(out,
+					new Frame(MessageType.HELLO, Hello.of(genesis, 18999, 77L).encode()));
 				Frames.write(out, new Frame(MessageType.GET_PEERS, new byte[0]));
 				Frame answer = Frames.read(in, Frames.MAXIMUM_FRAME);
 				while (answer.type() != MessageType.PEERS)
@@ -354,18 +364,17 @@ class AnonymousInboundTest
 	@DisplayName("a clearnet HELLO that carries an onion address is refused")
 	void aClearnetHelloWithAnOnionAddress_isRefused() throws IOException
 	{
-		try (Node node = Node.on(genesis);
-			Socket socket = new Socket("127.0.0.1", node.listen(0)))
+		try (Node node = Node.on(genesis); Socket socket = new Socket("127.0.0.1", node.listen(0)))
 		{
 			socket.setSoTimeout(10_000);
 			DataInputStream in = new DataInputStream(socket.getInputStream());
 			Frames.read(in, Frames.MAXIMUM_FRAME);
 			Hello plain = Hello.of(genesis, 18999, 77L);
 			Frames.write(new DataOutputStream(socket.getOutputStream()),
-				new Frame(MessageType.HELLO, new Hello(plain.protocolVersion(),
-					plain.chainIdentifier(), plain.genesisHash(), plain.bestHeight(),
-					plain.bestHash(), plain.work(), plain.listenPort(), plain.nodeId(),
-					ONION_A.host()).encode()));
+				new Frame(MessageType.HELLO,
+					new Hello(plain.protocolVersion(), plain.chainIdentifier(), plain.genesisHash(),
+						plain.bestHeight(), plain.bestHash(), plain.work(), plain.listenPort(),
+						plain.nodeId(), ONION_A.host()).encode()));
 
 			assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME));
 			await("the reason", () -> node.refusals().stream()
@@ -377,8 +386,7 @@ class AnonymousInboundTest
 	@DisplayName("a HELLO of protocol version 2 is refused with its version")
 	void aVersionTwoHello_isRefused() throws IOException
 	{
-		try (Node node = Node.on(genesis);
-			Socket socket = new Socket("127.0.0.1", node.listen(0)))
+		try (Node node = Node.on(genesis); Socket socket = new Socket("127.0.0.1", node.listen(0)))
 		{
 			socket.setSoTimeout(10_000);
 			DataInputStream in = new DataInputStream(socket.getInputStream());
@@ -394,8 +402,8 @@ class AnonymousInboundTest
 				new Frame(MessageType.HELLO, versionTwo));
 
 			assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME));
-			await("the reason", () -> node.refusals().stream()
-				.anyMatch(reason -> reason.contains("version 2")));
+			await("the reason",
+				() -> node.refusals().stream().anyMatch(reason -> reason.contains("version 2")));
 		}
 	}
 

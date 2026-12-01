@@ -32,6 +32,5 @@ package io.github.astrapi69.lethenon.transport;
  * @param payload
  *            the payload, encoded as the type prescribes
  */
-public record Frame(MessageType type, byte[] payload)
-{
+public record Frame(MessageType type, byte[] payload) {
 }

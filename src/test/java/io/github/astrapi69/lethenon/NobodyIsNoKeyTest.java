@@ -39,8 +39,8 @@ import org.junit.jupiter.params.provider.EnumSource;
  * {@link Genesis#NOBODY} is no key of any registered signature suite, and no signature counts for
  * it (#148, ADR 0005). The consensus rule refuses every transfer from it already; this is the
  * second lock, which holds even for a build that lost the rule. It runs over
- * {@link SignatureSuite#values()}, so a suite added later is tested without anybody remembering
- * to: ADR 0005 makes passing it a condition of adding one
+ * {@link SignatureSuite#values()}, so a suite added later is tested without anybody remembering to:
+ * ADR 0005 makes passing it a condition of adding one
  */
 class NobodyIsNoKeyTest
 {
@@ -67,7 +67,8 @@ class NobodyIsNoKeyTest
 
 		SignedTransaction signedBySomebody = TransactionSigner.sign(fromNobody, suite,
 			somebody.getPrivate());
-		SignedTransaction unsigned = new SignedTransaction(fromNobody, suite, Bytes.of(new byte[0]));
+		SignedTransaction unsigned = new SignedTransaction(fromNobody, suite,
+			Bytes.of(new byte[0]));
 
 		assertFalse(TransactionSigner.verify(signedBySomebody),
 			"a signature by somebody's key is no signature by nobody");

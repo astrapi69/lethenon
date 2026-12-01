@@ -72,8 +72,8 @@ final class ChainMigration
 	 * Migrates the chain file at the chain's path
 	 *
 	 * @throws IOException
-	 *             when it cannot be read, written or renamed, or the database differs from it;
-	 *             the old files are then where they were
+	 *             when it cannot be read, written or renamed, or the database differs from it; the
+	 *             old files are then where they were
 	 * @throws IllegalArgumentException
 	 *             when the old files cannot be decoded
 	 * @throws ChainRejected
@@ -151,8 +151,8 @@ final class ChainMigration
 		List<BlockBody> migrated = database.blocks();
 		if (migrated.size() != blocks.size())
 		{
-			throw differs("it holds " + migrated.size() + " blocks and the chain file "
-				+ blocks.size());
+			throw differs(
+				"it holds " + migrated.size() + " blocks and the chain file " + blocks.size());
 		}
 		for (int height = 0; height < blocks.size(); height++)
 		{

@@ -64,14 +64,13 @@ public final class Sweeps
 	 *            the fee of each transfer, taken out of what that destination holds
 	 * @param memo
 	 *            the memo signed with each transfer
-     * @return the transfers, in the order the chain carries their destinations, empty when there
-	 *         is nothing to sweep
+	 * @return the transfers, in the order the chain carries their destinations, empty when there is
+	 *         nothing to sweep
 	 * @throws ChainRejected
 	 *             when the chain does not verify
 	 */
-	public static List<SignedTransaction> prepare(final Wallet wallet,
-		final List<BlockBody> chain, final List<SignedTransaction> waiting, final Amount fee,
-		final String memo)
+	public static List<SignedTransaction> prepare(final Wallet wallet, final List<BlockBody> chain,
+		final List<SignedTransaction> waiting, final Amount fee, final String memo)
 	{
 		WalletScan scan = WalletScan.over(chain, wallet.address(),
 			wallet.viewKeyPair().getPrivate());

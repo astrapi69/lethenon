@@ -206,8 +206,7 @@ class NodeFilesTest
 			int port = node.listen(0);
 
 			IOException refused = assertThrows(IOException.class,
-				() -> Handover.send(new PeerAddress("127.0.0.1", port), genesis,
-					transfer(0L, 3L)));
+				() -> Handover.send(new PeerAddress("127.0.0.1", port), genesis, transfer(0L, 3L)));
 
 			assertTrue(refused.getMessage().contains("genesis"), refused.getMessage());
 			assertEquals(List.of(), node.pending());

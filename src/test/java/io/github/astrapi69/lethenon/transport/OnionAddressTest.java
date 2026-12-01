@@ -60,11 +60,11 @@ class OnionAddressTest
 
 	@ParameterizedTest(name = "{1}")
 	@CsvSource({ "lethenonlethenon.onion, a v2 address of 16 characters",
-		"lethenonlethenonlethenonlethenonlethenonlethenonlethenn.onion, 55 characters",
-		"lethenonlethenonlethenonlethenonlethenonlethenonlethenonl.onion, 57 characters",
-		"lethenonlethenonlethenonlethenonlethenonlethenonlethen01.onion, digits outside base32",
-		"lethenon-ethenonlethenonlethenonlethenonlethenonlethenon.onion, a hyphen",
-		".onion, nothing before the suffix" })
+			"lethenonlethenonlethenonlethenonlethenonlethenonlethenn.onion, 55 characters",
+			"lethenonlethenonlethenonlethenonlethenonlethenonlethenonl.onion, 57 characters",
+			"lethenonlethenonlethenonlethenonlethenonlethenonlethen01.onion, digits outside base32",
+			"lethenon-ethenonlethenonlethenonlethenonlethenonlethenon.onion, a hyphen",
+			".onion, nothing before the suffix" })
 	@DisplayName("a name that ends in .onion and is not a v3 address is refused")
 	void aNameThatIsNotAV3OnionAddress_isRefused(final String host, final String why)
 	{

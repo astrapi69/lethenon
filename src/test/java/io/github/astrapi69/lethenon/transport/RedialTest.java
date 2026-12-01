@@ -50,9 +50,9 @@ import io.github.astrapi69.lethenon.Bytes;
 
 /**
  * A configured peer that could not be reached is dialled again, after a pause that grows with every
- * failed attempt, as Monero keeps redialling its priority peers (#128). An attempt this node refused
- * for its own limit is no failure of the peer: its pause stays, and it is dialled on the next round
- * (#177).
+ * failed attempt, as Monero keeps redialling its priority peers (#128). An attempt this node
+ * refused for its own limit is no failure of the peer: its pause stays, and it is dialled on the
+ * next round (#177).
  */
 class RedialTest
 {
@@ -64,8 +64,8 @@ class RedialTest
 	private final List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 }));
 
 	/**
-	 * A port held without listening: a dial to it is refused, and no outgoing connection is given it
-	 * as its local port, which a port bound once and released could be while the node dials it
+	 * A port held without listening: a dial to it is refused, and no outgoing connection is given
+	 * it as its local port, which a port bound once and released could be while the node dials it
 	 * (#247). With SO_REUSEADDR, so that a node binds the port beside it before it is released.
 	 */
 	private static Socket aHeldPort() throws IOException
@@ -108,7 +108,8 @@ class RedialTest
 	@DisplayName("a configured peer that disconnects is dialled again")
 	void aConfiguredPeerThatDisconnects_isDialledAgain() throws IOException
 	{
-		try (Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST); Node peer = Node.on(genesis))
+		try (Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST);
+			Node peer = Node.on(genesis))
 		{
 			int port = peer.listen(0);
 			node.connectAll(List.of(new PeerAddress("127.0.0.1", port)));
@@ -128,8 +129,7 @@ class RedialTest
 		{
 			PeerAddress itself = new PeerAddress("127.0.0.1", node.listen(0));
 			node.connectAll(List.of(itself));
-			await("the first attempt, recognised as this node",
-				() -> countItself(node) == 2);
+			await("the first attempt, recognised as this node", () -> countItself(node) == 2);
 
 			// long enough for five rounds of the pauses, which grow from 100 to 800 ms
 			Thread.sleep(LONGEST.multipliedBy(3).toMillis());
@@ -175,8 +175,7 @@ class RedialTest
 	}
 
 	/** A sequence of attempts and the pause before each next one, in milliseconds */
-	record Attempts(String name, List<Outcome> outcomes, List<Long> pauses)
-	{
+	record Attempts(String name, List<Outcome> outcomes, List<Long> pauses) {
 		@Override
 		public String toString()
 		{
@@ -190,13 +189,14 @@ class RedialTest
 			new Attempts("unreachable three times: the pause grows, 100, 200, 400 ms",
 				List.of(Outcome.UNREACHABLE, Outcome.UNREACHABLE, Outcome.UNREACHABLE),
 				List.of(100L, 200L, 400L)),
-			new Attempts("unreachable twice, then this node is full: dialled on the next round, and the pause does not grow",
+			new Attempts(
+				"unreachable twice, then this node is full: dialled on the next round, and the pause does not grow",
 				List.of(Outcome.UNREACHABLE, Outcome.UNREACHABLE, Outcome.FULL,
 					Outcome.UNREACHABLE),
 				List.of(100L, 200L, 0L, 400L)),
-			new Attempts("full twice, then unreachable: the first real failure waits the first pause",
-				List.of(Outcome.FULL, Outcome.FULL, Outcome.UNREACHABLE),
-				List.of(0L, 0L, 100L)));
+			new Attempts(
+				"full twice, then unreachable: the first real failure waits the first pause",
+				List.of(Outcome.FULL, Outcome.FULL, Outcome.UNREACHABLE), List.of(0L, 0L, 100L)));
 	}
 
 	@ParameterizedTest(name = "{0}")

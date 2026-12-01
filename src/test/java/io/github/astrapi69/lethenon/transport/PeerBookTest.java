@@ -233,8 +233,7 @@ class PeerBookTest
 	}
 
 	/** A moment after a failed retry, and what the book offers then */
-	record Moment(String name, Duration sinceTheFailure, Optional<PeerAddress> offered)
-	{
+	record Moment(String name, Duration sinceTheFailure, Optional<PeerAddress> offered) {
 		@Override
 		public String toString()
 		{

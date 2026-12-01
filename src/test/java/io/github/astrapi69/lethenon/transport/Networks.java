@@ -66,21 +66,23 @@ final class Networks
 
 	static List<BlockBody> genesis(final String chainIdentifier, final Bytes holder)
 	{
-		List<BlockBody> genesis = List.of(Blocks.mine(Mining.nextBlock(chainIdentifier, List.of(),
-			holder, List.of(), "in the beginning of " + holder, GENESIS_TIME), 1_000_000L).orElseThrow());
+		List<BlockBody> genesis = List
+			.of(Blocks.mine(Mining.nextBlock(chainIdentifier, List.of(), holder, List.of(),
+				"in the beginning of " + holder, GENESIS_TIME), 1_000_000L).orElseThrow());
 		return extended(genesis, holder, List.of());
 	}
 
 	/**
-	 * The chain extended by one mined block carrying the given transfers, at the target block
-	 * time after the one before, so that a long chain keeps the minimum difficulty
+	 * The chain extended by one mined block carrying the given transfers, at the target block time
+	 * after the one before, so that a long chain keeps the minimum difficulty
 	 */
 	static List<BlockBody> extended(final List<BlockBody> chain, final Bytes miner,
 		final List<SignedTransaction> transfers)
 	{
 		List<BlockBody> extended = new ArrayList<>(chain);
-		extended.add(Blocks.mine(Mining.nextBlock(chain, miner, transfers, "block " + chain.size(),
-			GENESIS_TIME + DifficultyRule.TARGET_BLOCK_MILLIS * chain.size()), 1_000_000L)
+		extended.add(Blocks
+			.mine(Mining.nextBlock(chain, miner, transfers, "block " + chain.size(),
+				GENESIS_TIME + DifficultyRule.TARGET_BLOCK_MILLIS * chain.size()), 1_000_000L)
 			.orElseThrow());
 		return List.copyOf(extended);
 	}
@@ -193,8 +195,9 @@ final class Networks
 	/**
 	 * A peer at the hub that says HELLO with the given listening port and nothing more: the hub
 	 * confirms the address 127.0.0.1 and that port, which nothing has to listen on, and passes it
-	 * on; this returns once the hub has asked it for addresses, which it does after confirming it. It saves a node listening there that closes, whose port the system may hand out again
-	 * before a test binds it
+	 * on; this returns once the hub has asked it for addresses, which it does after confirming it.
+	 * It saves a node listening there that closes, whose port the system may hand out again before
+	 * a test binds it
 	 *
 	 * @return the connection, open; the caller closes it
 	 */
@@ -204,16 +207,21 @@ final class Networks
 		java.net.Socket announcing = new java.net.Socket("127.0.0.1", hubPort);
 		java.io.DataOutputStream out = new java.io.DataOutputStream(announcing.getOutputStream());
 		java.io.DataInputStream in = new java.io.DataInputStream(announcing.getInputStream());
-		Frames.write(out, new Frame(MessageType.HELLO,
-			Hello.of(genesis, listening, new java.security.SecureRandom().nextLong(1, Long.MAX_VALUE))
-				.encode()));
+		Frames
+			.write(out,
+				new Frame(MessageType.HELLO,
+					Hello
+						.of(genesis, listening,
+							new java.security.SecureRandom().nextLong(1, Long.MAX_VALUE))
+						.encode()));
 		Frame answer = Frames.read(in, Frames.MAXIMUM_FRAME);
 		if (answer.type() != MessageType.HELLO)
 		{
 			announcing.close();
 			throw new AssertionError("the hub answered " + answer.type() + " instead of HELLO");
 		}
-		// the hub asks a listening peer for addresses once it has confirmed it (Discovery.connected)
+		// the hub asks a listening peer for addresses once it has confirmed it
+		// (Discovery.connected)
 		for (int frames = 0; answer.type() != MessageType.GET_PEERS; frames++)
 		{
 			if (frames == 8)
@@ -241,9 +249,9 @@ final class Networks
 	 * Waits until the condition holds, at most the given time.
 	 * <p>
 	 * When the time runs out, the message says how far the wall clock moved meanwhile and where
-	 * every thread stands (#212). The deadline runs on the monotonic clock, which stands still while
-	 * the machine sleeps, and a test report's duration on the wall clock, which does not: a wall
-	 * clock far ahead of the limit is a machine that slept or a JVM that stood still, and the
+	 * every thread stands (#212). The deadline runs on the monotonic clock, which stands still
+	 * while the machine sleeps, and a test report's duration on the wall clock, which does not: a
+	 * wall clock far ahead of the limit is a machine that slept or a JVM that stood still, and the
 	 * threads tell a hang from both.
 	 *
 	 * @throws AssertionError
@@ -276,9 +284,9 @@ final class Networks
 		{
 			if (System.nanoTime() > deadline)
 			{
-				throw new AssertionError("waited " + readable(limit) + " for " + what.get()
-					+ "; the wall clock moved " + (System.currentTimeMillis() - wallStart)
-					+ " ms meanwhile\n" + threads());
+				throw new AssertionError(
+					"waited " + readable(limit) + " for " + what.get() + "; the wall clock moved "
+						+ (System.currentTimeMillis() - wallStart) + " ms meanwhile\n" + threads());
 			}
 			Thread.onSpinWait();
 			try

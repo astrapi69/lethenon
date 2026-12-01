@@ -45,17 +45,18 @@ import io.github.astrapi69.crypt.data.hash.HashExtensions;
  * tleth1:&lt;account key&gt;:&lt;checksum&gt;           the address of an account on the test chain
  * </pre>
  * <p>
- * A reader takes the steps of the record in its order and stops at the first that fails, each
- * with its own message: normalise (drop the spaces of {@link TypedText#SPACES}, refuse any other
+ * A reader takes the steps of the record in its order and stops at the first that fails, each with
+ * its own message: normalise (drop the spaces of {@link TypedText#SPACES}, refuse any other
  * character outside ASCII letters, digits and {@code :}, lower-case), split at {@code :}, the form
- * (the prefix, a known version, the number of parts, keys in hex of even length), the checksum,
- * the network, the keys. The published and the account reader normalise through the same step. The command line and
- * the desktop plugin read through these methods, so what one prints the other takes (#37).
+ * (the prefix, a known version, the number of parts, keys in hex of even length), the checksum, the
+ * network, the keys. The published and the account reader normalise through the same step. The
+ * command line and the desktop plugin read through these methods, so what one prints the other
+ * takes (#37).
  * <p>
- * The old forms, {@code <view key>:<spend key>} and a bare account key, have neither a checksum
- * nor a network. They are read as a recipient on the test chain and as a recorded address on either
- * chain, and refused as a recipient on the main chain, where no address was ever handed out
- * without a checksum.
+ * The old forms, {@code <view key>:<spend key>} and a bare account key, have neither a checksum nor
+ * a network. They are read as a recipient on the test chain and as a recorded address on either
+ * chain, and refused as a recipient on the main chain, where no address was ever handed out without
+ * a checksum.
  */
 public final class AddressText
 {
@@ -160,9 +161,9 @@ public final class AddressText
 	}
 
 	/**
-	 * Reads a published address that was recorded earlier, in a wallet entry for example: in
-	 * either form and for either chain, because the keys of a wallet are the same on both. The
-	 * checksum of the new form is still checked
+	 * Reads a published address that was recorded earlier, in a wallet entry for example: in either
+	 * form and for either chain, because the keys of a wallet are the same on both. The checksum of
+	 * the new form is still checked
 	 *
 	 * @param text
 	 *            the recorded address
@@ -176,8 +177,8 @@ public final class AddressText
 	}
 
 	/**
-	 * Whether a text is in one of the old forms, which carry no checksum: a reader that takes
-	 * one says so
+	 * Whether a text is in one of the old forms, which carry no checksum: a reader that takes one
+	 * says so
 	 *
 	 * @param text
 	 *            the address as given
@@ -268,8 +269,7 @@ public final class AddressText
 			throw new IllegalArgumentException(
 				"this address is mistyped or incomplete: its checksum does not match");
 		}
-		return new Written(prefix.group(1),
-			Arrays.asList(parts).subList(1, parts.length - 1), 2);
+		return new Written(prefix.group(1), Arrays.asList(parts).subList(1, parts.length - 1), 2);
 	}
 
 	private static Written readOldForm(final String[] parts, final Kind expected)
@@ -396,8 +396,7 @@ public final class AddressText
 	 * @param firstKeyPart
 	 *            the number of the first key's part, counted from 1, for the messages
 	 */
-	private record Written(String network, List<String> keys, int firstKeyPart)
-	{
+	private record Written(String network, List<String> keys, int firstKeyPart) {
 
 		void requireNetwork(final String chainIdentifier)
 		{
@@ -414,8 +413,8 @@ public final class AddressText
 			}
 			if (!network.equals(expected))
 			{
-				throw new IllegalArgumentException("this is an address of the "
-					+ chainName(network) + ", and it is read for the " + chainName(expected));
+				throw new IllegalArgumentException("this is an address of the " + chainName(network)
+					+ ", and it is read for the " + chainName(expected));
 			}
 		}
 
@@ -440,18 +439,18 @@ public final class AddressText
 				}
 			}
 			throw new IllegalArgumentException("part " + firstKeyPart + " is no public key of a "
-				+ "signature suite (" + String.join(", ",
+				+ "signature suite ("
+				+ String.join(", ",
 					Arrays.stream(SignatureSuite.values()).map(SignatureSuite::identifier).toList())
 				+ ")");
 		}
 
-		private static void requireDecodes(final Bytes key, final String algorithm,
-			final int part)
+		private static void requireDecodes(final Bytes key, final String algorithm, final int part)
 		{
 			if (!decodes(key, algorithm))
 			{
-				throw new IllegalArgumentException("part " + part + " is no " + algorithm
-					+ " public key");
+				throw new IllegalArgumentException(
+					"part " + part + " is no " + algorithm + " public key");
 			}
 		}
 

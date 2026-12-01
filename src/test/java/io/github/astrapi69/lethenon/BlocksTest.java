@@ -61,9 +61,8 @@ class BlocksTest
 		KeyPair signer = DeterministicKeys.from(SignatureSuite.ED25519.algorithm(),
 			Bytes.of(new byte[DeterministicKeys.SEED_LENGTH]));
 		TransactionBody body = new TransactionBody(Chain.IDENTIFIER, nonce,
-			TransactionSigner.asBytes(signer.getPublic()),
-			new Destination(AddressScheme.DIRECT, Bytes.of(new byte[] { 3 }), Bytes.of(new byte[0]),
-				0),
+			TransactionSigner.asBytes(signer.getPublic()), new Destination(AddressScheme.DIRECT,
+				Bytes.of(new byte[] { 3 }), Bytes.of(new byte[0]), 0),
 			Amount.ofLeth(1L), Amount.ZERO, "watching is not protecting");
 		return TransactionSigner.sign(body, SignatureSuite.ED25519, signer.getPrivate());
 	}

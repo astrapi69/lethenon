@@ -46,43 +46,38 @@ import io.github.astrapi69.lethenon.transport.PeerAddress;
 import picocli.CommandLine.Option;
 
 /**
- * Signs a transfer and leaves it waiting for the next block - what {@code send} and
- * {@code faucet} share.
+ * Signs a transfer and leaves it waiting for the next block - what {@code send} and {@code faucet}
+ * share.
  * <p>
  * The nonce and the balance are taken from the replayed chain and the transfers already waiting
  * from the same account, so a second {@code send} before the next block gets the next nonce and
- * cannot spend the same money twice. A transfer the account cannot cover is refused before
- * anything is signed.
+ * cannot spend the same money twice. A transfer the account cannot cover is refused before anything
+ * is signed.
  */
 abstract class TransferCommand extends ChainCommand
 {
 
-	@Option(names = "--to",
-		description = "the recipient's account, as 'wallet create' and 'balance' print it: "
-			+ "tleth1: or leth1:, the key and a checksum; on the test chain also the bare key in "
-			+ "hex, which has no checksum. The transparent case - the chain shows who was paid")
+	@Option(names = "--to", description = "the recipient's account, as 'wallet create' and 'balance' print it: "
+		+ "tleth1: or leth1:, the key and a checksum; on the test chain also the bare key in "
+		+ "hex, which has no checksum. The transparent case - the chain shows who was paid")
 	String recipient;
 
-	@Option(names = "--to-address",
-		description = "the recipient's published address, as 'wallet create' and 'balance' print "
-			+ "it: tleth1: or leth1:, the view key, the spend key and a checksum; on the test "
-			+ "chain also the old view:spend in hex. The transfer then goes to a one-time "
-			+ "destination derived from it, and two payments to the same address have nothing "
-			+ "visibly in common")
+	@Option(names = "--to-address", description = "the recipient's published address, as 'wallet create' and 'balance' print "
+		+ "it: tleth1: or leth1:, the view key, the spend key and a checksum; on the test "
+		+ "chain also the old view:spend in hex. The transfer then goes to a one-time "
+		+ "destination derived from it, and two payments to the same address have nothing "
+		+ "visibly in common")
 	String recipientAddress;
 
-	@Option(names = "--fee", defaultValue = "0",
-		description = "the fee in LETH, up to 8 decimals; default: 0")
+	@Option(names = "--fee", defaultValue = "0", description = "the fee in LETH, up to 8 decimals; default: 0")
 	String fee;
 
-	@Option(names = "--node",
-		description = "host:port of a running node that serves the chain file named by --chain; the "
-			+ "transfer is handed to it instead of being written to the pool file, which the node "
-			+ "keeps")
+	@Option(names = "--node", description = "host:port of a running node that serves the chain file named by --chain; the "
+		+ "transfer is handed to it instead of being written to the pool file, which the node "
+		+ "keeps")
 	String node;
 
-	@Option(names = "--suite", defaultValue = "ed25519",
-		description = "the signature suite of the sending account: ed25519 or ml-dsa-65")
+	@Option(names = "--suite", defaultValue = "ed25519", description = "the signature suite of the sending account: ed25519 or ml-dsa-65")
 	String suite;
 
 	/**
@@ -181,7 +176,8 @@ abstract class TransferCommand extends ChainCommand
 		if (hasKey)
 		{
 			Bytes account = AddressText.account(recipient, chainIdentifier);
-			// a direct transfer names its recipient in the clear anyway, so printing it costs nothing
+			// a direct transfer names its recipient in the clear anyway, so printing it costs
+			// nothing
 			return new Recipient(Destination.direct(account),
 				AddressText.ofAccount(account, chainIdentifier));
 		}
@@ -202,8 +198,7 @@ abstract class TransferCommand extends ChainCommand
 	 * @param named
 	 *            what the printed line says it went to
 	 */
-	private record Recipient(Destination destination, String named)
-	{
+	private record Recipient(Destination destination, String named) {
 	}
 
 	/**

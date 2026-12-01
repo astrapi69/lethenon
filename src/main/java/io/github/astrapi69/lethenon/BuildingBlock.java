@@ -28,10 +28,10 @@ package io.github.astrapi69.lethenon;
  * The parts of a transfer that a privacy scheme can replace, each independently of the others
  * (privacy block, phase B).
  * <p>
- * Today each is filled by schemes that hide nothing but the recipient: the sender authorizes with
- * a signature under its public account key, the recipient is an account key or a one-time
- * destination, and the amount is a number in the clear. A scheme that hides the sender replaces
- * the authorization, one that hides the amount replaces the amount, and the consensus rule
+ * Today each is filled by schemes that hide nothing but the recipient: the sender authorizes with a
+ * signature under its public account key, the recipient is an account key or a one-time
+ * destination, and the amount is a number in the clear. A scheme that hides the sender replaces the
+ * authorization, one that hides the amount replaces the amount, and the consensus rule
  * ({@link ConsensusRules}) decides per chain and height which scheme of each block a transfer may
  * use.
  */

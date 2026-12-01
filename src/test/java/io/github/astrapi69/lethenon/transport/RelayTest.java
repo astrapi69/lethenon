@@ -94,8 +94,8 @@ class RelayTest
 		int portOfB = b.listen(0);
 		b.connect("127.0.0.1", portOfA);
 		c.connect("127.0.0.1", portOfB);
-		await("a line of three", () -> a.peers().size() == 1 && b.peers().size() == 2
-			&& c.peers().size() == 1);
+		await("a line of three",
+			() -> a.peers().size() == 1 && b.peers().size() == 2 && c.peers().size() == 1);
 		return List.of(a, b, c);
 	}
 
@@ -253,8 +253,7 @@ class RelayTest
 		return chain;
 	}
 
-	record Misbehaviour(String name, Function<RelayTest, Frame> frame, String reasonNames)
-	{
+	record Misbehaviour(String name, Function<RelayTest, Frame> frame, String reasonNames) {
 		@Override
 		public String toString()
 		{
@@ -275,8 +274,7 @@ class RelayTest
 				test -> new Frame(MessageType.TRANSFER, new byte[] { 1, 2, 3 }),
 				"do not decode as a transfer"),
 			new Misbehaviour("a BLOCK with two blocks",
-				test -> new Frame(MessageType.BLOCK,
-					CanonicalEncoding.encodeChain(test.genesis)),
+				test -> new Frame(MessageType.BLOCK, CanonicalEncoding.encodeChain(test.genesis)),
 				"carries 2 blocks"),
 			new Misbehaviour("a BLOCK that does not verify",
 				test -> new Frame(MessageType.BLOCK,
@@ -301,11 +299,13 @@ class RelayTest
 	{
 		Wallet nobody = Wallet.create();
 		Bytes account = nobody.spendKey(SignatureSuite.ED25519);
-		SignedTransaction unfunded = nobody.sign(new TransactionBody(
-			genesis.getFirst().chainIdentifier(), 0L, account, SOMEONE, Amount.ofLeth(1L),
-			Amount.ZERO, "from nothing"), SignatureSuite.ED25519);
-		return Blocks.mine(Mining.nextBlock(genesis, MINER, List.of(unfunded), "unfunded",
-			Networks.GENESIS_TIME + DifficultyRule.TARGET_BLOCK_MILLIS), 1_000_000L).orElseThrow();
+		SignedTransaction unfunded = nobody
+			.sign(new TransactionBody(genesis.getFirst().chainIdentifier(), 0L, account, SOMEONE,
+				Amount.ofLeth(1L), Amount.ZERO, "from nothing"), SignatureSuite.ED25519);
+		return Blocks
+			.mine(Mining.nextBlock(genesis, MINER, List.of(unfunded), "unfunded",
+				Networks.GENESIS_TIME + DifficultyRule.TARGET_BLOCK_MILLIS), 1_000_000L)
+			.orElseThrow();
 	}
 
 	@ParameterizedTest(name = "{0} disconnects the peer")
@@ -355,10 +355,12 @@ class RelayTest
 				Frames.write(out, new Frame(MessageType.HELLO, Hello.of(genesis).encode()));
 				Frames.read(in, Frames.MAXIMUM_FRAME);
 
-				Frames.write(out, new Frame(MessageType.GET_CHAIN,
-					Locator.of(hashes.subList(0, 2)).encode()));
-				ChainEntry entry = ChainEntry.decode(Frames.read(in, Frames.MAXIMUM_FRAME).payload());
-				Frames.write(out, new Frame(MessageType.GET_BLOCKS, new BlockRequest(3L, 5).encode()));
+				Frames.write(out,
+					new Frame(MessageType.GET_CHAIN, Locator.of(hashes.subList(0, 2)).encode()));
+				ChainEntry entry = ChainEntry
+					.decode(Frames.read(in, Frames.MAXIMUM_FRAME).payload());
+				Frames.write(out,
+					new Frame(MessageType.GET_BLOCKS, new BlockRequest(3L, 5).encode()));
 				Frame blocks = Frames.read(in, Frames.MAXIMUM_FRAME);
 
 				assertEquals(new ChainEntry(1L, hashes.subList(2, 5)), entry);
@@ -484,11 +486,12 @@ class RelayTest
 	void aBlockFromTheFuture_isRefused()
 	{
 		long now = System.currentTimeMillis();
-		List<BlockBody> recent = List.of(Blocks.mine(Mining.nextBlock(
-			genesis.getFirst().chainIdentifier(), List.of(), MINER, List.of(), "now", now),
-			1_000_000L).orElseThrow());
-		BlockBody ahead = Blocks.mine(Mining.nextBlock(recent, MINER, List.of(), "ahead",
-			now + 3L * 60L * 60L * 1_000L), 1_000_000L).orElseThrow();
+		List<BlockBody> recent = List
+			.of(Blocks.mine(Mining.nextBlock(genesis.getFirst().chainIdentifier(), List.of(), MINER,
+				List.of(), "now", now), 1_000_000L).orElseThrow());
+		BlockBody ahead = Blocks.mine(
+			Mining.nextBlock(recent, MINER, List.of(), "ahead", now + 3L * 60L * 60L * 1_000L),
+			1_000_000L).orElseThrow();
 		try (Node node = Node.on(recent))
 		{
 			assertEquals(false, node.submitBlock(ahead));

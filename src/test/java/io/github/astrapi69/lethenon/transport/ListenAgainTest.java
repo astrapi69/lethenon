@@ -77,7 +77,8 @@ class ListenAgainTest
 			try (Socket client = new Socket(InetAddress.getLoopbackAddress(), port);
 				Socket accepted = first.accept())
 			{
-				// the listener's side closes first and so keeps the connection in TIME_WAIT; no byte
+				// the listener's side closes first and so keeps the connection in TIME_WAIT; no
+				// byte
 				// is sent either way, so neither side has a reason to answer with a reset instead
 				accepted.close();
 				assertEquals(-1, client.getInputStream().read());
@@ -102,7 +103,8 @@ class ListenAgainTest
 				for (String line : Files.readAllLines(table))
 				{
 					String[] columns = line.trim().split("\\s+");
-					if (columns.length > 3 && columns[1].endsWith(local) && TIME_WAIT.equals(columns[3]))
+					if (columns.length > 3 && columns[1].endsWith(local)
+						&& TIME_WAIT.equals(columns[3]))
 					{
 						return true;
 					}

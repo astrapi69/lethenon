@@ -40,8 +40,8 @@ import java.util.Set;
  * What a node knows about other nodes' addresses, after Monero's white and gray peer lists: an
  * address it has itself been connected to, and one it has only heard of from a peer
  * <p>
- * Only the first kind is passed on. An address heard of becomes the first kind when a connection
- * to it succeeds. A failed attempt does not forget it (ADR 0003, #296): it waits before it is tried
+ * Only the first kind is passed on. An address heard of becomes the first kind when a connection to
+ * it succeeds. A failed attempt does not forget it (ADR 0003, #296): it waits before it is tried
  * again, longer after each counted failure, and is dropped only after {@link #RETRIES} counted
  * failures without ever a success, or after {@link #MAXIMUM_FAILURES} with no success for
  * {@link #FAILURE_WINDOW}. The first failure counts; a further one counts only once a connection to
@@ -49,13 +49,16 @@ import java.util.Set;
  * once against each address instead of draining the book. A waiting address is neither offered for
  * a dial nor passed on. Every attempt sets the address's last try when it starts, so an address
  * being retried waits again from then, and is not offered a second time before its outcome is
- * recorded; a failure sets it once more, and the pause runs from the failure. A local address ({@link PeerAddress#isLocal()}) is neither kind: no other
- * node reaches it, so it is not kept and never passed on (#194).
+ * recorded; a failure sets it once more, and the pause runs from the failure. A local address
+ * ({@link PeerAddress#isLocal()}) is neither kind: no other node reaches it, so it is not kept and
+ * never passed on (#194).
  */
 final class PeerBook
 {
 
-	/** Monero's {@code P2P_LOCAL_WHITE_PEERLIST_LIMIT 1000} ({@code src/cryptonote_config.h:138}) */
+	/**
+	 * Monero's {@code P2P_LOCAL_WHITE_PEERLIST_LIMIT 1000} ({@code src/cryptonote_config.h:138})
+	 */
 	static final int CONFIRMED_LIMIT = 1_000;
 
 	/** Monero's {@code P2P_LOCAL_GRAY_PEERLIST_LIMIT 5000} ({@code src/cryptonote_config.h:139}) */
@@ -113,8 +116,7 @@ final class PeerBook
 	 * @param pause
 	 *            how long it waits before it is tried again, zero when dropped
 	 */
-	record Failure(boolean counted, int failures, boolean dropped, Duration pause)
-	{
+	record Failure(boolean counted, int failures, boolean dropped, Duration pause) {
 		/**
 		 * The failure as the refusal log names it
 		 *
@@ -143,8 +145,7 @@ final class PeerBook
 	 * @param before
 	 *            the last try before it, null when the address had none
 	 */
-	record Attempt(PeerAddress address, Instant started, Instant before)
-	{
+	record Attempt(PeerAddress address, Instant started, Instant before) {
 	}
 
 	/** What is known of the attempts on one address */
@@ -283,9 +284,9 @@ final class PeerBook
 
 	/**
 	 * An attempt that did not happen after all, because this node had no room for it (#126): the
-	 * address is not at fault and keeps the last try it had before, unless something else has
-	 * been recorded for it since. An address that had no last try before keeps the attempt's,
-	 * which does not make it wait without a counted failure
+	 * address is not at fault and keeps the last try it had before, unless something else has been
+	 * recorded for it since. An address that had no last try before keeps the attempt's, which does
+	 * not make it wait without a counted failure
 	 *
 	 * @param attempt
 	 *            what {@link #attempted(PeerAddress)} returned
@@ -382,8 +383,8 @@ final class PeerBook
 	}
 
 	/**
-	 * How long an address waits after its counted failures: {@link #FIRST_PAUSE}, doubled with
-	 * each further one, never longer than {@link #LONGEST_PAUSE}
+	 * How long an address waits after its counted failures: {@link #FIRST_PAUSE}, doubled with each
+	 * further one, never longer than {@link #LONGEST_PAUSE}
 	 *
 	 * @param failures
 	 *            the failures counted since the last success, at least one

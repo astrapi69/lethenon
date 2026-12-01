@@ -80,8 +80,9 @@ class OutgoingRefillTest
 			await("the silent address dialled", () -> !held.isEmpty());
 			awaitLonger("the newcomer's outgoing connections full after the handshake timed out",
 				() -> newcomer.peers().size() == Node.MAXIMUM_OUTGOING, newcomer);
-			assertTrue(newcomer.refusals().stream()
-				.anyMatch(reason -> reason.contains("ended the handshake")),
+			assertTrue(
+				newcomer.refusals().stream()
+					.anyMatch(reason -> reason.contains("ended the handshake")),
 				newcomer.refusals().toString());
 		}
 		finally
@@ -95,8 +96,8 @@ class OutgoingRefillTest
 	}
 
 	/**
-	 * Shakes hands with the hub as a node that listens on the silent port, so that the hub
-	 * confirms and passes on that address, then leaves
+	 * Shakes hands with the hub as a node that listens on the silent port, so that the hub confirms
+	 * and passes on that address, then leaves
 	 */
 	private void announceToTheHub(final int hubPort, final int silentPort) throws IOException
 	{
@@ -129,8 +130,8 @@ class OutgoingRefillTest
 	 * Waits up to twice the handshake timeout and a margin: the silent connection ends only when
 	 * the handshake times out
 	 */
-	private static void awaitLonger(final String what, final java.util.function.BooleanSupplier holds,
-		final Node node) throws InterruptedException
+	private static void awaitLonger(final String what,
+		final java.util.function.BooleanSupplier holds, final Node node) throws InterruptedException
 	{
 		long deadline = System.currentTimeMillis() + 2L * Node.HANDSHAKE_MILLIS + 5_000L;
 		while (System.currentTimeMillis() < deadline)

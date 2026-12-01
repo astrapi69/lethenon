@@ -64,8 +64,8 @@ class TypedTextTest
 			boolean before = BEFORE.matcher(Character.toString(codePoint)).matches();
 			if (before != TypedText.isSpace(codePoint))
 			{
-				differences.add(String.format("U+%04X before %b, now %b", codePoint, before,
-					!before));
+				differences
+					.add(String.format("U+%04X before %b, now %b", codePoint, before, !before));
 			}
 		}
 		assertTrue(differences.isEmpty(), "a JDK whose Unicode tables differ, or a list that "

@@ -163,20 +163,20 @@ class SeedPhraseTest
 		return Stream.of(
 			Arguments.argumentSet("separated by non-breaking spaces",
 				joined("\u00A0", (number, word) -> word)),
-			Arguments.argumentSet("numbered 1. on one line", joined(" ", (number, word) -> number
-				+ ". " + word)),
-			Arguments.argumentSet("numbered 1. one per line", joined("\n", (number, word) -> number
-				+ ". " + word)),
-			Arguments.argumentSet("numbered 1) on one line", joined(" ", (number, word) -> number
-				+ ") " + word)),
-			Arguments.argumentSet("numbered 01 one per line", joined("\n",
-				(number, word) -> String.format("%02d", number) + " " + word)),
-			Arguments.argumentSet("numbered 1: on one line", joined(" ", (number, word) -> number
-				+ ": " + word)),
-			Arguments.argumentSet("numbered with a bare number", joined(" ", (number, word) -> number
-				+ " " + word)),
-			Arguments.argumentSet("numbered 1. without a space", joined(" ", (number, word) -> number
-				+ "." + word)),
+			Arguments.argumentSet("numbered 1. on one line",
+				joined(" ", (number, word) -> number + ". " + word)),
+			Arguments.argumentSet("numbered 1. one per line",
+				joined("\n", (number, word) -> number + ". " + word)),
+			Arguments.argumentSet("numbered 1) on one line",
+				joined(" ", (number, word) -> number + ") " + word)),
+			Arguments.argumentSet("numbered 01 one per line",
+				joined("\n", (number, word) -> String.format("%02d", number) + " " + word)),
+			Arguments.argumentSet("numbered 1: on one line",
+				joined(" ", (number, word) -> number + ": " + word)),
+			Arguments.argumentSet("numbered with a bare number",
+				joined(" ", (number, word) -> number + " " + word)),
+			Arguments.argumentSet("numbered 1. without a space",
+				joined(" ", (number, word) -> number + "." + word)),
 			Arguments.argumentSet("comma and space", joined(", ", (number, word) -> word)),
 			Arguments.argumentSet("comma alone", joined(",", (number, word) -> word)));
 	}
@@ -224,7 +224,8 @@ class SeedPhraseTest
 	@ParameterizedTest(name = "{0}")
 	@CsvSource(delimiter = '|', value = { "the first word of the list|abandon|true",
 			"the last word of the list|zoo|true", "a word in capitals|Abandon|true",
-			"a word with spaces around it|'  zoo '|true", "a word that is not in the list|lethenon|false",
+			"a word with spaces around it|'  zoo '|true",
+			"a word that is not in the list|lethenon|false",
 			"one letter short of a word|abando|false", "an empty word|''|false",
 			"two words of the list|abandon zoo|false", "a number alone|1.|false" })
 	void aWordIsKnownOnlyWhenItIsInTheList(final String name, final String word,
@@ -249,11 +250,9 @@ class SeedPhraseTest
 	static Stream<Arguments> enteredWords()
 	{
 		return Stream.of(
-			Arguments.argumentSet("a non-breaking space in front (U+00A0)", " abandon",
-				"abandon"),
+			Arguments.argumentSet("a non-breaking space in front (U+00A0)", " abandon", "abandon"),
 			Arguments.argumentSet("a figure space behind (U+2007)", "zoo ", "zoo"),
-			Arguments.argumentSet("narrow no-break spaces around (U+202F)", " abandon ",
-				"abandon"),
+			Arguments.argumentSet("narrow no-break spaces around (U+202F)", " abandon ", "abandon"),
 			Arguments.argumentSet("numbered 1. without a space", "1.abandon", "abandon"),
 			Arguments.argumentSet("numbered 1. with a space", "1. zoo", "zoo"),
 			Arguments.argumentSet("numbered 01", "01 abandon", "abandon"),
@@ -268,6 +267,7 @@ class SeedPhraseTest
 			assertTrue(SeedPhrase.isKnownWord(word), word);
 		}
 	}
+
 	@Test
 	void wordsStartingWith_givesTheWordsOfTheListThatStartSo_inTheOrderOfTheList()
 	{
@@ -277,8 +277,8 @@ class SeedPhraseTest
 	}
 
 	/**
-	 * What is typed is read as {@link SeedPhrase#parse} reads a word, so a program can hand over
-	 * a field as the person typed into it
+	 * What is typed is read as {@link SeedPhrase#parse} reads a word, so a program can hand over a
+	 * field as the person typed into it
 	 */
 	@ParameterizedTest(name = "{argumentSetName}")
 	@MethodSource("typedStarts")
@@ -318,8 +318,8 @@ class SeedPhraseTest
 	}
 
 	/**
-	 * BIP-39 lays its English list out so that the first four letters name one word: every word
-	 * of four letters or more is the only word its first four letters give, and every shorter word
+	 * BIP-39 lays its English list out so that the first four letters name one word: every word of
+	 * four letters or more is the only word its first four letters give, and every shorter word
 	 * comes first among the words it starts
 	 */
 	@Test

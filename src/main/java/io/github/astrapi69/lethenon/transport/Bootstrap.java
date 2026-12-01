@@ -39,8 +39,8 @@ import io.github.astrapi69.lethenon.Replay;
  * The genesis block for a node with an empty chain file, taken from a peer (ADR 0003, the node
  * command)
  * <p>
- * Trust on first use: the block is the one the first peer that answers announces in its HELLO.
- * It is checked to hash to that announcement, to be a genesis block of {@link Chain#TEST_IDENTIFIER}
+ * Trust on first use: the block is the one the first peer that answers announces in its HELLO. It
+ * is checked to hash to that announcement, to be a genesis block of {@link Chain#TEST_IDENTIFIER}
  * and to verify; what the peer chose as its genesis block cannot be checked against anything else.
  * A node that should not trust its peers for that starts from a chain file that has the block.
  */
@@ -86,13 +86,13 @@ public final class Bootstrap
 			Hello theirs = peer.theirs();
 			if (!Chain.TEST_IDENTIFIER.equals(theirs.chainIdentifier()))
 			{
-				throw new IOException("the peer at " + address + " is on chain '"
-					+ theirs.chainIdentifier() + "', and a node runs only on '"
-					+ Chain.TEST_IDENTIFIER + "'");
+				throw new IOException(
+					"the peer at " + address + " is on chain '" + theirs.chainIdentifier()
+						+ "', and a node runs only on '" + Chain.TEST_IDENTIFIER + "'");
 			}
-			peer.send(new Frame(MessageType.HELLO, new Hello(Hello.PROTOCOL_VERSION,
-				theirs.chainIdentifier(), theirs.genesisHash(), 0L, theirs.genesisHash(),
-				BigInteger.ZERO).encode()));
+			peer.send(new Frame(MessageType.HELLO,
+				new Hello(Hello.PROTOCOL_VERSION, theirs.chainIdentifier(), theirs.genesisHash(),
+					0L, theirs.genesisHash(), BigInteger.ZERO).encode()));
 			peer.send(new Frame(MessageType.GET_BLOCKS, new BlockRequest(0L, 1).encode()));
 			List<BlockBody> genesis = checked(address, theirs, blocksFrom(peer));
 			peer.closeInOrder();
@@ -116,8 +116,8 @@ public final class Bootstrap
 		}
 		catch (IllegalArgumentException undecodable)
 		{
-			throw new ProtocolViolation("bytes that do not decode as blocks: "
-				+ undecodable.getMessage());
+			throw new ProtocolViolation(
+				"bytes that do not decode as blocks: " + undecodable.getMessage());
 		}
 	}
 

@@ -26,14 +26,14 @@ package io.github.astrapi69.lethenon;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Which scheme of which building block each chain admits, and from which height: the consensus
- * rule of the privacy block (phase B, ADR 0002).
+ * Which scheme of which building block each chain admits, and from which height: the consensus rule
+ * of the privacy block (phase B, ADR 0002).
  * <p>
  * The rule is code, and every verifier runs the same table, so changing it is a fork at the height
  * the change names. {@link #LETHENON} admits exactly what both chains accepted before the rule
@@ -45,19 +45,20 @@ public final class ConsensusRules
 {
 
 	/** The rule both chains run today */
-	public static final ConsensusRules LETHENON = new ConsensusRules(List.of(
-		SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ED25519, 0L),
-		SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ML_DSA_65, 0L),
-		SchemeActivation.from(Chain.IDENTIFIER, AddressScheme.DIRECT, 0L),
-		SchemeActivation.from(Chain.IDENTIFIER, AddressScheme.STEALTH_V2, 0L),
-		SchemeActivation.from(Chain.IDENTIFIER, AmountScheme.PLAIN, 0L),
-		SchemeActivation.from(Chain.TEST_IDENTIFIER, SignatureSuite.ED25519, 0L),
-		SchemeActivation.from(Chain.TEST_IDENTIFIER, SignatureSuite.ML_DSA_65, 0L),
-		SchemeActivation.from(Chain.TEST_IDENTIFIER, AddressScheme.DIRECT, 0L),
-		SchemeActivation.from(Chain.TEST_IDENTIFIER, AddressScheme.STEALTH_V2, 0L),
-		SchemeActivation.from(Chain.TEST_IDENTIFIER, AmountScheme.PLAIN, 0L)),
-		List.of(new BlockLimits(Chain.IDENTIFIER, BlockLimits.TWO_HOURS,
-			BlockLimits.MAXIMUM_BLOCK_BYTES),
+	public static final ConsensusRules LETHENON = new ConsensusRules(
+		List.of(SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ED25519, 0L),
+			SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ML_DSA_65, 0L),
+			SchemeActivation.from(Chain.IDENTIFIER, AddressScheme.DIRECT, 0L),
+			SchemeActivation.from(Chain.IDENTIFIER, AddressScheme.STEALTH_V2, 0L),
+			SchemeActivation.from(Chain.IDENTIFIER, AmountScheme.PLAIN, 0L),
+			SchemeActivation.from(Chain.TEST_IDENTIFIER, SignatureSuite.ED25519, 0L),
+			SchemeActivation.from(Chain.TEST_IDENTIFIER, SignatureSuite.ML_DSA_65, 0L),
+			SchemeActivation.from(Chain.TEST_IDENTIFIER, AddressScheme.DIRECT, 0L),
+			SchemeActivation.from(Chain.TEST_IDENTIFIER, AddressScheme.STEALTH_V2, 0L),
+			SchemeActivation.from(Chain.TEST_IDENTIFIER, AmountScheme.PLAIN, 0L)),
+		List.of(
+			new BlockLimits(Chain.IDENTIFIER, BlockLimits.TWO_HOURS,
+				BlockLimits.MAXIMUM_BLOCK_BYTES),
 			new BlockLimits(Chain.TEST_IDENTIFIER, BlockLimits.TWO_HOURS,
 				BlockLimits.MAXIMUM_BLOCK_BYTES)));
 
@@ -164,9 +165,8 @@ public final class ConsensusRules
 			new ConsensusRules(this.activations, this.limits, Map.of(), emission));
 	}
 
-	private ConsensusRules(final List<SchemeActivation> activations,
-		final List<BlockLimits> limits, final Map<String, BlockBody> anchors,
-		final EmissionSchedule emission)
+	private ConsensusRules(final List<SchemeActivation> activations, final List<BlockLimits> limits,
+		final Map<String, BlockBody> anchors, final EmissionSchedule emission)
 	{
 		this.activations = activations;
 		this.limits = limits;
@@ -195,8 +195,7 @@ public final class ConsensusRules
 		return Map.copyOf(blocks);
 	}
 
-	private static BlockBody genesisOf(final GenesisAnchor anchor,
-		final ConsensusRules unanchored)
+	private static BlockBody genesisOf(final GenesisAnchor anchor, final ConsensusRules unanchored)
 	{
 		String chain = anchor.chainIdentifier();
 		List<BlockBody> blocks;

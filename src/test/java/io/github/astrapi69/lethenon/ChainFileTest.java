@@ -201,9 +201,8 @@ class ChainFileTest
 
 	static Stream<Arguments> damage()
 	{
-		return Stream.of(
-			Arguments.of("a block whose bytes changed", "height 3",
-				"UPDATE block SET body = ? WHERE height = 3", (Damage)ChainFileTest::otherBlockBytes),
+		return Stream.of(Arguments.of("a block whose bytes changed", "height 3",
+			"UPDATE block SET body = ? WHERE height = 3", (Damage)ChainFileTest::otherBlockBytes),
 			Arguments.of("a block that went missing", "height 3",
 				"DELETE FROM block WHERE height = 3", null),
 			Arguments.of("a stored hash that changed", "height 4",
@@ -272,7 +271,8 @@ class ChainFileTest
 		assertEquals(waiting, file.readPending());
 		assertEquals("SQLite format 3\0",
 			new String(Arrays.copyOf(Files.readAllBytes(path), 16), StandardCharsets.US_ASCII));
-		assertArrayEquals(legacyChain, Files.readAllBytes(directory.resolve("chain.lethenon.legacy")));
+		assertArrayEquals(legacyChain,
+			Files.readAllBytes(directory.resolve("chain.lethenon.legacy")));
 		assertArrayEquals(legacyPending,
 			Files.readAllBytes(directory.resolve("chain.lethenon.pending.legacy")));
 		assertFalse(Files.exists(directory.resolve("chain.lethenon.pending")));
@@ -297,7 +297,8 @@ class ChainFileTest
 		Path path = directory.resolve("chain.lethenon");
 		List<BlockBody> chain = TestChains.extended(TestChains.chainWith(holderKey), 2, "finish");
 		new ChainFile(directory.resolve("chain.lethenon.migrating")).write(chain);
-		Files.write(directory.resolve("chain.lethenon.legacy"), CanonicalEncoding.encodeChain(chain));
+		Files.write(directory.resolve("chain.lethenon.legacy"),
+			CanonicalEncoding.encodeChain(chain));
 
 		assertEquals(chain, new ChainFile(path).read());
 		assertFalse(Files.exists(directory.resolve("chain.lethenon.migrating")));
@@ -309,7 +310,8 @@ class ChainFileTest
 		Path path = directory.resolve("chain.lethenon");
 		List<BlockBody> chain = TestChains.extended(TestChains.chainWith(holderKey), 3, "differs");
 		new ChainFile(directory.resolve("chain.lethenon.migrating")).write(chain.subList(0, 3));
-		Files.write(directory.resolve("chain.lethenon.legacy"), CanonicalEncoding.encodeChain(chain));
+		Files.write(directory.resolve("chain.lethenon.legacy"),
+			CanonicalEncoding.encodeChain(chain));
 
 		IOException refused = assertThrows(IOException.class, () -> new ChainFile(path).read());
 
@@ -325,10 +327,10 @@ class ChainFileTest
 	 */
 	static Stream<Arguments> unfittingLegacyChains()
 	{
-		List<BlockBody> chain = TestChains.extended(TestChains.chainWith(Bytes.of(new byte[] { 7 })), 3,
-			"legacy");
-		List<BlockBody> other = TestChains.extended(TestChains.chainWith(Bytes.of(new byte[] { 7 })), 3,
-			"another chain");
+		List<BlockBody> chain = TestChains
+			.extended(TestChains.chainWith(Bytes.of(new byte[] { 7 })), 3, "legacy");
+		List<BlockBody> other = TestChains
+			.extended(TestChains.chainWith(Bytes.of(new byte[] { 7 })), 3, "another chain");
 		List<BlockBody> gap = new java.util.ArrayList<>(chain);
 		gap.remove(2);
 		List<BlockBody> foreign = new java.util.ArrayList<>(chain.subList(0, 3));
@@ -441,11 +443,13 @@ class ChainFileTest
 	{
 		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
 		bytes.write(ChainFile.PENDING_VERSION);
-		bytes.writeBytes(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(transfers.size()).array());
+		bytes.writeBytes(
+			java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(transfers.size()).array());
 		for (SignedTransaction transfer : transfers)
 		{
 			byte[] encoded = CanonicalEncoding.encode(transfer);
-			bytes.writeBytes(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(encoded.length).array());
+			bytes.writeBytes(
+				java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(encoded.length).array());
 			bytes.writeBytes(encoded);
 		}
 		return bytes.toByteArray();

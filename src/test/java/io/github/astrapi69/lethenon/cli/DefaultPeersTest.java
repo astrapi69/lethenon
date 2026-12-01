@@ -41,8 +41,8 @@ import io.github.astrapi69.lethenon.transport.TestNetworkSeeds;
 
 /**
  * Which peers {@code node} dials (#197): the ones given with --peer, otherwise the test network's
- * seed nodes - by IP address without a proxy, by onion address with one - unless
- * --no-default-peers says no, or the chain file holds a chain of its own
+ * seed nodes - by IP address without a proxy, by onion address with one - unless --no-default-peers
+ * says no, or the chain file holds a chain of its own
  */
 class DefaultPeersTest
 {
@@ -57,8 +57,7 @@ class DefaultPeersTest
 
 	/** A start of the node, and the peers it dials */
 	record Case(String name, List<PeerAddress> given, boolean noDefaultPeers, boolean throughTor,
-		Start start, List<PeerAddress> expected)
-	{
+		Start start, List<PeerAddress> expected) {
 		@Override
 		public String toString()
 		{
@@ -101,7 +100,8 @@ class DefaultPeersTest
 		return switch (start)
 		{
 			case EMPTY -> List.of();
-			case OWN_CHAIN -> List.of(Genesis.start(Chain.TEST_IDENTIFIER, "a chain of its own", 0L));
+			case OWN_CHAIN -> List
+				.of(Genesis.start(Chain.TEST_IDENTIFIER, "a chain of its own", 0L));
 			case TEST_NETWORK -> ChainFixtures.testNetworkGenesis();
 		};
 	}

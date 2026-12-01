@@ -40,13 +40,12 @@ import io.github.astrapi69.mystic.crypt.key.Signatures;
  * <p>
  * Everything cryptographic here comes from this family's own library - {@code Signatures} out of
  * mystic-crypt 13.1, which dispatches by the suite identifier - rather than from the platform
- * directly. The chain
- * is the library's acceptance test (issue #1): primitives that cannot carry a chain are not
- * primitives, and reaching past them into {@code java.security} would mean never finding that out.
- * The gap this project reported when it had to write that switch itself is closed: mystic-crypt#149
- * added {@code Signatures}, and this class now asks it rather than deciding per scheme. An unknown
- * identifier is refused there with an exception rather than answered with a false that would read
- * as an invalid signature.
+ * directly. The chain is the library's acceptance test (issue #1): primitives that cannot carry a
+ * chain are not primitives, and reaching past them into {@code java.security} would mean never
+ * finding that out. The gap this project reported when it had to write that switch itself is
+ * closed: mystic-crypt#149 added {@code Signatures}, and this class now asks it rather than
+ * deciding per scheme. An unknown identifier is refused there with an exception rather than
+ * answered with a false that would read as an invalid signature.
  * <p>
  * This class writes no primitive either way, only the rules around one - what gets signed, which
  * suite is named in it, and whose key has to match.
@@ -145,8 +144,7 @@ public final class TransactionSigner
 	public static SignedTransaction sign(final TransactionBody body,
 		final Ed25519ExpandedPrivateKey oneTimeKey)
 	{
-		byte[] signature = oneTimeKey
-			.sign(SigningPayload.of(body, SignatureSuite.ED25519));
+		byte[] signature = oneTimeKey.sign(SigningPayload.of(body, SignatureSuite.ED25519));
 		return new SignedTransaction(body, SignatureSuite.ED25519, Bytes.of(signature));
 	}
 

@@ -221,9 +221,10 @@ class SyncTest
 	@DisplayName("a test chain file from before the rules of 0.4.0 is refused before anything is sent, and the reason says so")
 	void aTestChainFileUnderTheRetiredIdentifier_isRefused() throws IOException
 	{
-		BlockBody retired = Blocks.mine(new BlockBody("lethenon-test-1", 0L,
-			Bytes.of(new byte[32]), Bytes.of(new byte[] { 1 }), List.of(), 1_759_000_000_000L,
-			DifficultyRule.MINIMUM, "in the beginning"), 1_000_000L).orElseThrow();
+		BlockBody retired = Blocks.mine(
+			new BlockBody("lethenon-test-1", 0L, Bytes.of(new byte[32]), Bytes.of(new byte[] { 1 }),
+				List.of(), 1_759_000_000_000L, DifficultyRule.MINIMUM, "in the beginning"),
+			1_000_000L).orElseThrow();
 		ChainFile file = new ChainFile(fileWith(List.of(retired)));
 		try (Node peer = Node.on(ahead))
 		{
@@ -233,7 +234,8 @@ class SyncTest
 				() -> Sync.once(file, address, WITHIN));
 
 			assertTrue(refused.getMessage().contains("'lethenon-test-1'"), refused.getMessage());
-			assertTrue(refused.getMessage().contains("started under the rules before lethenon 0.4.0"),
+			assertTrue(
+				refused.getMessage().contains("started under the rules before lethenon 0.4.0"),
 				refused.getMessage());
 			assertTrue(refused.getMessage().contains("'" + Chain.TEST_IDENTIFIER + "'"),
 				refused.getMessage());

@@ -36,15 +36,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * A genesis block fixed in the code: the rule table carries it as canonical bytes, a chain with
  * another genesis block does not verify, and a chain is started with it instead of a mined one
- * (#104). Tested on both chains against test anchors; the main chain's real block is filed on
- * the day the main chain starts, with the headline of that day (#148, ADR 0005).
+ * (#104). Tested on both chains against test anchors; the main chain's real block is filed on the
+ * day the main chain starts, with the headline of that day (#148, ADR 0005).
  */
 class GenesisAnchorTest
 {
@@ -55,8 +54,9 @@ class GenesisAnchorTest
 
 	private static BlockBody genesis(final String chain, final Bytes holder, final String pun)
 	{
-		return Blocks.mine(Mining.nextBlock(chain, List.of(), holder, List.of(), pun, TIME),
-			1_000_000L).orElseThrow();
+		return Blocks
+			.mine(Mining.nextBlock(chain, List.of(), holder, List.of(), pun, TIME), 1_000_000L)
+			.orElseThrow();
 	}
 
 	private static String hexOf(final List<BlockBody> blocks)
@@ -127,8 +127,9 @@ class GenesisAnchorTest
 	{
 		ConsensusRules rules = anchoredTo(genesis(Chain.IDENTIFIER, HOLDER, "fixed"));
 
-		assertEquals(2L, Replay.verify(extended(genesis(Chain.TEST_IDENTIFIER, HOLDER, "free")),
-			rules, TIME).blocks());
+		assertEquals(2L,
+			Replay.verify(extended(genesis(Chain.TEST_IDENTIFIER, HOLDER, "free")), rules, TIME)
+				.blocks());
 	}
 
 	@Test
@@ -138,8 +139,8 @@ class GenesisAnchorTest
 		BlockBody testAnchor = genesis(Chain.TEST_IDENTIFIER, HOLDER, "fixed");
 		ConsensusRules rules = anchoredTo(testAnchor);
 
-		ChainRejected rejected = assertThrows(ChainRejected.class, () -> Replay.verify(
-			extended(genesis(Chain.IDENTIFIER, HOLDER, "free")), rules, TIME));
+		ChainRejected rejected = assertThrows(ChainRejected.class,
+			() -> Replay.verify(extended(genesis(Chain.IDENTIFIER, HOLDER, "free")), rules, TIME));
 
 		assertTrue(rejected.getMessage().contains(Genesis.NO_MAIN_CHAIN_WITHOUT_ITS_ANCHOR),
 			rejected.getMessage());
@@ -147,8 +148,7 @@ class GenesisAnchorTest
 			"the test chain's anchor is not what refuses it: " + rejected.getMessage());
 	}
 
-	record Malformed(String name, Function<BlockBody, String> hex, String reasonNames)
-	{
+	record Malformed(String name, Function<BlockBody, String> hex, String reasonNames) {
 		@Override
 		public String toString()
 		{
@@ -158,12 +158,12 @@ class GenesisAnchorTest
 
 	static Stream<Malformed> malformedAnchors()
 	{
-		return Stream.of(
-			new Malformed("bytes that do not decode", block -> "00ff", "decode"),
+		return Stream.of(new Malformed("bytes that do not decode", block -> "00ff", "decode"),
 			new Malformed("no block at all", block -> hexOf(List.of()), "exactly one block"),
 			new Malformed("two blocks", block -> hexOf(extended(block)), "exactly one block"),
 			new Malformed("the genesis block of the main chain",
-				block -> hexOf(List.of(genesis(Chain.IDENTIFIER, HOLDER, "main"))), Chain.IDENTIFIER),
+				block -> hexOf(List.of(genesis(Chain.IDENTIFIER, HOLDER, "main"))),
+				Chain.IDENTIFIER),
 			new Malformed("a block that is not mined",
 				block -> hexOf(List.of(new BlockBody(Chain.TEST_IDENTIFIER, 0L,
 					Bytes.of(new byte[32]), HOLDER, List.of(), TIME, 256, "never mined"))),

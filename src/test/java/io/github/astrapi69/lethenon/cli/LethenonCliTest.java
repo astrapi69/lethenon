@@ -31,9 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,17 +45,17 @@ import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
 import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFile;
-import io.github.astrapi69.lethenon.Genesis;
 import io.github.astrapi69.lethenon.DifficultyRule;
+import io.github.astrapi69.lethenon.Genesis;
 import io.github.astrapi69.lethenon.Replay;
 
 /**
  * The command line of milestone 4 (lethenon#2): {@code wallet}, {@code mine}, {@code faucet},
  * {@code send} and {@code balance}, driven the way a shell drives them, against real files.
  * <p>
- * Exit codes are the contract: 0 done, 1 refused for a reason the message names (a chain that
- * does not verify, a wrong password, a transfer the account cannot cover), 2 a command line that
- * was not understood.
+ * Exit codes are the contract: 0 done, 1 refused for a reason the message names (a chain that does
+ * not verify, a wrong password, a transfer the account cannot cover), 2 a command line that was not
+ * understood.
  */
 class LethenonCliTest extends AbstractCliTest
 {
@@ -100,8 +98,9 @@ class LethenonCliTest extends AbstractCliTest
 		// block 0 pays the burn account (#148), block 1 the holder, who then runs the faucet
 		assertEquals(0, run(holderPassword, "mine", "--testnet", "--chain", chain.toString(),
 			"--wallet", holderWallet), err);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 	}
 
 	@Test
@@ -115,26 +114,29 @@ class LethenonCliTest extends AbstractCliTest
 		String phrase = phraseIn(out);
 		assertEquals(0, run(holderPassword, "faucet", "--chain", chain.toString(), "--wallet",
 			holderWallet, "--to", alice), err);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 		Files.delete(Path.of(wallet));
 
 		String restoredPassword = aPassword();
 		String restored = directory.resolve("alice-restored.wallet").toString();
-		assertEquals(0, run(phrase + "\n" + restoredPassword, "wallet", "restore", "--wallet",
-			restored), err);
+		assertEquals(0,
+			run(phrase + "\n" + restoredPassword, "wallet", "restore", "--wallet", restored), err);
 		assertEquals(alice, matchIn(ACCOUNT, out), "the phrase brings back the same account");
 		assertEquals(0, run(restoredPassword, "send", "--chain", chain.toString(), "--wallet",
 			restored, "--to", holderAccount, "--amount", "12.5", "--memo", "back from the words"),
 			err);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 
 		Replay replay = Replay.verify(new ChainFile(chain).read());
 		assertEquals(4L, replay.blocks(), replay.describe());
 		assertEquals(2L, replay.transactions(), replay.describe());
-		assertEquals(0, run(restoredPassword, "balance", "--chain", chain.toString(), "--wallet",
-			restored), err);
+		assertEquals(0,
+			run(restoredPassword, "balance", "--chain", chain.toString(), "--wallet", restored),
+			err);
 		assertTrue(out.contains("account (ed25519): " + alice + " holds 987.50000000 LETH"), out);
 	}
 
@@ -145,8 +147,8 @@ class LethenonCliTest extends AbstractCliTest
 		String minerWallet = directory.resolve("miner.wallet").toString();
 		String minerAccount = createWallet(minerWallet, minerPassword);
 
-		assertEquals(0, run(minerPassword, "mine", "--chain", chain.toString(), "--wallet",
-			minerWallet), err);
+		assertEquals(0,
+			run(minerPassword, "mine", "--chain", chain.toString(), "--wallet", minerWallet), err);
 
 		List<BlockBody> blocks = new ChainFile(chain).read();
 		assertEquals(List.of(Genesis.NOBODY, keyOf(holderAccount), keyOf(minerAccount)),
@@ -167,8 +169,9 @@ class LethenonCliTest extends AbstractCliTest
 		}
 		new ChainFile(chain).write(fast);
 
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 
 		List<BlockBody> blocks = new ChainFile(chain).read();
 		assertEquals(DifficultyRule.MINIMUM + 2, blocks.getLast().difficulty());
@@ -178,11 +181,12 @@ class LethenonCliTest extends AbstractCliTest
 	@Test
 	void balance_isComputedFromTheChainFile_andSaysWhatItReplayed()
 	{
-		assertEquals(0, run(holderPassword, "balance", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "balance", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 
-		assertTrue(out.contains(
-			"account (ed25519): " + holderAccount + " holds 1983.99801600 LETH"), out);
+		assertTrue(
+			out.contains("account (ed25519): " + holderAccount + " holds 1983.99801600 LETH"), out);
 		assertTrue(out.contains("replayed 2 blocks"), out);
 	}
 
@@ -234,8 +238,9 @@ class LethenonCliTest extends AbstractCliTest
 	{
 		assertEquals(0, run(holderPassword, "send", "--chain", chain.toString(), "--wallet",
 			holderWallet, "--to", holderAccount, "--amount", "1"), err);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 		// the stored block ends with the signature of its transfer, which the block's hash does not
 		// cover: the database's own checks pass, and the replay is what refuses it
 		flipTheLastByte("block", "height", chain);
@@ -258,12 +263,14 @@ class LethenonCliTest extends AbstractCliTest
 			holderWallet, "--to", holderAccount, "--amount", "2", "--memo", "second"), err);
 		assertTrue(out.contains("with nonce 1"), out);
 
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 
 		Replay replay = Replay.verify(new ChainFile(chain).read());
 		assertEquals(2L, replay.transactions(), replay.describe());
-		assertEquals(List.of(), new ChainFile(chain).readPending(), "a mined transfer no longer waits");
+		assertEquals(List.of(), new ChainFile(chain).readPending(),
+			"a mined transfer no longer waits");
 	}
 
 	@Test
@@ -292,17 +299,18 @@ class LethenonCliTest extends AbstractCliTest
 	}
 
 	/**
-	 * Flips the last byte of the newest row of a table in the chain's database, the way a disk or
-	 * a person could
+	 * Flips the last byte of the newest row of a table in the chain's database, the way a disk or a
+	 * person could
 	 */
 	private static void flipTheLastByte(final String table, final String key, final Path chain)
 		throws java.sql.SQLException
 	{
-		try (java.sql.Connection connection = java.sql.DriverManager
-			.getConnection("jdbc:sqlite:" + chain);
+		try (
+			java.sql.Connection connection = java.sql.DriverManager
+				.getConnection("jdbc:sqlite:" + chain);
 			java.sql.Statement select = connection.createStatement();
-			java.sql.ResultSet newest = select.executeQuery("SELECT " + key + ", body FROM " + table
-				+ " ORDER BY " + key + " DESC LIMIT 1");
+			java.sql.ResultSet newest = select.executeQuery(
+				"SELECT " + key + ", body FROM " + table + " ORDER BY " + key + " DESC LIMIT 1");
 			java.sql.PreparedStatement update = connection
 				.prepareStatement("UPDATE " + table + " SET body = ? WHERE " + key + " = ?"))
 		{

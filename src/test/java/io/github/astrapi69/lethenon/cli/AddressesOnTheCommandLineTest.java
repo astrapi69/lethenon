@@ -68,8 +68,9 @@ class AddressesOnTheCommandLineTest extends AbstractCliTest
 		// block 0 pays the burn account (#148), block 1 the holder
 		assertEquals(0, run(holderPassword, "mine", "--testnet", "--chain", chain.toString(),
 			"--wallet", holderWallet), err);
-		assertEquals(0, run(holderPassword, "mine", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 	}
 
 	@Test
@@ -81,10 +82,13 @@ class AddressesOnTheCommandLineTest extends AbstractCliTest
 
 		String testAccount = matchIn(ACCOUNT, out);
 		String mainAccount = matchIn(
-			Pattern.compile("account \\(ed25519\\), main chain: (leth1:[0-9a-f]+:[0-9a-f]{8})"), out);
+			Pattern.compile("account \\(ed25519\\), main chain: (leth1:[0-9a-f]+:[0-9a-f]{8})"),
+			out);
 		String testAddress = matchIn(ADDRESS, out);
-		String mainAddress = matchIn(Pattern.compile(
-			"address \\(publish this\\), main chain: (leth1:[0-9a-f]+:[0-9a-f]+:[0-9a-f]{8})"), out);
+		String mainAddress = matchIn(
+			Pattern.compile(
+				"address \\(publish this\\), main chain: (leth1:[0-9a-f]+:[0-9a-f]+:[0-9a-f]{8})"),
+			out);
 
 		assertEquals(AddressText.account(testAccount, Chain.TEST_IDENTIFIER),
 			AddressText.account(mainAccount, Chain.IDENTIFIER));
@@ -120,10 +124,11 @@ class AddressesOnTheCommandLineTest extends AbstractCliTest
 			holderWallet, "--to", mistyped, "--amount", "1");
 
 		assertEquals(1, exit, out);
-		assertTrue(err.contains("this address is mistyped or incomplete: its checksum does not "
-			+ "match"), err);
-		assertFalse(Files.exists(Path.of(chain + ".pending"))
-			&& !Files.readString(Path.of(chain + ".pending")).isBlank(),
+		assertTrue(err.contains(
+			"this address is mistyped or incomplete: its checksum does not " + "match"), err);
+		assertFalse(
+			Files.exists(Path.of(chain + ".pending"))
+				&& !Files.readString(Path.of(chain + ".pending")).isBlank(),
 			"nothing was signed for a mistyped address");
 	}
 
@@ -131,8 +136,9 @@ class AddressesOnTheCommandLineTest extends AbstractCliTest
 	@DisplayName("balance prints the account and the address in the form of the chain it replayed")
 	void balance_printsTheChainsForm()
 	{
-		assertEquals(0, run(holderPassword, "balance", "--chain", chain.toString(), "--wallet",
-			holderWallet), err);
+		assertEquals(0,
+			run(holderPassword, "balance", "--chain", chain.toString(), "--wallet", holderWallet),
+			err);
 
 		assertTrue(matchIn(ACCOUNT, out).startsWith("tleth1:"), out);
 		assertTrue(matchIn(ADDRESS, out).startsWith("tleth1:"), out);
@@ -140,8 +146,9 @@ class AddressesOnTheCommandLineTest extends AbstractCliTest
 
 	private String createdAccount(final String file)
 	{
-		assertEquals(0, run(aPassword(), "wallet", "create", "--wallet",
-			directory.resolve(file).toString()), err);
+		assertEquals(0,
+			run(aPassword(), "wallet", "create", "--wallet", directory.resolve(file).toString()),
+			err);
 		return matchIn(ACCOUNT, out);
 	}
 }

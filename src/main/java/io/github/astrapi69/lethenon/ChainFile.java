@@ -36,9 +36,9 @@ import java.util.Objects;
  * <p>
  * Since 0.6.0 the file at the chain's path is an SQLite database (ADR 0006). Every change is one
  * transaction: a new block, a rollback over a fork of any depth, and the waiting transfers written
- * with them are on the disk whole or not at all, after a killed process as after a power cut.
- * Every read verifies the chain against its hashes before it returns it, and a database that does
- * not verify is refused, not used.
+ * with them are on the disk whole or not at all, after a killed process as after a power cut. Every
+ * read verifies the chain against its hashes before it returns it, and a database that does not
+ * verify is refused, not used.
  * <p>
  * A chain file of an earlier version is migrated the first time it is read or written: copied into
  * the database, compared block by block, and kept beside it as {@code <chain>.legacy} (see
@@ -184,8 +184,8 @@ public final class ChainFile
 	}
 
 	/**
-	 * Whether there is a database at the chain's path, after completing whatever migration a
-	 * chain file of an earlier version or an interrupted one asks for
+	 * Whether there is a database at the chain's path, after completing whatever migration a chain
+	 * file of an earlier version or an interrupted one asks for
 	 */
 	private boolean databaseExists() throws IOException
 	{

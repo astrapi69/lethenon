@@ -38,8 +38,7 @@ import java.util.regex.Pattern;
  * @param port
  *            the TCP port
  */
-public record PeerAddress(String host, int port)
-{
+public record PeerAddress(String host, int port) {
 
 	private static final String ONION_SUFFIX = ".onion";
 
@@ -55,8 +54,7 @@ public record PeerAddress(String host, int port)
 	 * @throws IllegalArgumentException
 	 *             for an empty host or a port outside 1 to 65535
 	 */
-	public PeerAddress
-	{
+	public PeerAddress {
 		if (host == null || host.isBlank())
 		{
 			throw new IllegalArgumentException("a peer needs a host");

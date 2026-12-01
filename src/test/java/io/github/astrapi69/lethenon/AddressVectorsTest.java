@@ -71,8 +71,7 @@ class AddressVectorsTest
 	 *            what the vector shows
 	 */
 	record Vector(boolean valid, String chain, boolean published, String input, String expected,
-		String note)
-	{
+		String note) {
 
 		@Override
 		public String toString()
@@ -167,7 +166,8 @@ class AddressVectorsTest
 		{
 			case "valid" -> true;
 			case "invalid" -> false;
-			default -> throw new IllegalArgumentException("an outcome is valid or invalid: " + field);
+			default -> throw new IllegalArgumentException(
+				"an outcome is valid or invalid: " + field);
 		};
 	}
 
@@ -187,7 +187,8 @@ class AddressVectorsTest
 		{
 			case "published" -> true;
 			case "account" -> false;
-			default -> throw new IllegalArgumentException("a kind is published or account: " + field);
+			default -> throw new IllegalArgumentException(
+				"a kind is published or account: " + field);
 		};
 	}
 
@@ -209,9 +210,9 @@ class AddressVectorsTest
 				case 't' -> text.append('\t');
 				case 'r' -> text.append('\r');
 				case 'n' -> text.append('\n');
-				case 'u' ->
-				{
-					text.appendCodePoint(Integer.parseInt(field.substring(index + 1, index + 5), 16));
+				case 'u' -> {
+					text.appendCodePoint(
+						Integer.parseInt(field.substring(index + 1, index + 5), 16));
 					index += 4;
 				}
 				default -> throw new IllegalArgumentException("an unknown escape \\" + escape);

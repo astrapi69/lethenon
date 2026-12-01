@@ -50,8 +50,8 @@ import io.github.astrapi69.mystic.crypt.key.X25519KeyExchange;
  * <p>
  * The sender takes the recipient's published view key, makes a key pair for this payment alone,
  * derives a shared secret with X25519, and hashes it into a tweak. The destination is the
- * recipient's spend key blinded with that tweak - the one-time public key {@code P = S + H(s)*B},
- * a real Ed25519 public key. Two payments to the same published address therefore land on keys with
+ * recipient's spend key blinded with that tweak - the one-time public key {@code P = S + H(s)*B}, a
+ * real Ed25519 public key. Two payments to the same published address therefore land on keys with
  * nothing visibly in common, the recipient recognises both with its view private key alone, and it
  * can MOVE them, because the blinded scalar {@code b + H(s) mod l} is a private key only the holder
  * of the spend key can compute (#21).
@@ -110,8 +110,8 @@ public final class OneTimeAddresses
 	public static Destination destinationFor(final PublishedAddress address,
 		final KeyPair ephemeral)
 	{
-		byte[] shared = sharedSecret(ephemeral.getPrivate(), publicKeyOf(address.viewKey(),
-			KeyPairGeneratorAlgorithm.X25519.getAlgorithm()));
+		byte[] shared = sharedSecret(ephemeral.getPrivate(),
+			publicKeyOf(address.viewKey(), KeyPairGeneratorAlgorithm.X25519.getAlgorithm()));
 		return new Destination(AddressScheme.STEALTH_V2, oneTimePublicKey(address, shared),
 			Bytes.of(ephemeral.getPublic().getEncoded()), viewTagOf(shared));
 	}
@@ -156,8 +156,7 @@ public final class OneTimeAddresses
 	 * @param spendPrivateKey
 	 *            the private half of the spend key, which is what signing needs - so this call
 	 *            happens where the spending key lives, and scanning does not
-	 * @return the blinded key, which signs with
-	 *         {@link Ed25519ExpandedPrivateKey#sign(byte[])}
+	 * @return the blinded key, which signs with {@link Ed25519ExpandedPrivateKey#sign(byte[])}
 	 * @throws IllegalArgumentException
 	 *             when the destination does not belong to this address, rather than returning a key
 	 *             that signs for nothing
@@ -168,9 +167,8 @@ public final class OneTimeAddresses
 	{
 		if (!belongsTo(destination, address, viewPrivateKey))
 		{
-			throw new IllegalArgumentException(
-				"this destination was not paid to " + address.spendKey() + ", so there is no "
-					+ "one-time key for it here");
+			throw new IllegalArgumentException("this destination was not paid to "
+				+ address.spendKey() + ", so there is no " + "one-time key for it here");
 		}
 		return Ed25519KeyBlinding.blind(edwardsPrivateKey(spendPrivateKey),
 			tweakOf(sharedSecretOf(destination, viewPrivateKey), address.spendKey()));
@@ -189,16 +187,18 @@ public final class OneTimeAddresses
 	 */
 	static byte[] tweakFor(final PublishedAddress address, final PrivateKey ephemeralPrivateKey)
 	{
-		return tweakOf(sharedSecret(ephemeralPrivateKey, publicKeyOf(address.viewKey(),
-			KeyPairGeneratorAlgorithm.X25519.getAlgorithm())), address.spendKey());
+		return tweakOf(
+			sharedSecret(ephemeralPrivateKey,
+				publicKeyOf(address.viewKey(), KeyPairGeneratorAlgorithm.X25519.getAlgorithm())),
+			address.spendKey());
 	}
 
 	private static Bytes oneTimePublicKey(final PublishedAddress address, final byte[] shared)
 	{
 		EdECPublicKey spendKey = (EdECPublicKey)publicKeyOf(address.spendKey(),
 			KeyPairGeneratorAlgorithm.Ed25519.getAlgorithm());
-		return Bytes.of(Ed25519KeyBlinding.blind(spendKey, tweakOf(shared, address.spendKey()))
-			.getEncoded());
+		return Bytes.of(
+			Ed25519KeyBlinding.blind(spendKey, tweakOf(shared, address.spendKey())).getEncoded());
 	}
 
 	/**

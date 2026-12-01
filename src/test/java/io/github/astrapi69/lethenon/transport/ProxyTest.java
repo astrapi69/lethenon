@@ -86,7 +86,8 @@ class ProxyTest
 	@DisplayName("a node reaches a peer through the proxy, and the host arrives there unresolved")
 	void aNode_reachesAPeerThroughTheProxy_withTheHostUnresolved() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node peer = Node.on(ahead);
+		try (Socks5Server socks = Socks5Server.start();
+			Node peer = Node.on(ahead);
 			Node node = Node.on(genesis).dialingThrough(Outbound.through(socks.address())))
 		{
 			socks.route(NOWHERE, 18480, peer.listen(0));
@@ -94,7 +95,8 @@ class ProxyTest
 			node.connect(NOWHERE, 18480);
 
 			await("the chain through the proxy", () -> node.chain().equals(ahead));
-			assertEquals(List.of(new Socks5Server.Request(Socks5Server.DOMAIN_NAME, NOWHERE, 18480)),
+			assertEquals(
+				List.of(new Socks5Server.Request(Socks5Server.DOMAIN_NAME, NOWHERE, 18480)),
 				socks.requests());
 		}
 	}
@@ -103,7 +105,8 @@ class ProxyTest
 	@DisplayName("a name the local resolver knows is still handed to the proxy unresolved: no DNS leak")
 	void aResolvableName_reachesTheProxyUnresolved() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node peer = Node.on(ahead);
+		try (Socks5Server socks = Socks5Server.start();
+			Node peer = Node.on(ahead);
 			Node node = Node.on(genesis).dialingThrough(Outbound.through(socks.address())))
 		{
 			int port = peer.listen(0);
@@ -112,8 +115,9 @@ class ProxyTest
 			node.connect("localhost", port);
 
 			await("the chain through the proxy", () -> node.chain().equals(ahead));
-			assertEquals(List.of(new Socks5Server.Request(Socks5Server.DOMAIN_NAME, "localhost",
-				port)), socks.requests(), "resolved locally, it would arrive as an IP address");
+			assertEquals(
+				List.of(new Socks5Server.Request(Socks5Server.DOMAIN_NAME, "localhost", port)),
+				socks.requests(), "resolved locally, it would arrive as an IP address");
 		}
 	}
 
@@ -121,7 +125,8 @@ class ProxyTest
 	@DisplayName("an onion peer is reached through the proxy")
 	void anOnionPeer_isReachedThroughTheProxy() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node peer = Node.on(ahead);
+		try (Socks5Server socks = Socks5Server.start();
+			Node peer = Node.on(ahead);
 			Node node = Node.on(genesis).dialingThrough(Outbound.through(socks.address())))
 		{
 			socks.route(ONION, 18480, peer.listen(0));
@@ -137,7 +142,8 @@ class ProxyTest
 	@DisplayName("with a proxy, a node does not reach a peer the proxy cannot reach, even a local one")
 	void withAProxy_nothingIsDialledAroundIt() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node peer = Node.on(ahead);
+		try (Socks5Server socks = Socks5Server.start();
+			Node peer = Node.on(ahead);
 			Node node = Node.on(genesis).dialingThrough(Outbound.through(socks.address())))
 		{
 			int port = peer.listen(0);
@@ -159,7 +165,8 @@ class ProxyTest
 		IOException refused = assertThrows(IOException.class,
 			() -> Outbound.DIRECT.open(PeerAddress.parse(ONION + ":18480"), 1_000));
 
-		assertTrue(refused.getMessage().contains("Tor") && refused.getMessage().contains("SOCKS proxy"),
+		assertTrue(
+			refused.getMessage().contains("Tor") && refused.getMessage().contains("SOCKS proxy"),
 			refused.getMessage());
 		assertFalse(refused.getMessage().contains("--"),
 			"a library caller has no command line option to give (#135): " + refused.getMessage());

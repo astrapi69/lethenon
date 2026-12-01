@@ -38,6 +38,5 @@ package io.github.astrapi69.lethenon;
  * @param signature
  *            the signature over the signing payload
  */
-public record SignedTransaction(TransactionBody body, SignatureSuite suite, Bytes signature)
-{
+public record SignedTransaction(TransactionBody body, SignatureSuite suite, Bytes signature) {
 }

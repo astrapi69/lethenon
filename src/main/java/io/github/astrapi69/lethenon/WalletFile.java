@@ -34,9 +34,9 @@ import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.function.Consumer;
 
-import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import io.github.astrapi69.mystic.crypt.pw.PassphraseCryptor;
 import io.github.astrapi69.mystic.crypt.pw.PassphraseEnvelope;
+import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 
 /**
  * The wallet's own file: separate from anything else, opened with its own password (lethenon#2,
@@ -49,8 +49,8 @@ import io.github.astrapi69.mystic.crypt.pw.PassphraseEnvelope;
  * wrote is in {@code PassphraseCryptor}'s {@code MCRYPT} layout instead; it keeps opening, and
  * since nothing here writes over an existing file, it stays in that layout for good.
  * <p>
- * What is sealed is the wallet's entropy and nothing else - every key is derived from it - behind
- * a marker and a format version of this file's own, so a different thing sealed with the same
+ * What is sealed is the wallet's entropy and nothing else - every key is derived from it - behind a
+ * marker and a format version of this file's own, so a different thing sealed with the same
  * password is refused as not a wallet rather than read as one:
  *
  * <pre>
@@ -70,8 +70,8 @@ public final class WalletFile
 	/**
 	 * The marker the file starts with since #45: mystic-crypt's {@code PassphraseEnvelope} under
 	 * lethenon's own name. A wallet 0.1.0 wrote starts with {@code PassphraseCryptor}'s
-	 * {@code MCRYPT} instead and keeps opening - nothing here writes over an existing wallet, so
-	 * it is never rewritten
+	 * {@code MCRYPT} instead and keeps opening - nothing here writes over an existing wallet, so it
+	 * is never rewritten
 	 */
 	static final byte[] FILE_MAGIC = "LETHWF".getBytes(StandardCharsets.US_ASCII);
 
@@ -122,9 +122,9 @@ public final class WalletFile
 	}
 
 	/**
-	 * Seals a wallet to bytes: the same bytes {@link #write(Path, Wallet, char[])} writes to a file,
-	 * for a host that keeps the sealed wallet in its own store and never writes it out (decision in
-	 * mystic-crypt-ui, docs/decisions/lethenon-wallet-in-vault-2026-10-30.md)
+	 * Seals a wallet to bytes: the same bytes {@link #write(Path, Wallet, char[])} writes to a
+	 * file, for a host that keeps the sealed wallet in its own store and never writes it out
+	 * (decision in mystic-crypt-ui, docs/decisions/lethenon-wallet-in-vault-2026-10-30.md)
 	 *
 	 * @param wallet
 	 *            the wallet
@@ -184,9 +184,9 @@ public final class WalletFile
 	}
 
 	/**
-	 * {@link #read(Path, char[])}, handing the buffer the file decrypts into to {@code held} as soon
-	 * as it exists, so that a test can keep it and assert it is zero-filled once this returns, the
-	 * wallet read or refused (#43)
+	 * {@link #read(Path, char[])}, handing the buffer the file decrypts into to {@code held} as
+	 * soon as it exists, so that a test can keep it and assert it is zero-filled once this returns,
+	 * the wallet read or refused (#43)
 	 *
 	 * @param held
 	 *            given the decrypted content before it is checked
