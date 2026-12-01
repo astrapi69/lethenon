@@ -40,6 +40,13 @@ Unreleased
   counted outside the step that takes an address, and the last free slot could go to both: one
   dial was refused for the node's own limit, and its address stayed undialled while the node was
   full
+- `SeedPhrase` no longer says that a phrase with one wrong word is never read as another wallet.
+  The checksum of 24 words is eight bits, and of 12 words four, so about one wrong phrase in 256,
+  or in 16, still holds its checksum and is a valid phrase of another wallet; the class comment
+  and `toEntropy` now say so. No code of the library changes. `WalletTest`'s "a phrase with one
+  wrong word is refused" took a wallet of fresh randomness and failed for the one wallet in 256
+  whose changed phrase is valid, as it did once in CI; it takes a fixed wallet now, and a test of
+  its own holds the case it failed on
 
 Version 0.9.0
 -------------
