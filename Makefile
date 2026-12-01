@@ -1,0 +1,76 @@
+# Every target runs a task this build has: the plugins of build.gradle (java, application,
+# maven-publish) and the tasks registered in build.gradle and gradle/distribution.gradle. There is
+# no target for a tool the build does not use.
+
+# every target goes through this, so a change of how Gradle is started lives in one place
+GRADLE := ./gradlew
+
+.DEFAULT_GOAL := help
+
+.PHONY: help build build-fast test clean run install-dist dist distribution-checksums \
+	release-distribution chain-fixtures jar javadoc dependencies publish-local
+
+help:
+	@echo "lethenon - make targets"
+	@echo ""
+	@echo "  build                   clean build: tests, javadoc and the checks (the everyday gate)"
+	@echo "  build-fast              assemble without running tests"
+	@echo "  test                    tests only, with the summary of what ran"
+	@echo "  clean                   remove build output"
+	@echo ""
+	@echo "  run ARGS='...'          run the command line, e.g. make run ARGS='--help'"
+	@echo "  install-dist            the command line as a folder with start scripts (build/install)"
+	@echo "  dist                    the zip and the tar.gz of the command line"
+	@echo "  distribution-checksums  dist, and the SHA-256 and SHA-512 files next to the archives"
+	@echo "  release-distribution    distribution-checksums, and the signatures where a key is set"
+	@echo ""
+	@echo "  chain-fixtures          write src/test/resources/chain again (after an encoding change)"
+	@echo ""
+	@echo "  jar                     the library jar"
+	@echo "  javadoc                 the javadoc"
+	@echo "  dependencies            print the dependency tree"
+	@echo "  publish-local           install into the local Maven repository"
+
+build:
+	$(GRADLE) clean build
+
+build-fast:
+	$(GRADLE) assemble -x test
+
+test:
+	$(GRADLE) test
+
+clean:
+	$(GRADLE) clean
+
+# usage: make run ARGS='--help'
+run:
+	$(GRADLE) run --args='$(ARGS)'
+
+install-dist:
+	$(GRADLE) installDist
+
+dist:
+	$(GRADLE) distZip distTar
+
+distribution-checksums:
+	$(GRADLE) distributionChecksums
+
+release-distribution:
+	$(GRADLE) releaseDistribution
+
+# fresh keys every run, and no private key is written (build.gradle, writeChainFixtures)
+chain-fixtures:
+	$(GRADLE) writeChainFixtures
+
+jar:
+	$(GRADLE) jar
+
+javadoc:
+	$(GRADLE) javadoc
+
+dependencies:
+	$(GRADLE) dependencies
+
+publish-local:
+	$(GRADLE) publishToMavenLocal
