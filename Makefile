@@ -9,7 +9,7 @@ GRADLE := ./gradlew
 
 .PHONY: help build build-fast test clean run install-dist dist distribution-checksums \
 	release-distribution chain-fixtures jar javadoc dependencies dependency-updates \
-	version-catalog-format version-catalog-update publish-local
+	version-catalog-format version-catalog-update publish-local jacoco-report tag-release
 
 help:
 	@echo "lethenon - make targets"
@@ -29,11 +29,13 @@ help:
 	@echo ""
 	@echo "  jar                     the library jar"
 	@echo "  javadoc                 the javadoc"
+	@echo "  jacoco-report           write the coverage report"
 	@echo "  dependencies            print the dependency tree"
 	@echo "  dependency-updates      report newer versions of dependencies and plugins"
 	@echo "  version-catalog-format  sort and format gradle/libs.versions.toml"
 	@echo "  version-catalog-update  write the newer versions into the catalog"
-	@echo "  publish-local          install into the local Maven repository"
+	@echo "  publish-local           install into the local Maven repository"
+	@echo "  tag-release             PUBLISHES: the RELEASE tag triggers publish.yml (needs CONFIRM=yes)"
 
 build:
 	$(GRADLE) clean build
@@ -87,3 +89,15 @@ version-catalog-update:
 
 publish-local:
 	$(GRADLE) publishToMavenLocal
+
+jacoco-report:
+	$(GRADLE) jacocoTestReport
+
+# Tagging is publishing: .github/workflows/publish.yml triggers on 'RELEASE-*' tag pushes. Decide
+# whether to upload BEFORE the tag, not after it.
+tag-release:
+	@test "$(CONFIRM)" = "yes" || { \
+		echo "tag-release creates a RELEASE tag, and pushing it triggers publish.yml, which uploads"; \
+		echo "to Maven Central. Re-run with CONFIRM=yes if that is intended."; \
+		exit 1; }
+	$(GRADLE) tagRelease
