@@ -1,0 +1,12 @@
+repositories {
+    // The local repository only when asked for. Checking a consumer against a candidate before it
+    // is published is a real job - a published version cannot be replaced - but it is one job, and
+    // anything in ~/.m2 otherwise wins over Central silently: a snapshot published hours ago
+    // becomes what the build compiles against, on that machine and nowhere else. It cost a red
+    // develop that was not red (mystic-crypt-ui#475), so the job names itself on the command line:
+    //   ./gradlew build -PuseMavenLocal
+    if (providers.gradleProperty('useMavenLocal').isPresent()) {
+        mavenLocal()
+    }
+    mavenCentral()
+}

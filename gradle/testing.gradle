@@ -1,0 +1,57 @@
+test {
+    useJUnitPlatform()
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    // what --version has to print, LethenonCliTest (#193)
+    systemProperty 'lethenon.projectVersion', version
+    // the crash tests of #202 run 25 times each by default; the gate before a release runs them a
+    // thousand times with -PcrashRuns=1000
+    def crashRuns = findProperty('crashRuns')
+    if (crashRuns != null) {
+        systemProperty 'lethenon.crashRuns', crashRuns
+    }
+    // a failed assertion with its message, not only its class and line: PowerCutTest failed once in
+    // CI and the log could not say whether a chain broke or too few kills landed inside a write (#237)
+    testLogging {
+        exceptionFormat = 'full'
+    }
+}
+
+/**
+ * What ran, printed on success as well as on failure - the sibling project's rule: "0 findings" and
+ * "0 files scanned" must not print the same green. While this project has no tests yet, this says so
+ * out loud instead of letting an empty suite read as a passing one.
+ */
+tasks.register('testSummary') {
+    def resultDir = layout.buildDirectory.dir('test-results/test')
+    doLast {
+        def files = resultDir.get().asFile.listFiles({ f -> f.name.startsWith('TEST-') && f.name.endsWith('.xml') } as FileFilter)
+        if (files == null || files.length == 0) {
+            println 'test: no test classes - the build compiles, it verifies nothing yet'
+            return
+        }
+        int tests = 0, failures = 0, errors = 0, skipped = 0
+        files.each { file ->
+            def suite = new groovy.xml.XmlSlurper().parse(file)
+            tests += (suite.@tests.toString() ?: '0') as int
+            failures += (suite.@failures.toString() ?: '0') as int
+            errors += (suite.@errors.toString() ?: '0') as int
+            skipped += (suite.@skipped.toString() ?: '0') as int
+        }
+        println "test: ${files.length} classes, ${tests} tests, ${failures} failures, ${errors} errors, ${skipped} skipped"
+    }
+}
+
+test.finalizedBy tasks.named('testSummary')
+
+/**
+ * Writes src/test/resources/chain again - after an encoding change (lethenon#23) or a change of the
+ * chain identifier (#137), the only reasons the fixtures change. Fresh keys every run; no private key
+ * is written. chain-lethenon-1.lethenon is not written here: it is the evidence that an earlier
+ * build's chain is refused.
+ */
+tasks.register('writeChainFixtures', JavaExec) {
+    description = 'Regenerates the chain fixtures in src/test/resources/chain'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.astrapi69.lethenon.ChainFixtureWriter'
+    args layout.projectDirectory.dir('src/test/resources/chain').asFile.path
+}
