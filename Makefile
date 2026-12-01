@@ -9,7 +9,8 @@ GRADLE := ./gradlew
 
 .PHONY: help build build-fast test clean run install-dist dist distribution-checksums \
 	release-distribution chain-fixtures jar javadoc dependencies dependency-updates \
-	version-catalog-format version-catalog-update publish-local jacoco-report tag-release
+	version-catalog-format version-catalog-update publish-local jacoco-report tag-release \
+	spotless spotless-java spotless-misc
 
 help:
 	@echo "lethenon - make targets"
@@ -18,6 +19,10 @@ help:
 	@echo "  build-fast              assemble without running tests"
 	@echo "  test                    tests only, with the summary of what ran"
 	@echo "  clean                   remove build output"
+	@echo ""
+	@echo "  spotless                format everything (run before committing)"
+	@echo "  spotless-java           Java sources only"
+	@echo "  spotless-misc           the Gradle scripts, the Markdown files and .gitignore"
 	@echo ""
 	@echo "  run ARGS='...'          run the command line, e.g. make run ARGS='--help'"
 	@echo "  install-dist            the command line as a folder with start scripts (build/install)"
@@ -48,6 +53,15 @@ test:
 
 clean:
 	$(GRADLE) clean
+
+spotless:
+	$(GRADLE) spotlessApply
+
+spotless-java:
+	$(GRADLE) spotlessJavaApply
+
+spotless-misc:
+	$(GRADLE) spotlessMiscApply
 
 # usage: make run ARGS='--help'
 run:
