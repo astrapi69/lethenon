@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""Tests for pit_floor.py against throwaway parts files, source trees and PIT reports (#327).
+
+Every report is written here in the form PIT writes its mutations.xml, so no PIT run is involved.
+
+Run: python3 scripts/pit_floor_test.py
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "pit_floor.py"
+MUTATORS = ["MATH", "NEGATE_CONDITIONALS", "VOID_METHOD_CALLS"]
+DETECTED = ("KILLED", "TIMED_OUT", "MEMORY_ERROR", "RUN_ERROR", "NON_VIABLE")
+
+
+def run(*arguments):
+    return subprocess.run([sys.executable, "-I", str(SCRIPT), *map(str, arguments)],
+                          capture_output=True, text=True)
+
+
+def mutation(mutated_class, status):
+    detected = "true" if status in DETECTED else "false"
+    return (f"<mutation detected='{detected}' status='{status}' numberOfTestsRun='1'>"
+            f"<sourceFile>Source.java</sourceFile><mutatedClass>{mutated_class}</mutatedClass>"
+            "<mutatedMethod>method</mutatedMethod><methodDescription>()V</methodDescription>"
+            "<lineNumber>1</lineNumber>"
+            "<mutator>org.pitest.mutationtest.engine.gregor.mutators.MathMutator</mutator>"
+            "<indexes><index>1</index></indexes><blocks><block>1</block></blocks><killingTest/>"
+            "<description>replaced one thing with another</description></mutation>")
+
+
+class Workspace(unittest.TestCase):
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="pit-floor-test."))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.parts_file = self.root / "mutation-parts.json"
+        self.sources = self.root / "src"
+        self.reports = self.root / "reports"
+
+    def write_parts(self, parts, floor=85, mutators=None):
+        self.parts_file.write_text(json.dumps(
+            {"floor": floor, "mutators": MUTATORS if mutators is None else mutators, "parts": parts}))
+
+    def write_class(self, name):
+        path = self.sources / (name.replace(".", "/") + ".java")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("class Source {}\n")
+
+    def write_report(self, part, statuses, mutated_class="p.Alpha", folder=""):
+        directory = self.reports / ("pit-" + part) / folder
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "mutations.xml").write_text(
+            "<?xml version='1.0' encoding='UTF-8'?>\n<mutations partial='true'>\n"
+            + "\n".join(mutation(mutated_class, status) for status in statuses) + "\n</mutations>\n")
+
+    def two_parts(self, floor=85):
+        self.write_parts([{"name": "alpha", "targets": ["p.A*"]}, {"name": "beta", "targets": ["p.B*"]}],
+                         floor=floor)
+
+
+class FloorTest(Workspace):
+
+    def test_the_sum_of_the_parts_is_held_to_the_floor_at_its_edges(self):
+        cases = [("one mutation above the floor", 18, 0), ("exactly the floor", 17, 0),
+                 ("one mutation below the floor", 16, 1)]
+        for name, detected, expected in cases:
+            with self.subTest(name):
+                self.two_parts(floor=85)
+                self.write_report("alpha", ["KILLED"] * 10)
+                self.write_report("beta", ["KILLED"] * (detected - 10) + ["SURVIVED"] * (20 - detected),
+                                  mutated_class="p.Beta")
+                result = run("floor", self.parts_file, self.reports)
+                self.assertEqual(expected, result.returncode, result.stdout + result.stderr)
+                self.assertIn(f"{detected} of 20 detected", result.stdout)
+                self.assertIn("floor 85 %", result.stdout)
+
+    def test_a_met_floor_prints_every_part_and_what_it_counted(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 8 + ["TIMED_OUT", "SURVIVED"])
+        self.write_report("beta", ["KILLED"] * 9 + ["NO_COVERAGE"], mutated_class="p.Beta")
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        lines = result.stdout.splitlines()
+        alpha = next(line for line in lines if line.startswith("alpha")).split()
+        beta = next(line for line in lines if line.startswith("beta")).split()
+        self.assertEqual(["alpha", "10", "9", "1", "0", "1"], alpha, "mutations, detected, survived, "
+                         "no coverage, timed out: a mutation that timed out is a detected one")
+        self.assertEqual(["beta", "10", "9", "0", "1", "0"], beta)
+        self.assertIn("mutation score: 90.00 % (18 of 20 detected), floor 85 %: met", result.stdout)
+
+    def test_a_part_without_a_report_is_red_and_named(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("beta: no mutations.xml", result.stdout)
+
+    def test_no_report_at_all_is_red(self):
+        self.two_parts()
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("alpha: no mutations.xml", result.stdout)
+        self.assertIn("beta: no mutations.xml", result.stdout)
+
+    def test_a_report_without_a_mutation_is_red(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_report("beta", [])
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("beta: its report holds no mutation", result.stdout)
+
+    def test_a_report_that_does_not_say_what_was_detected_is_red(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Beta")
+        report = self.reports / "pit-beta" / "mutations.xml"
+        report.write_text(report.read_text().replace("detected='true' ", "", 3))
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("beta: 3 mutations do not say whether they were detected", result.stdout)
+
+    def test_two_reports_for_one_part_are_red(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_report("alpha", ["KILLED"] * 10, folder="again")
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Beta")
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("alpha: 2 files mutations.xml", result.stdout)
+
+    def test_a_report_of_a_class_the_part_does_not_name_is_red(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10, mutated_class="p.Beta")
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Beta")
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("alpha: p.Beta is none of its classes", result.stdout)
+
+    def test_a_nested_class_counts_with_the_part_of_its_outer_class(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10, mutated_class="p.Alpha$Inner")
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Beta")
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_a_second_try_of_a_part_is_said(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Beta")
+        (self.reports / "pit-beta" / "second-try.txt").write_text("p.SometimesRedTest.aTest()\n")
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("beta: second try, the run before any mutation was red in "
+                      "p.SometimesRedTest.aTest()", result.stdout)
+
+
+class PartsTest(Workspace):
+
+    def setUp(self):
+        super().setUp()
+        for name in ("p.Alpha", "p.Beta", "p.q.Gamma"):
+            self.write_class(name)
+        (self.sources / "p" / "package-info.java").write_text("package p;\n")
+        (self.sources / "module-info.java").write_text("module m {}\n")
+
+    def test_every_class_named_once_is_green(self):
+        self.write_parts([{"name": "alpha", "targets": ["p.A*"]}, {"name": "beta", "targets": ["p.B*"]},
+                          {"name": "q", "targets": ["p.q.*"]}])
+
+        result = run("parts", self.parts_file, self.sources)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("3 parts, 3 classes", result.stdout)
+
+    def test_what_makes_the_parts_wrong(self):
+        whole = {"name": "q", "targets": ["p.q.*"]}
+        cases = [
+            ("a class no part names", [{"name": "alpha", "targets": ["p.A*"]}, whole],
+             "p.Beta: named by no part"),
+            ("a class two parts name", [{"name": "alpha", "targets": ["p.A*", "p.B*"]},
+                                        {"name": "beta", "targets": ["p.B*"]}, whole],
+             "p.Beta: named by more than one part"),
+            ("a target that names no class", [{"name": "ab", "targets": ["p.A*", "p.B*", "p.Z*"]}, whole],
+             "ab: p.Z* names no class"),
+            ("mutators that leave one out", [
+                {"name": "ab", "targets": ["p.A*", "p.B*"]},
+                {"name": "q-one", "targets": ["p.q.*"], "mutators": ["MATH"]},
+                {"name": "q-two", "targets": ["p.q.*"], "mutators": ["NEGATE_CONDITIONALS"]}],
+             "q-one, q-two: VOID_METHOD_CALLS is in none of them"),
+            ("a mutator in two parts of the same classes", [
+                {"name": "ab", "targets": ["p.A*", "p.B*"]},
+                {"name": "q-one", "targets": ["p.q.*"], "mutators": ["MATH", "NEGATE_CONDITIONALS"]},
+                {"name": "q-two", "targets": ["p.q.*"], "mutators": ["MATH", "VOID_METHOD_CALLS"]}],
+             "q-one, q-two: MATH is in more than one of them"),
+            ("one part with fewer mutators than all", [
+                {"name": "ab", "targets": ["p.A*", "p.B*"]},
+                {"name": "q", "targets": ["p.q.*"], "mutators": ["MATH"]}],
+             "q: NEGATE_CONDITIONALS is in none of them"),
+            ("a mutator the file does not list", [
+                {"name": "ab", "targets": ["p.A*", "p.B*"]},
+                {"name": "q", "targets": ["p.q.*"], "mutators": MUTATORS + ["INCREMENTS"]}],
+             "q: INCREMENTS is not one of the mutators"),
+            ("two parts of one name", [{"name": "ab", "targets": ["p.A*", "p.B*"]},
+                                       {"name": "ab", "targets": ["p.q.*"]}],
+             "ab: the name of two parts"),
+        ]
+        for name, parts, expected in cases:
+            with self.subTest(name):
+                self.write_parts(parts)
+                result = run("parts", self.parts_file, self.sources)
+                self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                self.assertIn(expected, result.stdout)
+
+    def test_parts_that_split_the_mutators_of_the_same_classes_are_green(self):
+        self.write_parts([
+            {"name": "ab", "targets": ["p.A*", "p.B*"]},
+            {"name": "q-one", "targets": ["p.q.*"], "mutators": ["MATH"]},
+            {"name": "q-two", "targets": ["p.q.*"], "mutators": ["NEGATE_CONDITIONALS", "VOID_METHOD_CALLS"]}])
+
+        result = run("parts", self.parts_file, self.sources)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_a_pattern_is_read_with_its_case(self):
+        self.write_parts([{"name": "upper", "targets": ["p.A*", "p.B*", "p.Q*"]}, {"name": "q", "targets": ["p.q.*"]}])
+
+        result = run("parts", self.parts_file, self.sources)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("upper: p.Q* names no class", result.stdout)
+        self.assertNotIn("more than one part", result.stdout)
+
+
+class MatrixTest(Workspace):
+
+    def test_the_matrix_names_each_part_with_its_classes_and_its_mutators(self):
+        self.write_parts([{"name": "alpha", "targets": ["p.A*", "p.B*"]},
+                          {"name": "q-one", "targets": ["p.q.*"], "mutators": ["MATH"]}])
+
+        result = run("matrix", self.parts_file)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(
+            [{"name": "alpha", "targets": "p.A*,p.B*", "mutators": "MATH,NEGATE_CONDITIONALS,VOID_METHOD_CALLS"},
+             {"name": "q-one", "targets": "p.q.*", "mutators": "MATH"}],
+            json.loads(result.stdout))
+        self.assertEqual(1, len(result.stdout.strip().splitlines()), "one line, for $GITHUB_OUTPUT")
+
+    def test_a_parts_file_that_cannot_be_read_is_red_for_every_command(self):
+        files = [("no floor", {"mutators": MUTATORS, "parts": [{"name": "a", "targets": ["p.A*"]}]}),
+                 ("a floor above 100", {"floor": 101, "mutators": MUTATORS,
+                                        "parts": [{"name": "a", "targets": ["p.A*"]}]}),
+                 ("no part", {"floor": 85, "mutators": MUTATORS, "parts": []}),
+                 ("a part without classes", {"floor": 85, "mutators": MUTATORS,
+                                             "parts": [{"name": "a", "targets": []}]}),
+                 ("a name that is no file name", {"floor": 85, "mutators": MUTATORS,
+                                                  "parts": [{"name": "a/b", "targets": ["p.A*"]}]})]
+        commands = [("matrix",), ("parts", self.sources), ("floor", self.reports)]
+        for name, content in files:
+            for command in commands:
+                with self.subTest(name + ", " + command[0]):
+                    self.parts_file.write_text(json.dumps(content))
+                    result = run(command[0], self.parts_file, *command[1:])
+                    self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                    self.assertIn("mutation-parts.json", result.stdout + result.stderr)
+
+    def test_an_unknown_command_changes_nothing_and_says_how_it_is_called(self):
+        self.two_parts()
+        before = self.parts_file.read_text()
+
+        result = run("--help")
+
+        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+        self.assertIn("pit_floor.py matrix", result.stderr)
+        self.assertEqual(before, self.parts_file.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

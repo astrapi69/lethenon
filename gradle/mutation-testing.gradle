@@ -1,0 +1,33 @@
+/*
+ * Mutation testing with PIT (#327). It is no part of the build of a push: one run over every class
+ * did not finish in 150 minutes, and the transport package alone took more than four hours in one
+ * job. The workflow .github/workflows/mutation.yml runs it in parts, side by side, and holds the sum
+ * of the parts to the floor. It never runs on a developer's machine: the whole of it keeps every
+ * core busy for hours.
+ *
+ * gradle/mutation-parts.json is the one place for the mutators, the parts and the floor. The
+ * workflow hands the classes and the mutators of one part over as -PpitTargets and -PpitMutators;
+ * without them the task takes every class and every mutator. The mutators are named, eleven of
+ * them, which are PIT's defaults in the version below, so that a later PIT with other defaults
+ * does not move the score by itself.
+ *
+ * Every part is held to every test of the project, as the measurement of 2026-12-01 was, on which
+ * the floor rests.
+ */
+def mutationParts = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/mutation-parts.json'))
+
+pitest {
+    junit5PluginVersion = libs.versions.pitest.junit5.plugin.version.get()
+    pitestVersion = libs.versions.pitest.version.get()
+    targetClasses = ((findProperty('pitTargets') ?: 'io.github.astrapi69.lethenon.*') as String).split(',') as List
+    targetTests = ['io.github.astrapi69.lethenon.*']
+    mutators = findProperty('pitMutators')
+        ? (findProperty('pitMutators') as String).split(',') as List
+        : mutationParts.mutators as List
+    threads = 4
+    outputFormats = ['HTML', 'XML']
+    timestampedReports = false
+    // what the test task hands its JVM (gradle/testing.gradle): the native access sqlite-jdbc
+    // needs, and the version LethenonCliTest reads
+    jvmArgs = ['--enable-native-access=ALL-UNNAMED', '-Dlethenon.projectVersion=' + version]
+}
