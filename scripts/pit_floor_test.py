@@ -108,13 +108,13 @@ class FloorTest(Workspace):
 
     def test_what_the_last_line_says_when_a_report_is_missing(self):
         cases = [("what was counted lies above the floor", {"alpha": ["KILLED"] * 10},
-                  "mutation score: 100.00 % (10 of 10 detected), floor 85 %: not met, "
-                  "+1 mutations against the 9 the floor asks for, 1 problems"),
+                  "mutation score: 100.00 % (10 of 10 detected) in what was counted, "
+                  "floor 85 %: not shown, 1 problem above"),
                  ("what was counted lies below the floor", {"alpha": ["KILLED"] * 5 + ["SURVIVED"] * 5},
-                  "mutation score: 50.00 % (5 of 10 detected), floor 85 %: not met, "
-                  "-4 mutations against the 9 the floor asks for, 1 problems"),
+                  "mutation score: 50.00 % (5 of 10 detected) in what was counted, "
+                  "floor 85 %: not shown, 1 problem above"),
                  ("nothing was counted", {},
-                  "mutation score: none, no mutation was counted, floor 85 %: not met")]
+                  "mutation score: none, no mutation was counted, floor 85 %: not shown, 2 problems above")]
         for name, reports, expected in cases:
             with self.subTest(name):
                 shutil.rmtree(self.reports, True)
