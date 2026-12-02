@@ -187,17 +187,30 @@ def floor(parts_file, reports):
         (("mutations", 10), ("detected", 10), ("survived", 10), ("no coverage", 13), ("timed out", 11))))
     for line in notes + problems:
         print(line)
-    if total["mutations"] == 0:
-        print(f"mutation score: none, no mutation was counted, floor {wanted:g} %: not met")
-        return 1
-    score = 100 * total["detected"] / total["mutations"]
-    met = total["detected"] * 100 >= wanted * total["mutations"] and not problems
-    needed = -(-wanted * total["mutations"] // 100)
-    print(f"mutation score: {score:.2f} % ({total['detected']} of {total['mutations']} detected), "
-          f"floor {wanted:g} %: {'met' if met else 'not met'}, "
-          f"{total['detected'] - needed:+g} mutations against the {needed:g} the floor asks for"
-          + (f", {len(problems)} problems" if problems else ""))
+    ending, met = last_line(total, wanted, len(problems))
+    print(ending)
     return 0 if met else 1
+
+
+def last_line(total, wanted, problems):
+    """What the run ends with, and whether it is green.
+
+    Only the sum of every part shows the floor: with a problem the line says "not shown" and gives
+    the score of what was counted, never "not met", which a reader takes for a score that fell.
+    """
+    if total["mutations"]:
+        score = (f"mutation score: {100 * total['detected'] / total['mutations']:.2f} % "
+                 f"({total['detected']} of {total['mutations']} detected)")
+    else:
+        score = "mutation score: none, no mutation was counted"
+    if problems:
+        counted = " in what was counted" if total["mutations"] else ""
+        return (f"{score}{counted}, floor {wanted:g} %: not shown, "
+                f"{problems} {'problem' if problems == 1 else 'problems'} above"), False
+    met = total["mutations"] > 0 and total["detected"] * 100 >= wanted * total["mutations"]
+    needed = -(-wanted * total["mutations"] // 100)
+    return (f"{score}, floor {wanted:g} %: {'met' if met else 'not met'}, "
+            f"{total['detected'] - needed:+g} mutations against the {needed:g} the floor asks for"), met
 
 
 def main(arguments):
