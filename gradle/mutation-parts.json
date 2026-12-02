@@ -1,0 +1,108 @@
+{
+  "floor": 85,
+  "mutators": [
+    "CONDITIONALS_BOUNDARY",
+    "EMPTY_RETURNS",
+    "FALSE_RETURNS",
+    "INCREMENTS",
+    "INVERT_NEGS",
+    "MATH",
+    "NEGATE_CONDITIONALS",
+    "NULL_RETURNS",
+    "PRIMITIVE_RETURNS",
+    "TRUE_RETURNS",
+    "VOID_METHOD_CALLS"
+  ],
+  "parts": [
+    {
+      "name": "root-A-B",
+      "targets": ["io.github.astrapi69.lethenon.A*", "io.github.astrapi69.lethenon.B*"]
+    },
+    {
+      "name": "root-Ca-Co",
+      "targets": ["io.github.astrapi69.lethenon.Ca*", "io.github.astrapi69.lethenon.Co*"]
+    },
+    {
+      "name": "root-Chain",
+      "targets": ["io.github.astrapi69.lethenon.Chain*"]
+    },
+    {
+      "name": "root-D-to-R",
+      "targets": [
+        "io.github.astrapi69.lethenon.D*",
+        "io.github.astrapi69.lethenon.E*",
+        "io.github.astrapi69.lethenon.G*",
+        "io.github.astrapi69.lethenon.L*",
+        "io.github.astrapi69.lethenon.M*",
+        "io.github.astrapi69.lethenon.O*",
+        "io.github.astrapi69.lethenon.P*",
+        "io.github.astrapi69.lethenon.R*"
+      ]
+    },
+    {
+      "name": "root-S",
+      "targets": ["io.github.astrapi69.lethenon.S*"]
+    },
+    {
+      "name": "root-T-W",
+      "targets": ["io.github.astrapi69.lethenon.T*", "io.github.astrapi69.lethenon.W*"]
+    },
+    {
+      "name": "cli",
+      "targets": ["io.github.astrapi69.lethenon.cli.*"]
+    },
+    {
+      "name": "transport-A-B-C",
+      "targets": [
+        "io.github.astrapi69.lethenon.transport.A*",
+        "io.github.astrapi69.lethenon.transport.B*",
+        "io.github.astrapi69.lethenon.transport.C*"
+      ]
+    },
+    {
+      "name": "transport-D-F",
+      "targets": ["io.github.astrapi69.lethenon.transport.D*", "io.github.astrapi69.lethenon.transport.F*"]
+    },
+    {
+      "name": "transport-G-H",
+      "targets": ["io.github.astrapi69.lethenon.transport.G*", "io.github.astrapi69.lethenon.transport.H*"]
+    },
+    {
+      "name": "transport-L-M-NoRoom-O",
+      "targets": [
+        "io.github.astrapi69.lethenon.transport.L*",
+        "io.github.astrapi69.lethenon.transport.M*",
+        "io.github.astrapi69.lethenon.transport.NoRoom*",
+        "io.github.astrapi69.lethenon.transport.O*"
+      ]
+    },
+    {
+      "name": "transport-P",
+      "targets": ["io.github.astrapi69.lethenon.transport.P*"]
+    },
+    {
+      "name": "transport-R-S-T-W",
+      "targets": [
+        "io.github.astrapi69.lethenon.transport.R*",
+        "io.github.astrapi69.lethenon.transport.S*",
+        "io.github.astrapi69.lethenon.transport.T*",
+        "io.github.astrapi69.lethenon.transport.W*"
+      ]
+    },
+    {
+      "name": "transport-Node-returns",
+      "targets": ["io.github.astrapi69.lethenon.transport.Node*"],
+      "mutators": ["EMPTY_RETURNS", "FALSE_RETURNS", "TRUE_RETURNS", "NULL_RETURNS", "PRIMITIVE_RETURNS"]
+    },
+    {
+      "name": "transport-Node-conditionals",
+      "targets": ["io.github.astrapi69.lethenon.transport.Node*"],
+      "mutators": ["NEGATE_CONDITIONALS", "CONDITIONALS_BOUNDARY"]
+    },
+    {
+      "name": "transport-Node-calls-and-arithmetic",
+      "targets": ["io.github.astrapi69.lethenon.transport.Node*"],
+      "mutators": ["VOID_METHOD_CALLS", "MATH", "INCREMENTS", "INVERT_NEGS"]
+    }
+  ]
+}

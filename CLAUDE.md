@@ -44,6 +44,9 @@ financial product with real losers, and in the EU it falls under MiCA.
 - `./gradlew build` prints what ran, including "no test classes" while that is true
 - `make` (= `make help`) lists the make targets, one for each task this build has; `make build` is
   the everyday gate
+- mutation testing runs in GitHub Actions only (`.github/workflows/mutation.yml`: weekly, by hand,
+  and when its own setup changes), in parts, never on a developer's machine;
+  `gradle/mutation-parts.json` names the parts and the floor their sum is held to
 - commits and pull requests made with an AI agent may name it (a `Co-Authored-By` trailer, a
   session link, a "Generated with" line): `AI_USAGE.md` in the profile repository says how the
   projects are made. The rule that kept such lines out, and its check, were withdrawn by the
