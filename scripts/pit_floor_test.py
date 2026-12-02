@@ -106,6 +106,27 @@ class FloorTest(Workspace):
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn("beta: no mutations.xml", result.stdout)
 
+    def test_what_the_last_line_says_when_a_report_is_missing(self):
+        cases = [("what was counted lies above the floor", {"alpha": ["KILLED"] * 10},
+                  "mutation score: 100.00 % (10 of 10 detected), floor 85 %: not met, "
+                  "+1 mutations against the 9 the floor asks for, 1 problems"),
+                 ("what was counted lies below the floor", {"alpha": ["KILLED"] * 5 + ["SURVIVED"] * 5},
+                  "mutation score: 50.00 % (5 of 10 detected), floor 85 %: not met, "
+                  "-4 mutations against the 9 the floor asks for, 1 problems"),
+                 ("nothing was counted", {},
+                  "mutation score: none, no mutation was counted, floor 85 %: not met")]
+        for name, reports, expected in cases:
+            with self.subTest(name):
+                shutil.rmtree(self.reports, True)
+                self.two_parts()
+                for part, statuses in reports.items():
+                    self.write_report(part, statuses)
+
+                result = run("floor", self.parts_file, self.reports)
+
+                self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                self.assertEqual(expected, result.stdout.splitlines()[-1])
+
     def test_no_report_at_all_is_red(self):
         self.two_parts()
 
