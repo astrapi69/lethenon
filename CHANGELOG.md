@@ -4,6 +4,17 @@
 Unreleased
 -------------
 
+- A wallet's history, computed from the chain the caller holds and asked of nobody (#266):
+  `WalletHistory.of(chain, waiting, accounts, address, viewPrivateKey)` lists every movement of the
+  wallet's money in the order of the chain, each with its block and time or "waiting", its
+  direction (in, out, or within the wallet), its kind (a transfer to an account, a payment to a
+  one-time destination, a sweep, a block reward), the amount, the fee the wallet paid, the
+  counterparty and the memo. A sweep and a transfer between the wallet's two accounts read as one
+  movement within the wallet, of which only the fee leaves it. The movements in blocks add up to
+  what the replayed state holds on the wallet's accounts and on its recognised one-time
+  destinations; a waiting transfer is listed and not counted, and one whose signature does not
+  verify is left out. Like `WalletScan` it takes the view private key and no spending key, and a
+  chain that does not verify has no history
 - An address is written with its chain and a checksum (#309, ADR 0007): `leth1:` or `tleth1:`, the
   keys as before and 8 hex characters of SHA-256, read through `AddressText` in the order the record
   fixes - normalise, form, checksum, network, keys - so a mistyped, truncated or garbled address, an

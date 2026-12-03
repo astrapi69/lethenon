@@ -188,7 +188,8 @@ sign-up, no identity check, no telemetry.
 
 **Built of that so far:** the one-time destinations, spendable as well as receivable, and a balance
 that is computed instead of requested. `WalletScan` replays the chain and recognises its own
-payments with the view private key alone; `Wallet.oneTimeKey` blinds the spend key into the key
+payments with the view private key alone, and `WalletHistory` lists every movement of a wallet's
+money the same way (#266); `Wallet.oneTimeKey` blinds the spend key into the key
 that moves such a payment, which is the additive construction Monero uses, built in mystic-crypt
 rather than here (#21); and `NoBalanceQueryTest` keeps the whole chain package unable to name a
 networking type, so the property holds for every run rather than for one captured one. The Tor
