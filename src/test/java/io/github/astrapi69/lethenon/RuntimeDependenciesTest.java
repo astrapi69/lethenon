@@ -48,7 +48,8 @@ import org.junit.jupiter.params.provider.CsvSource;
  * 1.11.0 themselves, and the constraint is gone. Dependabot cannot open a fix for a dependency
  * nobody declares, so the floor is held here, against the class path the tests run on, which holds
  * the same resolved versions as the runtime one: a library that brought a lower version back fails
- * it.
+ * it. From mystic-crypt 13.13 on, commons-beanutils may be absent: its file-worker 21.1 no longer
+ * declares jobj-compare, which brought it.
  */
 class RuntimeDependenciesTest
 {
@@ -118,8 +119,7 @@ class RuntimeDependenciesTest
 	}
 
 	@ParameterizedTest(name = "{0} is at least {1}")
-	@CsvSource({ "jackson-core, 2.22.4", "jackson-databind, 2.22.4", "jackson-annotations, 2.22",
-			"commons-beanutils, 1.11.0" })
+	@CsvSource({ "jackson-core, 2.22.4", "jackson-databind, 2.22.4", "jackson-annotations, 2.22" })
 	void aTransitiveDependencyIsAtLeastItsPatchedRelease(final String artifact, final String floor)
 	{
 		List<String> versions = versionsOnTheClassPath(artifact);
@@ -128,6 +128,29 @@ class RuntimeDependenciesTest
 			"exactly one " + artifact + " on the class path, found " + versions);
 		assertTrue(compare(versions.getFirst(), floor) >= 0,
 			artifact + " " + versions.getFirst() + " is below " + floor);
+	}
+
+	/**
+	 * A transitive dependency that a library may stop bringing: absent, there is nothing to flag;
+	 * present, it is one version and not below its patched release. commons-beanutils leaves the
+	 * class path with mystic-crypt 13.13
+	 *
+	 * @param artifact
+	 *            the artifact name, as the jar's name starts
+	 * @param floor
+	 *            the first release with the fix
+	 */
+	@ParameterizedTest(name = "{0}, where present, is at least {1}")
+	@CsvSource({ "commons-beanutils, 1.11.0" })
+	void anOptionalTransitiveDependency_whenPresent_isAtLeastItsPatchedRelease(
+		final String artifact, final String floor)
+	{
+		List<String> versions = versionsOnTheClassPath(artifact);
+
+		assertTrue(versions.size() <= 1,
+			"at most one " + artifact + " on the class path, found " + versions);
+		versions.forEach(version -> assertTrue(compare(version, floor) >= 0,
+			artifact + " " + version + " is below " + floor));
 	}
 
 	private static List<String> versionsOnTheClassPath(final String artifact)
