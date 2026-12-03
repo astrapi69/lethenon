@@ -178,8 +178,12 @@ class WalletHistoryTest
 		Fixture fixture = fixture();
 		List<BlockBody> tampered = new ArrayList<>(fixture.chain);
 		BlockBody last = tampered.removeLast();
-		tampered.add(new BlockBody(last.chainIdentifier(), last.height(), last.previousHash(),
-			ed25519, last.transactions(), last.timestamp(), last.difficulty(), last.pun()));
+		// a previous hash no block has: refused whatever the new hash looks like. Changing a field
+		// the hash covers and keeping the block would not do, since at the lowest difficulty about
+		// one new hash in 256 still carries the leading zero bits and the block stays mined
+		tampered.add(new BlockBody(last.chainIdentifier(), last.height(), Bytes.of(new byte[32]),
+			last.beneficiary(), last.transactions(), last.timestamp(), last.difficulty(),
+			last.pun()));
 
 		assertThrows(ChainRejected.class, () -> WalletHistory.of(tampered, List.of(),
 			List.of(ed25519, mlDsa), wallet.address(), wallet.viewKeyPair().getPrivate()));
