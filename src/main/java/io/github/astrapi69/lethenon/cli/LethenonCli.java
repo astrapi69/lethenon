@@ -42,8 +42,8 @@ import picocli.CommandLine.Command;
  */
 @Command(name = "lethenon", mixinStandardHelpOptions = true, versionProvider = BuildVersion.class, description = "A protest chain against the politics of surveillance.", subcommands = {
 		WalletCommand.class, MineCommand.class, SendCommand.class, FaucetCommand.class,
-		BalanceCommand.class, SweepCommand.class, NodeCommand.class, GenesisCommand.class,
-		SyncCommand.class, ExportCommand.class })
+		BalanceCommand.class, HistoryCommand.class, SweepCommand.class, NodeCommand.class,
+		GenesisCommand.class, SyncCommand.class, ExportCommand.class })
 public class LethenonCli
 {
 

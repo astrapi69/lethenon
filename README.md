@@ -56,6 +56,7 @@ lethenon send    --chain chain.lethenon --wallet w.wallet --to <account> --amoun
 lethenon send    --chain chain.lethenon --wallet w.wallet --to-address <address> --amount 12.5
 lethenon sweep   --chain chain.lethenon --wallet w.wallet       # one-time payments onto the account
 lethenon balance --chain chain.lethenon --wallet w.wallet       # replays the chain, asks nobody
+lethenon history --chain chain.lethenon --wallet w.wallet       # every movement of the wallet's money, the waiting ones last
 lethenon export  --chain chain.lethenon --to old.lethenon       # the chain as 0.5.0 reads it, waiting transfers too
 ```
 

@@ -15,6 +15,11 @@ Unreleased
   destinations; a waiting transfer is listed and not counted, and one whose signature does not
   verify is left out. Like `WalletScan` it takes the view private key and no spending key, and a
   chain that does not verify has no history
+- `lethenon history --chain <file> --wallet <file>` prints the wallet's history (#266): one line per
+  movement, with its block and time or "waiting for a block", its direction and kind, the amount, the
+  fee the wallet paid, the other side and the memo, then a line that says what was read and what it
+  adds up to. A payment out to a one-time destination names no address, since the address it was
+  made for is not in the chain; a chain that does not verify is refused with exit code 1
 - An address is written with its chain and a checksum (#309, ADR 0007): `leth1:` or `tleth1:`, the
   keys as before and 8 hex characters of SHA-256, read through `AddressText` in the order the record
   fixes - normalise, form, checksum, network, keys - so a mistyped, truncated or garbled address, an
