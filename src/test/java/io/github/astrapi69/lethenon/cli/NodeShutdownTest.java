@@ -25,7 +25,6 @@
 package io.github.astrapi69.lethenon.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
@@ -80,14 +79,13 @@ class NodeShutdownTest extends AbstractCliTest
 	}
 
 	/**
-	 * Today the line a caller waits for does not promise the stop report: the node registers its
-	 * stop hook only after printing it, so a shutdown begun while that line is being printed ends
-	 * the node without its stop line and its refusals. The window SIGTERM met there once in many
-	 * runs (#336) is met here every time.
+	 * The line a caller waits for promises the stop report: the JVM begins its shutdown while that
+	 * line is being printed, before the node takes its next step, and the node still reports. The
+	 * window SIGTERM met there once in many runs (#336) is met here every time.
 	 */
 	@Test
-	@DisplayName("a node stopped the moment its start line is out ends without its stop line and its refusals")
-	void aNodeStoppedAtItsStartLine_endsWithoutItsStopLineAndRefusals() throws Exception
+	@DisplayName("a node stopped the moment its start line is out still prints its stop line and its refusals")
+	void aNodeStoppedAtItsStartLine_stillPrintsItsStopLineAndRefusals() throws Exception
 	{
 		Process node = startANode(StopAtTheStartLine.class);
 		try
@@ -100,11 +98,7 @@ class NodeShutdownTest extends AbstractCliTest
 		}
 		assertEquals(StopAtTheStartLine.SIGTERM_STATUS, node.exitValue(),
 			"the shutdown begun at the start line ends the node");
-		String printed = Files.readString(stdout, StandardCharsets.UTF_8);
-		String refused = Files.readString(stderr, StandardCharsets.UTF_8);
-		assertEquals(0, linesStartingWith(printed, "stopped at height"),
-			"no stop line: " + printed);
-		assertFalse(refused.contains("127.0.0.1:" + nobodyListens + " was not connected"), refused);
+		assertTheStopIsReported();
 	}
 
 	/**
