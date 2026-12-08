@@ -196,15 +196,16 @@ class NodeCommand implements Callable<Integer>
 				? node.listen(listen)
 				: node.listen(InetAddress.getByName(bind), listen);
 			node.connectAll(addresses);
-			out.println("node on " + Chain.TEST_IDENTIFIER + ", listening on "
-				+ node.listeningOn().getHostAddress() + " port " + port + ", " + configured
-				+ ", connecting " + outbound + zone
-				+ (mine
-					? ", mining for " + ChainCommand.accountText(beneficiary, Chain.TEST_IDENTIFIER)
-					: ""));
 			Stop stop = Stop.onShutdown();
 			try
 			{
+				out.println("node on " + Chain.TEST_IDENTIFIER + ", listening on "
+					+ node.listeningOn().getHostAddress() + " port " + port + ", " + configured
+					+ ", connecting " + outbound + zone
+					+ (mine
+						? ", mining for "
+							+ ChainCommand.accountText(beneficiary, Chain.TEST_IDENTIFIER)
+						: ""));
 				long minedBlocks = runUntilStopped(node, beneficiary, stop, out);
 				out.println("stopped at height " + (node.chain().size() - 1) + ", mined "
 					+ minedBlocks + " block(s), " + node.pending().size() + " transfer(s) waiting, "
@@ -284,6 +285,8 @@ class NodeCommand implements Callable<Integer>
 	 * and Ctrl-C both run (#129). The hook ends the wait and then waits, at most
 	 * {@link #REPORT_MILLIS}, until the stop line and the refusals are printed, so that a node
 	 * stopped by hand gives the same account of its run as one stopped by --for, and gives it once.
+	 * It is registered before the start line is printed, so that a caller who stops the node as
+	 * soon as that line appears gets the account as well (#336).
 	 */
 	static final class Stop
 	{

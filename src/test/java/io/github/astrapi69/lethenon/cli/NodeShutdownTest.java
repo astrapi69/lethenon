@@ -52,30 +52,17 @@ class NodeShutdownTest extends AbstractCliTest
 	@TempDir
 	Path directory;
 
+	private int nobodyListens;
+
+	private Path stdout;
+
+	private Path stderr;
+
 	@Test
 	@DisplayName("a node stopped with SIGTERM prints its stop line and its refusals")
 	void aNodeStoppedWithSigterm_printsItsStopLineAndRefusals() throws Exception
 	{
-		Path chain = directory.resolve("c.lethenon");
-		String password = aPassword();
-		String wallet = directory.resolve("w.wallet").toString();
-		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
-		assertEquals(0,
-			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
-			err);
-		int nobodyListens;
-		try (ServerSocket probe = new ServerSocket(0))
-		{
-			nobodyListens = probe.getLocalPort();
-		}
-		Path stdout = directory.resolve("stdout.txt");
-		Path stderr = directory.resolve("stderr.txt");
-
-		Process node = new ProcessBuilder(javaCommand(), "-cp",
-			System.getProperty("java.class.path"), LethenonCli.class.getName(), "node", "--chain",
-			chain.toString(), "--listen", "0", "--no-discovery", "--peer",
-			"127.0.0.1:" + nobodyListens).redirectOutput(stdout.toFile())
-				.redirectError(stderr.toFile()).start();
+		Process node = startANode(LethenonCli.class);
 		try
 		{
 			awaitLine(stdout, "node on ", node);
@@ -88,6 +75,60 @@ class NodeShutdownTest extends AbstractCliTest
 		{
 			node.destroyForcibly();
 		}
+		assertTheStopIsReported();
+	}
+
+	/**
+	 * The line a caller waits for promises the stop report: the JVM begins its shutdown while that
+	 * line is being printed, before the node takes its next step, and the node still reports. The
+	 * window SIGTERM met there once in many runs (#336) is met here every time.
+	 */
+	@Test
+	@DisplayName("a node stopped the moment its start line is out still prints its stop line and its refusals")
+	void aNodeStoppedAtItsStartLine_stillPrintsItsStopLineAndRefusals() throws Exception
+	{
+		Process node = startANode(StopAtTheStartLine.class);
+		try
+		{
+			assertTrue(node.waitFor(60, TimeUnit.SECONDS), "the node ends after its shutdown");
+		}
+		finally
+		{
+			node.destroyForcibly();
+		}
+		assertEquals(StopAtTheStartLine.SIGTERM_STATUS, node.exitValue(),
+			"the shutdown begun at the start line ends the node");
+		assertTheStopIsReported();
+	}
+
+	/**
+	 * Mines a chain of one block on the test network and starts a node on it in a JVM of its own,
+	 * listening on any free port and dialling one port nobody listens on, so that its stop report
+	 * holds a refusal
+	 */
+	private Process startANode(final Class<?> mainClass) throws IOException
+	{
+		Path chain = directory.resolve("c.lethenon");
+		String password = aPassword();
+		String wallet = directory.resolve("w.wallet").toString();
+		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
+		try (ServerSocket probe = new ServerSocket(0))
+		{
+			nobodyListens = probe.getLocalPort();
+		}
+		stdout = directory.resolve("stdout.txt");
+		stderr = directory.resolve("stderr.txt");
+		return new ProcessBuilder(javaCommand(), "-cp", System.getProperty("java.class.path"),
+			mainClass.getName(), "node", "--chain", chain.toString(), "--listen", "0",
+			"--no-discovery", "--peer", "127.0.0.1:" + nobodyListens)
+				.redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
+	}
+
+	private void assertTheStopIsReported() throws IOException
+	{
 		String printed = Files.readString(stdout, StandardCharsets.UTF_8);
 		String refused = Files.readString(stderr, StandardCharsets.UTF_8);
 		assertTrue(printed.contains("stopped at height 0"), printed);
