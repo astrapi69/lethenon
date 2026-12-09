@@ -30,6 +30,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /**
  * A chain on disk, and the transfers waiting for its next block (lethenon#32, #202).
@@ -162,6 +164,81 @@ public final class ChainFile
 	public void writePending(final List<SignedTransaction> transfers) throws IOException
 	{
 		change(null, Objects.requireNonNull(transfers));
+	}
+
+	/**
+	 * Writes the chain and the transfers waiting for its next block, in one transaction, the
+	 * waiting transfers computed from the ones the file holds at that moment: what a node that
+	 * serves the file uses, so that a transfer another program wrote since the node's last write is
+	 * offered to its pool instead of being written over (#299)
+	 *
+	 * @param blocks
+	 *            the whole chain, genesis first; null leaves the chain as it is
+	 * @param waitingAfter
+	 *            what the waiting transfers become, given the ones the file holds, read in the same
+	 *            transaction; it runs while the transaction holds the write lock
+	 * @throws IOException
+	 *             if they cannot be written; then nothing of them is
+	 */
+	public void writeMerging(final List<BlockBody> blocks,
+		final UnaryOperator<List<SignedTransaction>> waitingAfter) throws IOException
+	{
+		Objects.requireNonNull(waitingAfter);
+		databaseExists();
+		database().changeMerging(blocks, waitingAfter);
+	}
+
+	/**
+	 * The node that marked this file as the one it serves (#299). A program that writes into the
+	 * file, through {@link #writePending(List)} for example, asks this first: while the node runs
+	 * ({@link ServingNode#isRunning()}), a transfer is handed to it at
+	 * {@link ServingNode#address()}, and one written into the file waits until the node's next
+	 * write takes it into its pool.
+	 *
+	 * @return the mark, whether its node still runs or not; none when no node marked the file, and
+	 *         none in a file that no version since the mark was introduced has written
+	 * @throws IOException
+	 *             if the file cannot be read
+	 */
+	public Optional<ServingNode> servedBy() throws IOException
+	{
+		if (!databaseExists())
+		{
+			return Optional.empty();
+		}
+		return database().served();
+	}
+
+	/**
+	 * Marks this file as served by the given node, in place of any earlier mark
+	 *
+	 * @param node
+	 *            the node
+	 * @throws IOException
+	 *             if it cannot be written
+	 */
+	public void markServedBy(final ServingNode node) throws IOException
+	{
+		Objects.requireNonNull(node);
+		databaseExists();
+		database().mark(node);
+	}
+
+	/**
+	 * Removes the given node's mark from this file; the mark of another node stays
+	 *
+	 * @param node
+	 *            the node whose mark goes
+	 * @throws IOException
+	 *             if it cannot be written
+	 */
+	public void unmarkServedBy(final ServingNode node) throws IOException
+	{
+		Objects.requireNonNull(node);
+		if (databaseExists())
+		{
+			database().unmark(node);
+		}
 	}
 
 	/**

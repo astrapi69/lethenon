@@ -69,6 +69,24 @@ Unreleased
   seed's HELLO announces `TestNetworkSeeds.GENESIS_HASH`; the refusal names the seed and both
   hashes, nothing is written, and a node tries its next peer. Before, whatever answered at a seed's
   address chose the chain a newcomer joined. Any other peer is still trusted on first use
+- CHANGED BEHAVIOUR: a transfer written into a chain file that a node serves reaches the node
+  (#299, ADR 0003). Before, the node wrote its pool over the file's waiting transfers at its next
+  block, and a transfer that `send` without `--node` or another program had written there was gone
+  without a word. A node that listens now marks the file it serves with its address, its process id
+  and the start of its process, and removes the mark when it stops. `send` and `faucet` without
+  `--node` hand the transfer to the node of a live mark, and fail with a message naming `--node`,
+  writing nothing, when it does not take it; on a mark a killed node left behind they write into
+  the file and say so. Before a node writes its pool over the file, it offers its pool every waiting
+  transfer there that it did not write, in the same transaction: one admitted is sent on as its own,
+  one refused is dropped with a refusal on its output. For programs: `ChainFile.servedBy()` and
+  `ServingNode.isRunning()` ask whether a node serves the file, `ChainFile.writeMerging` writes the
+  way a node does, and `ChainFile.markServedBy` and `unmarkServedBy` set and remove the mark
+- CHANGED FORMAT: the chain database has version 2 of its tables (#299, ADR 0006), which adds the
+  table `served` for that mark. This version reads versions 1 and 2, and every write lifts a
+  database of version 1, in the same transaction; reading lifts nothing. 0.6.0 to 0.9.0, and the
+  desktop plugin built on them, refuse a database of version 2 with "has tables of version 2". A
+  file lifted while an older program has it open fails at that program's next access, loudly.
+  `lethenon export` still writes a chain file of 0.5.0
 
 Version 0.9.0
 -------------

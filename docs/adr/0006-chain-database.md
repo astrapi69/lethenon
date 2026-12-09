@@ -142,6 +142,11 @@ How it is used:
   with the same hash, deletes everything above it, and inserts what is new, in one transaction: a
   new block is one transaction, a rollback over a fork of any depth is one transaction, and the
   waiting transfers are written in the same one when the caller writes both.
+- **Schema version.** `PRAGMA user_version` names the version of the tables, and a build refuses a
+  database of a version it does not read. Version 2 (#299) adds the table `served`: the mark of the
+  node that serves the chain, its host, port, process id and process start, one row at most (ADR
+  0003). A build of version 2 reads versions 1 and 2; every write lifts a database of version 1 in
+  its own transaction, and reading lifts nothing.
 - **Second line of defence.** Reading a chain checks the database's own integrity, that the heights
   run from zero without a gap, that every stored hash is the hash of its block and that every block
   names the hash of the one before. A node then replays the chain under the consensus rules, as
@@ -200,6 +205,11 @@ from there.
   was at the moment of migration. Since #224, `lethenon export` writes the chain as it is now as a
   chain file of 0.5.0, with its waiting transfers, byte for byte what 0.5.0 writes; reading that file
   with this version migrates it again, to the same database row for row.
+- A chain database of version 2 of the tables (#299) cannot be read by 0.6.0 to 0.9.0: they refuse
+  it with "has tables of version 2", and so does every program built on them, the desktop plugin
+  among them, until it moves to a version that reads it. Every write lifts a database of version 1,
+  so a mix of versions on one file fails loudly at the older program's next access instead of a
+  transfer being lost without a word.
 - Copying a chain means copying the database while no program has it open, or with SQLite's backup;
   copying the file alone while a node runs can miss the last transactions, which sit in
   `<chain>-wal`.

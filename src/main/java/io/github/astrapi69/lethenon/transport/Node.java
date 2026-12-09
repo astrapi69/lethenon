@@ -59,6 +59,7 @@ import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.ChainRejected;
 import io.github.astrapi69.lethenon.Replay;
+import io.github.astrapi69.lethenon.ServingNode;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.TransactionPool.Admission;
 
@@ -127,6 +128,12 @@ public final class Node implements AutoCloseable
 
 	private final Gossip gossip;
 
+	/** The chain file this node serves, or null */
+	private final ChainFile file;
+
+	/** The mark this node wrote into its file, or null while it wrote none (#299) */
+	private volatile ServingNode mark;
+
 	private ServerSocket server;
 
 	private final long nodeId = drawNodeId();
@@ -185,6 +192,7 @@ public final class Node implements AutoCloseable
 			}
 		}, threads);
 		this.gossip = new Gossip(local, file, peers, refusals, discovery);
+		this.file = file;
 	}
 
 	/**
@@ -241,7 +249,9 @@ public final class Node implements AutoCloseable
 		List<BlockBody> chain = file.require();
 		requireTestChain(chain);
 		Node node = new Node(chain, Replay.verify(chain), file);
-		for (SignedTransaction waiting : file.readPending())
+		List<SignedTransaction> read = file.readPending();
+		node.gossip.takeOver(read);
+		for (SignedTransaction waiting : read)
 		{
 			node.gossip.admit(waiting, null);
 		}
@@ -818,7 +828,58 @@ public final class Node implements AutoCloseable
 		server = socket;
 		listenPort = socket.getLocalPort();
 		accepting.add(threads.submit(this::accept));
+		markTheFile(bind);
 		return listenPort;
+	}
+
+	/**
+	 * Marks the served file with where this node listens and which process it is, so that a program
+	 * that writes into the file hands a transfer over instead (#299). A mark that cannot be written
+	 * is a refusal and no more: a transfer written past the node is still taken in at its next
+	 * write.
+	 */
+	private void markTheFile(final InetAddress bind)
+	{
+		if (file == null)
+		{
+			return;
+		}
+		ServingNode marked = ServingNode.inThisProcess(bind.isAnyLocalAddress()
+			? InetAddress.getLoopbackAddress().getHostAddress()
+			: bind.getHostAddress(), listenPort);
+		try
+		{
+			file.markServedBy(marked);
+			mark = marked;
+		}
+		catch (IOException unwritable)
+		{
+			refusals.add("the chain file could not be marked as served by this node: "
+				+ unwritable.getMessage());
+		}
+	}
+
+	/**
+	 * Removes this node's mark from its file; one that stays behind is recognised as a dead mark,
+	 * since this process ends (#299)
+	 */
+	private void unmarkTheFile()
+	{
+		ServingNode marked = mark;
+		if (marked == null)
+		{
+			return;
+		}
+		try
+		{
+			file.unmarkServedBy(marked);
+			mark = null;
+		}
+		catch (IOException unwritable)
+		{
+			refusals.add("the mark of this node could not be removed from the chain file: "
+				+ unwritable.getMessage());
+		}
 	}
 
 	/**
@@ -1341,6 +1402,7 @@ public final class Node implements AutoCloseable
 		{
 			closeQuietly(anonymousServer);
 		}
+		unmarkTheFile();
 		awaitTheAcceptingThreads();
 		for (Socket socket : open)
 		{

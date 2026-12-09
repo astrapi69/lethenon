@@ -32,11 +32,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
+import java.util.function.UnaryOperator;
 
 import org.sqlite.JDBC;
 
@@ -59,13 +62,27 @@ final class ChainDatabase
 	/** "LETH": what marks an SQLite database as a lethenon chain */
 	static final int APPLICATION_ID = 0x4C455448;
 
-	/** The version of the tables below; a later version of lethenon may change them */
-	static final int SCHEMA_VERSION = 1;
+	/**
+	 * The version of the tables below, which every write leaves behind; a later version of lethenon
+	 * may change them. Version 2 added the table of the node that serves the chain (#299)
+	 */
+	static final int SCHEMA_VERSION = 2;
+
+	/** The earliest version this build reads; a write lifts it to {@link #SCHEMA_VERSION} */
+	static final int OLDEST_READ_VERSION = 1;
+
+	/** The node that serves the chain, one row at most, written while it runs (#299) */
+	private static final String SERVED_TABLE = "CREATE TABLE served (host TEXT NOT NULL, "
+		+ "port INTEGER NOT NULL, process INTEGER NOT NULL, started INTEGER)";
 
 	private static final List<String> SCHEMA = List.of(
 		"CREATE TABLE block (height INTEGER PRIMARY KEY, hash BLOB NOT NULL, body BLOB NOT NULL)",
-		"CREATE TABLE waiting (position INTEGER PRIMARY KEY, body BLOB NOT NULL)",
+		"CREATE TABLE waiting (position INTEGER PRIMARY KEY, body BLOB NOT NULL)", SERVED_TABLE,
 		"PRAGMA application_id = " + APPLICATION_ID, "PRAGMA user_version = " + SCHEMA_VERSION);
+
+	/** What lifts tables of version 1 to version 2, in the transaction of the write that does it */
+	private static final List<String> LIFT_FROM_VERSION_1 = List.of(SERVED_TABLE,
+		"PRAGMA user_version = " + SCHEMA_VERSION);
 
 	/** How long a program waits for another one's write before it gives up */
 	private static final int BUSY_TIMEOUT_MILLIS = 30_000;
@@ -118,16 +135,7 @@ final class ChainDatabase
 			{
 				return List.of();
 			}
-			List<SignedTransaction> transfers = new ArrayList<>();
-			try (Statement select = connection.createStatement();
-				ResultSet rows = select.executeQuery("SELECT body FROM waiting ORDER BY position"))
-			{
-				while (rows.next())
-				{
-					transfers.add(CanonicalEncoding.readSignedTransaction(rows.getBytes(1)));
-				}
-			}
-			return transfers;
+			return waitingIn(connection);
 		}
 		catch (SQLException unreadable)
 		{
@@ -151,6 +159,138 @@ final class ChainDatabase
 	void change(final List<BlockBody> blocks, final List<SignedTransaction> transfers)
 		throws IOException
 	{
+		changeMerging(blocks, transfers == null ? null : held -> transfers);
+	}
+
+	/**
+	 * Changes the chain, the waiting transfers or both, in one transaction, the waiting transfers
+	 * computed from the ones the database holds at that moment: what a node that serves the chain
+	 * needs to take in what another program wrote since its last write (#299)
+	 *
+	 * @param blocks
+	 *            the whole chain as it is to be, genesis first; null leaves the chain as it is
+	 * @param waitingAfter
+	 *            what the waiting transfers become, given the ones the database holds, read in the
+	 *            same transaction; null leaves them as they are
+	 * @throws IOException
+	 *             when it cannot be written; then nothing of it is
+	 */
+	void changeMerging(final List<BlockBody> blocks,
+		final UnaryOperator<List<SignedTransaction>> waitingAfter) throws IOException
+	{
+		inTransaction(connection -> {
+			if (blocks != null)
+			{
+				replaceBlocks(connection, blocks);
+			}
+			if (waitingAfter != null)
+			{
+				replaceWaiting(connection, waitingAfter.apply(waitingIn(connection)));
+			}
+		});
+	}
+
+	/**
+	 * The node that marked the chain as the one it serves, whether it still runs or not
+	 *
+	 * @return the mark; none in tables of version 1, which have no place for one
+	 * @throws IOException
+	 *             when the database cannot be read
+	 */
+	Optional<ServingNode> served() throws IOException
+	{
+		try (Connection connection = open(path))
+		{
+			if (requireIdentity(connection) < SCHEMA_VERSION)
+			{
+				return Optional.empty();
+			}
+			try (Statement select = connection.createStatement();
+				ResultSet rows = select
+					.executeQuery("SELECT host, port, process, started FROM served"))
+			{
+				if (!rows.next())
+				{
+					return Optional.empty();
+				}
+				String host = rows.getString(1);
+				int port = rows.getInt(2);
+				long process = rows.getLong(3);
+				long started = rows.getLong(4);
+				return Optional.of(new ServingNode(host, port, process,
+					rows.wasNull()
+						? Optional.empty()
+						: Optional.of(Instant.ofEpochMilli(started))));
+			}
+		}
+		catch (SQLException unreadable)
+		{
+			throw new IOException(
+				"the chain database at " + path + " cannot be read: " + unreadable.getMessage(),
+				unreadable);
+		}
+	}
+
+	/**
+	 * Marks the chain as served by the given node, in place of any earlier mark
+	 *
+	 * @param node
+	 *            the node
+	 * @throws IOException
+	 *             when it cannot be written
+	 */
+	void mark(final ServingNode node) throws IOException
+	{
+		inTransaction(connection -> {
+			try (Statement delete = connection.createStatement())
+			{
+				delete.execute("DELETE FROM served");
+			}
+			try (PreparedStatement insert = connection.prepareStatement(
+				"INSERT INTO served (host, port, process, started) VALUES (?, ?, ?, ?)"))
+			{
+				bind(insert, node);
+				insert.executeUpdate();
+			}
+		});
+	}
+
+	/**
+	 * Removes the given node's mark; a mark another node wrote since stays
+	 *
+	 * @param node
+	 *            the node
+	 * @throws IOException
+	 *             when it cannot be written
+	 */
+	void unmark(final ServingNode node) throws IOException
+	{
+		inTransaction(connection -> {
+			try (PreparedStatement delete = connection.prepareStatement("DELETE FROM served "
+				+ "WHERE host = ? AND port = ? AND process = ? AND started IS ?"))
+			{
+				bind(delete, node);
+				delete.executeUpdate();
+			}
+		});
+	}
+
+	private static void bind(final PreparedStatement statement, final ServingNode node)
+		throws SQLException
+	{
+		statement.setString(1, node.host());
+		statement.setInt(2, node.port());
+		statement.setLong(3, node.process());
+		statement.setObject(4, node.started().map(Instant::toEpochMilli).orElse(null));
+	}
+
+	/**
+	 * One write, as one transaction with the write lock taken up front: new tables for an empty
+	 * database, and tables of an earlier version lifted to {@link #SCHEMA_VERSION} first, in the
+	 * same transaction (#299)
+	 */
+	private void inTransaction(final Write write) throws IOException
+	{
 		try (Connection connection = open(path))
 		{
 			try (Statement transaction = connection.createStatement())
@@ -158,18 +298,16 @@ final class ChainDatabase
 				transaction.execute("BEGIN IMMEDIATE");
 				try
 				{
-					if (requireIdentity(connection) == 0)
+					int version = requireIdentity(connection);
+					if (version == 0)
 					{
 						createTables(connection);
 					}
-					if (blocks != null)
+					else if (version < SCHEMA_VERSION)
 					{
-						replaceBlocks(connection, blocks);
+						execute(connection, LIFT_FROM_VERSION_1);
 					}
-					if (transfers != null)
-					{
-						replaceWaiting(connection, transfers);
-					}
+					write.to(connection);
 					transaction.execute("COMMIT");
 				}
 				catch (SQLException | IOException | RuntimeException failed)
@@ -185,6 +323,17 @@ final class ChainDatabase
 				"the chain database at " + path + " cannot be written: " + unwritable.getMessage(),
 				unwritable);
 		}
+	}
+
+	/** What one transaction writes */
+	@FunctionalInterface
+	private interface Write
+	{
+		/**
+		 * @param connection
+		 *            the connection, inside the transaction
+		 */
+		void to(Connection connection) throws SQLException, IOException;
 	}
 
 	/**
@@ -292,10 +441,11 @@ final class ChainDatabase
 			throw new IOException(path + " is an SQLite database but not a lethenon chain "
 				+ "(application id " + application + "); it is not used");
 		}
-		if (version != SCHEMA_VERSION)
+		if (version < OLDEST_READ_VERSION || version > SCHEMA_VERSION)
 		{
 			throw new IOException("the chain database at " + path + " has tables of version "
-				+ version + " and this build reads version " + SCHEMA_VERSION + "; it is not used");
+				+ version + " and this build reads versions " + OLDEST_READ_VERSION + " to "
+				+ SCHEMA_VERSION + "; it is not used");
 		}
 		return version;
 	}
@@ -381,13 +531,34 @@ final class ChainDatabase
 
 	private static void createTables(final Connection connection) throws SQLException
 	{
-		try (Statement create = connection.createStatement())
+		execute(connection, SCHEMA);
+	}
+
+	private static void execute(final Connection connection, final List<String> statements)
+		throws SQLException
+	{
+		try (Statement execute = connection.createStatement())
 		{
-			for (String statement : SCHEMA)
+			for (String statement : statements)
 			{
-				create.execute(statement);
+				execute.execute(statement);
 			}
 		}
+	}
+
+	private static List<SignedTransaction> waitingIn(final Connection connection)
+		throws SQLException
+	{
+		List<SignedTransaction> transfers = new ArrayList<>();
+		try (Statement select = connection.createStatement();
+			ResultSet rows = select.executeQuery("SELECT body FROM waiting ORDER BY position"))
+		{
+			while (rows.next())
+			{
+				transfers.add(CanonicalEncoding.readSignedTransaction(rows.getBytes(1)));
+			}
+		}
+		return transfers;
 	}
 
 	private static void replaceBlocks(final Connection connection, final List<BlockBody> blocks)

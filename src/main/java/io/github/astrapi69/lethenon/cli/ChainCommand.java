@@ -31,6 +31,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 
 import io.github.astrapi69.lethenon.AddressText;
@@ -38,6 +39,7 @@ import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.ChainRejected;
+import io.github.astrapi69.lethenon.ServingNode;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
@@ -210,6 +212,18 @@ abstract class ChainCommand implements Callable<Integer>
 	void writePending(final List<SignedTransaction> transfers) throws IOException
 	{
 		chainFile().writePending(transfers);
+	}
+
+	/**
+	 * The node that marked the chain file as the one it serves, running or not (#299)
+	 *
+	 * @return the mark, or none
+	 * @throws IOException
+	 *             if the file cannot be read
+	 */
+	Optional<ServingNode> servedBy() throws IOException
+	{
+		return chainFile().servedBy();
 	}
 
 	/**
