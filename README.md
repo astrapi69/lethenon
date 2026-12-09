@@ -128,7 +128,10 @@ lethenon node --chain d.lethenon --listen 18431 --tx-proxy tor,127.0.0.1:9050 \
 ```
 
 A node keeps its chain file, and the transfers waiting in it, up to date while it runs.
-`send --node` hands the transfer to the node that serves the file named by `--chain`. A node
+`send --node` hands the transfer to the node that serves the file named by `--chain`. Without
+`--node`, `send` and `faucet` find that node in the file, which a listening node marks, and hand
+the transfer to it while it runs; a transfer written into the file past a node, by `sweep` or by
+another program, is taken into the node's pool at its next block (#299). A node
 with an empty file takes the genesis block from the first peer that answers; everything after
 it is verified block by block. The longer chain by cumulative work wins, and a fork is followed
 up to 500 blocks deep. While it runs, a node prints a status line once a minute (`--status-every`,

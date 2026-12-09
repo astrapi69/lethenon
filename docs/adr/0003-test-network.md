@@ -217,10 +217,10 @@ Transfers to a sender that are still waiting do not count towards its balance, t
 `Transfers.prepare`: then a sender's waiting transfers are valid in any block that carries them in
 their order, whatever else the block carries (#82).
 
-A node keeps its chain in `<chain>` and its pool in `<chain>.pending`, in the existing formats, so
-`balance` and the other readers keep working on a node's files. At start it offers every waiting
-transfer to the pool again, so a double spend or a transfer that no longer fits is dropped there
-and the file rewritten (#90).
+A node keeps its chain and its pool in the chain file it serves (ADR 0006), so `balance` and the
+other readers keep working on a node's file. At start it offers every waiting transfer to the pool
+again, so a double spend or a transfer that no longer fits is dropped there and the file rewritten
+(#90).
 
 `send` and `faucet` hand a transfer to a running node with `--node host:port` instead of writing
 the file (#90):
@@ -233,8 +233,23 @@ the file (#90):
   message. A node on another machine or another file keeps a pool the command cannot see, and that
   case fails closed rather than reporting a success it could not check.
 
-A file a node serves belongs to the node while it runs. `mine` and `sweep` on it would be
-overwritten by the node's next write; mining on a node is `node --mine`.
+A file a node serves is the node's while it runs, and since #299 the file says so, and the node
+takes in what is written past it:
+- A node that listens marks the file with the address a program on the same machine reaches it at
+  (the address it listens on, or 127.0.0.1 for every interface), its process id and the instant
+  that process started, and removes the mark when it stops. A mark a killed node leaves behind is
+  dead: no process of that id started at that instant.
+- `send` and `faucet` without `--node` hand the transfer to the node of a live mark, as `--node`
+  does. When that node does not take it, they fail with a message that names `--node`, and write
+  nothing. On a dead mark they write into the file and say so. A program that writes through
+  `ChainFile.writePending` asks `ChainFile.servedBy()` the same question first.
+- Before a node writes its pool over the waiting transfers of its file, it offers the pool every
+  waiting transfer in the file that it did not write there, in the same transaction. One the pool
+  admits is sent on as the node's own transfer; one it refuses is dropped, with a refusal on the
+  node's output. A transfer written past the node, by `sweep`, by a send on a dead mark or by a
+  program that did not ask, then waits for the block after the next instead of being written over.
+- `mine` on a served file is still overwritten by the node's next write; mining on a node is
+  `node --mine`.
 
 ### Limits
 

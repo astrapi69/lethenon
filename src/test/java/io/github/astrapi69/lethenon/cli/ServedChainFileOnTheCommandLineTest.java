@@ -28,8 +28,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.ServerSocket;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.astrapi69.lethenon.ChainFile;
+import io.github.astrapi69.lethenon.ServingNode;
 import io.github.astrapi69.lethenon.transport.Node;
 
 /**
@@ -74,19 +78,59 @@ class ServedChainFileOnTheCommandLineTest extends AbstractCliTest
 	}
 
 	@Test
-	@DisplayName("today: send without --node into a served file writes it into the file, and the node does not see it")
-	void sendIntoAServedFile_writesItPastTheNode() throws IOException
+	@DisplayName("send without --node into a served file hands the transfer to the node that serves it")
+	void sendIntoAServedFile_handsItToTheNode() throws IOException
 	{
 		try (Node node = Node.serving(new ChainFile(chain)))
 		{
-			node.listen(0);
+			int port = node.listen(0);
 
 			assertEquals(0, run(password, "send", "--chain", chain.toString(), "--wallet", wallet,
 				"--to", account, "--amount", "1"), err);
 
-			assertTrue(out.contains("it waits for the next block (1 waiting)"), out);
-			assertEquals(1, new ChainFile(chain).readPending().size());
-			assertEquals(List.of(), node.pending());
+			assertTrue(out.contains("handed it to the node that serves " + chain + " at 127.0.0.1:"
+				+ port + "; it waits in its pool (1 waiting)"), out);
+			assertEquals(1, node.pending().size());
+			assertEquals(node.pending(), new ChainFile(chain).readPending());
 		}
+	}
+
+	@Test
+	@DisplayName("send without --node into a file whose node no longer runs writes into the file, and says so")
+	void sendIntoAFileWithADeadMark_writesIntoTheFile() throws IOException
+	{
+		ChainFile file = new ChainFile(chain);
+		ServingNode dead = new ServingNode("127.0.0.1", 18480, ProcessHandle.current().pid(),
+			Optional.of(Instant.EPOCH));
+		file.markServedBy(dead);
+
+		assertEquals(0, run(password, "send", "--chain", chain.toString(), "--wallet", wallet,
+			"--to", account, "--amount", "1"), err);
+
+		assertTrue(out.contains("no longer runs"), out);
+		assertTrue(out.contains("it waits for the next block (1 waiting)"), out);
+		assertEquals(1, file.readPending().size());
+	}
+
+	@Test
+	@DisplayName("send without --node into a file whose running node does not take the transfer fails, names --node, and writes nothing")
+	void sendToARunningNodeThatDoesNotTakeIt_failsAndNamesTheOption() throws IOException
+	{
+		int closedPort;
+		try (ServerSocket probe = new ServerSocket(0))
+		{
+			closedPort = probe.getLocalPort();
+		}
+		ChainFile file = new ChainFile(chain);
+		file.markServedBy(ServingNode.inThisProcess("127.0.0.1", closedPort));
+
+		int exit = run(password, "send", "--chain", chain.toString(), "--wallet", wallet, "--to",
+			account, "--amount", "1");
+
+		assertEquals(1, exit, out);
+		assertTrue(err.contains("127.0.0.1:" + closedPort), err);
+		assertTrue(err.contains("--node"), err);
+		assertTrue(err.contains("nothing was written"), err);
+		assertEquals(List.of(), file.readPending());
 	}
 }

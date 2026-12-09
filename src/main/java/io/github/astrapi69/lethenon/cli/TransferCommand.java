@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import io.github.astrapi69.lethenon.AddressText;
 import io.github.astrapi69.lethenon.Amount;
@@ -37,6 +38,7 @@ import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.Destination;
 import io.github.astrapi69.lethenon.OneTimeAddresses;
 import io.github.astrapi69.lethenon.PublishedAddress;
+import io.github.astrapi69.lethenon.ServingNode;
 import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.Transfers;
@@ -116,15 +118,51 @@ abstract class TransferCommand extends ChainCommand
 			+ " with nonce " + signed.body().nonce();
 		if (node != null)
 		{
-			int count = handOver(blocks, signed);
+			int count = handOver(node, blocks, signed);
 			out.println(signedLine + " and handed it to the node at " + node
 				+ "; it waits in its pool (" + count + " waiting)");
 			return 0;
 		}
+		Optional<ServingNode> served = servedBy();
+		if (served.isPresent() && served.get().isRunning())
+		{
+			int count = handOverToTheServingNode(served.get(), blocks, signed);
+			out.println(signedLine + " and handed it to the node that serves " + chain + " at "
+				+ served.get().address() + "; it waits in its pool (" + count + " waiting)");
+			return 0;
+		}
 		waiting.add(signed);
 		writePending(waiting);
+		served.ifPresent(dead -> out.println("a node marked " + chain + " as the file it serves ("
+			+ dead.address() + ", process " + dead.process() + ") and no longer runs; the "
+			+ "transfer waits in the file, and the next node that serves it takes it into its "
+			+ "pool"));
 		out.println(signedLine + "; it waits for the next block (" + waiting.size() + " waiting)");
 		return 0;
+	}
+
+	/**
+	 * Hands the transfer to the node that marked the chain file as the one it serves and runs
+	 * (#299); one that does not take it fails the command, and nothing is written
+	 *
+	 * @return how many transfers wait in the node's pool
+	 * @throws IllegalStateException
+	 *             when the node cannot be reached or does not take the transfer
+	 */
+	private int handOverToTheServingNode(final ServingNode serving, final List<BlockBody> blocks,
+		final SignedTransaction signed) throws IOException
+	{
+		try
+		{
+			return handOver(serving.address(), blocks, signed);
+		}
+		catch (IOException | IllegalStateException notTaken)
+		{
+			throw new IllegalStateException("a node serves " + chain + " at " + serving.address()
+				+ " (process " + serving.process() + ") and did not take the transfer: "
+				+ notTaken.getMessage() + "; nothing was written. Name the node to hand it to "
+				+ "with --node host:port", notTaken);
+		}
 	}
 
 	/**
@@ -135,14 +173,14 @@ abstract class TransferCommand extends ChainCommand
 	 * @throws IllegalStateException
 	 *             when the node's pool file does not carry the transfer
 	 */
-	private int handOver(final List<BlockBody> blocks, final SignedTransaction signed)
-		throws IOException
+	private int handOver(final String address, final List<BlockBody> blocks,
+		final SignedTransaction signed) throws IOException
 	{
-		Handover.send(PeerAddress.parse(node), blocks, signed);
+		Handover.send(PeerAddress.parse(address), blocks, signed);
 		List<SignedTransaction> after = readPending();
 		if (!after.contains(signed))
 		{
-			throw new IllegalStateException("the node at " + node + " took the transfer, and it "
+			throw new IllegalStateException("the node at " + address + " took the transfer, and it "
 				+ "is not waiting in " + chain + ": a node that serves another chain file keeps "
 				+ "its pool there, and a node that refused it says why in its output");
 		}

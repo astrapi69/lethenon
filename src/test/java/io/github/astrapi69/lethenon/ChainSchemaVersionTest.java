@@ -25,6 +25,7 @@
 package io.github.astrapi69.lethenon;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,6 +38,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,26 +68,53 @@ class ChainSchemaVersionTest
 	}
 
 	@Test
-	@DisplayName("today: a write leaves the chain database at version 1 of its tables")
-	void aWrite_leavesVersion1() throws Exception
+	@DisplayName("a write leaves the chain database at version 2 of its tables, with the table of the node that serves it")
+	void aWrite_leavesVersion2() throws Exception
 	{
 		Path path = written();
 
-		assertEquals(1, userVersion(path));
+		assertEquals(2, userVersion(path));
+		assertTrue(hasTheServedTable(path));
 	}
 
 	@Test
-	@DisplayName("today: a chain database of version 2, with the table of the node that serves it, is refused")
-	void aDatabaseOfVersion2_isRefused() throws Exception
+	@DisplayName("a chain database of version 2, with the table of the node that serves it, is read")
+	void aDatabaseOfVersion2_isRead() throws Exception
 	{
-		Path path = written();
+		Path path = asVersion1(written());
 		execute(path, "CREATE TABLE served (host TEXT NOT NULL, port INTEGER NOT NULL, "
 			+ "process INTEGER NOT NULL, started INTEGER)", "PRAGMA user_version = 2");
 
-		IOException refused = assertThrows(IOException.class, () -> new ChainFile(path).read());
+		assertEquals(chain, new ChainFile(path).read());
+	}
 
-		assertTrue(refused.getMessage().contains("version 2"), refused.getMessage());
-		assertTrue(refused.getMessage().contains("not used"), refused.getMessage());
+	@Test
+	@DisplayName("a chain database of version 1 is read as it is, and has no mark")
+	void aDatabaseOfVersion1_isReadAsItIs() throws Exception
+	{
+		Path path = asVersion1(written());
+
+		assertEquals(chain, new ChainFile(path).read());
+		assertEquals(List.of(), new ChainFile(path).readPending());
+		assertEquals(Optional.empty(), new ChainFile(path).servedBy());
+		assertEquals(1, userVersion(path), "reading lifts nothing");
+	}
+
+	@Test
+	@DisplayName("a write lifts a chain database of version 1 to version 2, in the same transaction, and keeps its chain")
+	void aWrite_liftsVersion1To2() throws Exception
+	{
+		Path path = asVersion1(written());
+		SignedTransaction waiting = TransactionSigner.sign(new TransactionBody(Chain.IDENTIFIER, 0L,
+			holderKey, Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L),
+			Amount.ZERO, "lifted"), SignatureSuite.ED25519, holder.getPrivate());
+
+		new ChainFile(path).writePending(List.of(waiting));
+
+		assertEquals(2, userVersion(path));
+		assertTrue(hasTheServedTable(path));
+		assertEquals(chain, new ChainFile(path).read());
+		assertEquals(List.of(waiting), new ChainFile(path).readPending());
 	}
 
 	@Test
@@ -99,6 +128,25 @@ class ChainSchemaVersionTest
 
 		assertTrue(refused.getMessage().contains("version 3"), refused.getMessage());
 		assertTrue(refused.getMessage().contains("not used"), refused.getMessage());
+	}
+
+	/** The tables as 0.6.0 to 0.9.0 wrote them */
+	private static Path asVersion1(final Path path) throws SQLException
+	{
+		execute(path, "DROP TABLE IF EXISTS served", "PRAGMA user_version = 1");
+		assertFalse(hasTheServedTable(path));
+		return path;
+	}
+
+	private static boolean hasTheServedTable(final Path path) throws SQLException
+	{
+		try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + path);
+			Statement statement = connection.createStatement();
+			ResultSet rows = statement.executeQuery(
+				"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'served'"))
+		{
+			return rows.getInt(1) == 1;
+		}
 	}
 
 	private static int userVersion(final Path path) throws SQLException
