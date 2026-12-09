@@ -303,7 +303,10 @@ What a release consists of, in the order it is run (0.2.0 was the first one run 
 1. **One pull request** from `release/X.Y.Z` with `projectVersion` without `-SNAPSHOT`, the CHANGELOG
    heading without "(unreleased)", the README's dependency line, and a FORMAT section that says what the
    previous release does with what this one writes - measured against the published previous release,
-   not assumed.
+   not assumed. For the fix of a security advisory that is not published yet, the CHANGELOG entry
+   carries one neutral SECURITY line and nothing else: no advisory id and no description of the defect
+   or of its fix, for example "Fixes a security issue; its advisory follows once this release is on
+   Maven Central." The id and the description appear first in the advisory itself (step 6).
 2. **The consumer, against the candidate**: mystic-crypt-ui built against the candidate laid into
    `~/.m2` by hand (jar and pom, nothing signed), with `make bump-check GRADLE_FLAGS=-PuseMavenLocal`.
    The candidate is deleted from `~/.m2` afterwards.
@@ -324,7 +327,10 @@ What a release consists of, in the order it is run (0.2.0 was the first one run 
    eight files - the zip and the tar.gz, each with `.asc`, `.sha256` and `.sha512`. The notes come from
    the CHANGELOG. The draft is published once step 5 has verified the artifacts on Central, by whoever
    runs the release; the approval in the Central Portal (step 4) stays the maintainer's. Before 0.5.0 a
-   release carried no binaries.
+   release carried no binaries. Where the release carries a security fix, its advisory is published
+   first, as soon as step 5 has verified the artifacts. Only then does the text of the GitHub release
+   name the advisory's id, and a pull request of its own against `develop` adds that id to the neutral
+   line of the CHANGELOG and changes nothing else: the description stays in the advisory.
 7. **`master` follows the release**: a fast-forward to the tagged commit
    (`git push origin "RELEASE-X.Y.Z^{}:master"`), otherwise a merge of the tag on `master`, never a
    force push. Afterwards `git diff RELEASE-X.Y.Z master` is empty. (`master` exists since 0.2.0; the
@@ -332,6 +338,18 @@ What a release consists of, in the order it is run (0.2.0 was the first one run 
 8. **Open the next cycle**: `projectVersion` to the next `-SNAPSHOT`, and a CHANGELOG section
    "(unreleased)" for whatever `develop` already carries beyond the tag.
 9. **The consumer follows**: mystic-crypt-ui's catalog moves to the release, with `make bump-check`.
+
+**A security fix on its way to a release.** Until its advisory is published, nothing public says that
+a change is the fix of an advisory, or describes the defect: not the branch name, not the commit
+message, not the title or the body of the pull request, not a test plan and not the CHANGELOG beyond
+the neutral line of step 1 (rules AG-032 and AG-117 of the
+[rules this family is developed by](https://github.com/astrapi69/astrapi69/blob/main/rules/core/security.md)).
+This holds whoever found the defect, the maintainer included ([SECURITY.md](SECURITY.md)). A fix made
+in an advisory's private fork reaches a public branch as one squash commit with a neutral message,
+because the commits of a pull request stay readable after it is merged. A patch release cut from a
+branch of its own follows the same steps. The steps come from mystic-crypt, where the pull request of
+the fix for 13.11.1 and its CHANGELOG entry described the fix about two hours before the advisory was
+published (astrapi69/mystic-crypt#337).
 
 ## How this project is made
 
