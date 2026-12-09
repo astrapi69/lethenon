@@ -29,11 +29,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import io.github.astrapi69.lethenon.Blocks;
+import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFixtures;
 import io.github.astrapi69.lethenon.Genesis;
@@ -45,6 +51,55 @@ import io.github.astrapi69.lethenon.Genesis;
  */
 class TestNetworkSeedsTest
 {
+
+	private static final PeerAddress CLEARNET_SEED = TestNetworkSeeds.CLEARNET.getFirst();
+
+	private static final PeerAddress ONION_SEED = TestNetworkSeeds.ONION.getFirst();
+
+	/**
+	 * An address and the genesis hash a node holds it to (#342)
+	 *
+	 * @param description
+	 *            what the address is
+	 * @param address
+	 *            the address
+	 * @param expected
+	 *            the hash, or empty for an address whose genesis is taken on first use
+	 */
+	record ServedCase(String description, PeerAddress address, Optional<Bytes> expected) {
+
+		@Override
+		public String toString()
+		{
+			return description;
+		}
+	}
+
+	static Stream<ServedCase> servedCases()
+	{
+		Optional<Bytes> seeds = Optional.of(TestNetworkSeeds.GENESIS_HASH);
+		return Stream.of(new ServedCase("a clearnet seed", CLEARNET_SEED, seeds),
+			new ServedCase("an onion seed", ONION_SEED, seeds),
+			new ServedCase("an onion seed written in upper case",
+				new PeerAddress(ONION_SEED.host().toUpperCase(Locale.ROOT), ONION_SEED.port()),
+				seeds),
+			new ServedCase("this machine on the seeds' port",
+				new PeerAddress("127.0.0.1", CLEARNET_SEED.port()), Optional.empty()),
+			new ServedCase("the clearnet seed's host on the next port",
+				new PeerAddress(CLEARNET_SEED.host(), CLEARNET_SEED.port() + 1), Optional.empty()),
+			new ServedCase("the onion seed's host on the port before",
+				new PeerAddress(ONION_SEED.host(), ONION_SEED.port() - 1), Optional.empty()),
+			new ServedCase("another onion address on the seeds' port",
+				new PeerAddress("a".repeat(56) + ".onion", ONION_SEED.port()), Optional.empty()));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("servedCases")
+	@DisplayName("a seed's address is held to the genesis hash in the code, any other address to none")
+	void genesisServedAt_namesTheSeedsGenesisForASeedOnly(final ServedCase served)
+	{
+		assertEquals(served.expected(), TestNetworkSeeds.genesisServedAt(served.address()));
+	}
 
 
 	@Test

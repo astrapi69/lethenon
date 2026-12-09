@@ -85,7 +85,10 @@ bin/lethenon node --chain ~/lethenon/testnet.lethenon --listen 18480
 
 The chain file does not exist yet. The node then takes the genesis block from one of the test
 network's seed nodes, which it knows without being told: given no `--peer`, it dials them by itself.
-Then it fetches the rest of the chain and checks every block. Its first lines say so:
+The program carries the hash of the test network's genesis block, and a server at a seed node's
+address that announces another one is refused, with both hashes in the message, before anything is
+taken from it (#342). Then it fetches the rest of the chain and checks every block. Its first lines
+say so:
 
 ```text
 took the genesis block from the peer at 185.112.144.29:18480

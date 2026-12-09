@@ -85,7 +85,8 @@ public final class Sync
 	/**
 	 * Brings the chain file up to the peer's tip. An empty file starts from the genesis block fixed
 	 * in the code for the test network, where there is one, and otherwise takes the peer's
-	 * ({@link Bootstrap}, trust on first use).
+	 * ({@link Bootstrap}): a seed of the test network has to announce
+	 * {@link TestNetworkSeeds#GENESIS_HASH} (#342), any other peer is trusted on first use.
 	 *
 	 * @param file
 	 *            the chain file, empty or on {@link Chain#TEST_IDENTIFIER}
@@ -96,8 +97,9 @@ public final class Sync
 	 * @return what it did
 	 * @throws IOException
 	 *             when the file cannot be read or written, or the peer cannot be reached, refuses
-	 *             the handshake, breaks off, or has not handed over its tip within the time; the
-	 *             file is then as it was
+	 *             the handshake, is a seed that announces another genesis block than the seeds
+	 *             serve, breaks off, or has not handed over its tip within the time; the file is
+	 *             then as it was
 	 * @throws IllegalArgumentException
 	 *             for a chain file that is not on the test chain
 	 * @throws io.github.astrapi69.lethenon.ChainRejected
