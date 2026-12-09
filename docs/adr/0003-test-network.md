@@ -288,9 +288,14 @@ is the maintainer's decision, above all the allocation it carries.
   - It reads the peer's HELLO, shakes hands on the genesis hash announced there, asks for block 0,
     and checks that the block hashes to that announcement, is a test-chain genesis block, and
     verifies.
-  - This is trust on first use. The peers are a fixed list the operator chose, and it is a test
-    chain. Everything after the genesis block is verified as on any node. A node that should not
-    trust its peers for the genesis block starts from a chain file that has it (#94).
+  - A seed of the test network (`TestNetworkSeeds`, by its clearnet or onion address, whether
+    dialled by default or given with `--peer`) has to announce `TestNetworkSeeds.GENESIS_HASH` in
+    that HELLO; another hash is refused before block 0 is asked for, the refusal names both hashes,
+    and the next peer is tried (#342). The code knows what the seeds serve, and an address in the
+    seed list can outlive the server it named.
+  - Any other peer is trusted on first use. The peers are a fixed list the operator chose, and it is
+    a test chain. Everything after the genesis block is verified as on any node. A node that should
+    not trust its peers for the genesis block starts from a chain file that has it (#94).
 - `--for` stops it after that many seconds; without it, it runs until interrupted.
 
 ### A sync that stops (#107)
@@ -307,7 +312,8 @@ node, this is what a wallet, a script or the desktop plugin needs.
   writes nothing: the peer cannot be reached, refuses the handshake, breaks off, or has not handed
   over its tip within the time (default 300 s). The pending file is not touched.
 - An empty file starts as a node's does, from the anchor fixed in the code or, without one, from
-  the peer's genesis block (trust on first use).
+  the peer's genesis block: held to `TestNetworkSeeds.GENESIS_HASH` when the peer is a seed (#342),
+  trusted on first use otherwise.
 - It reads no wallet and asks for nothing but the chain. A balance is still computed from the file.
 
 ## Toward a main chain

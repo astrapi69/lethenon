@@ -27,9 +27,11 @@ package io.github.astrapi69.lethenon.transport;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.util.List;
+import java.util.Optional;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
+import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.CanonicalEncoding;
 import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainRejected;
@@ -39,10 +41,15 @@ import io.github.astrapi69.lethenon.Replay;
  * The genesis block for a node with an empty chain file, taken from a peer (ADR 0003, the node
  * command)
  * <p>
- * Trust on first use: the block is the one the first peer that answers announces in its HELLO. It
- * is checked to hash to that announcement, to be a genesis block of {@link Chain#TEST_IDENTIFIER}
- * and to verify; what the peer chose as its genesis block cannot be checked against anything else.
- * A node that should not trust its peers for that starts from a chain file that has the block.
+ * The block is the one the peer announces in its HELLO. It is checked to hash to that announcement,
+ * to be a genesis block of {@link Chain#TEST_IDENTIFIER} and to verify.
+ * <p>
+ * A seed of the test network is held to more: its HELLO has to announce
+ * {@link TestNetworkSeeds#GENESIS_HASH}, or it is refused before block 0 is asked for (#342). An
+ * address in the seed list can outlive the server it named, and the code knows what the seeds
+ * serve. Any other peer is trusted on first use: what it chose as its genesis block cannot be
+ * checked against anything else. A node that should not trust its peers for that starts from a
+ * chain file that has the block.
  */
 public final class Bootstrap
 {
@@ -75,8 +82,9 @@ public final class Bootstrap
 	 *            how the connection leaves this machine
 	 * @return a chain of the genesis block alone
 	 * @throws IOException
-	 *             when the peer cannot be reached, is not on the test chain, or sends a block that
-	 *             is not the genesis block it announced
+	 *             when the peer cannot be reached, is not on the test chain, is a seed that
+	 *             announces another genesis block than the seeds serve, or sends a block that is
+	 *             not the genesis block it announced
 	 */
 	public static List<BlockBody> genesisFrom(final PeerAddress address, final Outbound outbound)
 		throws IOException
@@ -90,6 +98,7 @@ public final class Bootstrap
 					"the peer at " + address + " is on chain '" + theirs.chainIdentifier()
 						+ "', and a node runs only on '" + Chain.TEST_IDENTIFIER + "'");
 			}
+			requireTheSeedsGenesis(address, theirs);
 			peer.send(new Frame(MessageType.HELLO,
 				new Hello(Hello.PROTOCOL_VERSION, theirs.chainIdentifier(), theirs.genesisHash(),
 					0L, theirs.genesisHash(), BigInteger.ZERO).encode()));
@@ -97,6 +106,21 @@ public final class Bootstrap
 			List<BlockBody> genesis = checked(address, theirs, blocksFrom(peer));
 			peer.closeInOrder();
 			return genesis;
+		}
+	}
+
+	/**
+	 * Refuses a seed whose HELLO announces another genesis block than the seeds serve (#342)
+	 */
+	private static void requireTheSeedsGenesis(final PeerAddress address, final Hello theirs)
+		throws IOException
+	{
+		Optional<Bytes> served = TestNetworkSeeds.genesisServedAt(address);
+		if (served.isPresent() && !served.get().equals(theirs.genesisHash()))
+		{
+			throw new IOException("the seed at " + address + " announces the genesis block "
+				+ theirs.genesisHash() + ", and the seeds of " + Chain.TEST_IDENTIFIER + " serve "
+				+ served.get() + " (TestNetworkSeeds.GENESIS_HASH): refused");
 		}
 	}
 

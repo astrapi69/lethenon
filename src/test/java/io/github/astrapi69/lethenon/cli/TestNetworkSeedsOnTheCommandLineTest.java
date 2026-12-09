@@ -25,8 +25,10 @@
 package io.github.astrapi69.lethenon.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -36,7 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.astrapi69.lethenon.BlockBody;
+import io.github.astrapi69.lethenon.Blocks;
 import io.github.astrapi69.lethenon.ChainFile;
+import io.github.astrapi69.lethenon.ChainFixtures;
 import io.github.astrapi69.lethenon.transport.Node;
 import io.github.astrapi69.lethenon.transport.PeerAddress;
 import io.github.astrapi69.lethenon.transport.Socks5Server;
@@ -81,7 +85,8 @@ class TestNetworkSeedsOnTheCommandLineTest extends AbstractCliTest
 	{
 		Path empty = directory.resolve("empty.lethenon");
 		PeerAddress seed = TestNetworkSeeds.ONION.getFirst();
-		try (Socks5Server socks = Socks5Server.start(); Node stand = Node.on(served))
+		List<BlockBody> testNetwork = ChainFixtures.testNetworkGenesis();
+		try (Socks5Server socks = Socks5Server.start(); Node stand = Node.on(testNetwork))
 		{
 			socks.route(seed.host(), seed.port(), stand.listen(0));
 
@@ -93,8 +98,50 @@ class TestNetworkSeedsOnTheCommandLineTest extends AbstractCliTest
 					request -> request.host().equals(seed.host()) && request.port() == seed.port()),
 				socks.requests().toString());
 		}
-		assertEquals(served, new ChainFile(empty).require());
+		assertEquals(testNetwork, new ChainFile(empty).require());
 		assertTrue(out.contains("default seed node"), out);
+	}
+
+	@Test
+	@DisplayName("without --peer, a seed that sends another genesis block than the seeds serve is refused, and no chain file is written")
+	void withoutAPeer_aSeedWithAnotherGenesisIsRefused() throws Exception
+	{
+		Path empty = directory.resolve("empty.lethenon");
+		PeerAddress seed = TestNetworkSeeds.ONION.getFirst();
+		try (Socks5Server socks = Socks5Server.start(); Node stand = Node.on(served))
+		{
+			socks.route(seed.host(), seed.port(), stand.listen(0));
+
+			assertEquals(1, run("", "node", "--chain", empty.toString(), "--listen", "0", "--proxy",
+				socks.address().toString(), "--for", "2"), out);
+		}
+		assertTrue(err.contains(Blocks.hashOf(served.getFirst()).toString()), err);
+		assertTrue(err.contains(TestNetworkSeeds.GENESIS_HASH.toString()), err);
+		assertFalse(Files.exists(empty), "a refused start writes no chain file");
+	}
+
+	@Test
+	@DisplayName("a seed with another genesis block is passed over, and the next --peer's is taken on first use")
+	void aRefusedSeed_isPassedOverForTheNextPeer() throws Exception
+	{
+		Path empty = directory.resolve("empty.lethenon");
+		PeerAddress seed = TestNetworkSeeds.ONION.getFirst();
+		try (Socks5Server socks = Socks5Server.start();
+			Node stand = Node.on(served);
+			Node peer = Node.on(served))
+		{
+			socks.route(seed.host(), seed.port(), stand.listen(0));
+			int port = peer.listen(0);
+			socks.route("127.0.0.1", port, port);
+
+			assertEquals(0,
+				run("", "node", "--chain", empty.toString(), "--listen", "0", "--proxy",
+					socks.address().toString(), "--peer", seed.toString(), "--peer",
+					"127.0.0.1:" + port, "--for", "2"),
+				err);
+		}
+		assertEquals(served.getFirst(), new ChainFile(empty).require().getFirst());
+		assertTrue(out.contains("took the genesis block from the peer at 127.0.0.1:"), out);
 	}
 
 	@Test

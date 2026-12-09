@@ -63,6 +63,12 @@ Unreleased
   wrong word is refused" took a wallet of fresh randomness and failed for the one wallet in 256
   whose changed phrase is valid, as it did once in CI; it takes a fixed wallet now, and a test of
   its own holds the case it failed on
+- CHANGED BEHAVIOUR: a seed of the test network is held to the genesis block in the code (#342,
+  ADR 0003). A node or a sync on an empty chain file that takes its genesis block from a seed's
+  address, clearnet or onion, dialled by default or given with `--peer`, refuses it unless the
+  seed's HELLO announces `TestNetworkSeeds.GENESIS_HASH`; the refusal names the seed and both
+  hashes, nothing is written, and a node tries its next peer. Before, whatever answered at a seed's
+  address chose the chain a newcomer joined. Any other peer is still trusted on first use
 
 Version 0.9.0
 -------------

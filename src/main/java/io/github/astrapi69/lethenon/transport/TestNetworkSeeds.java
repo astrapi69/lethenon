@@ -25,6 +25,8 @@
 package io.github.astrapi69.lethenon.transport;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
@@ -67,6 +69,24 @@ public final class TestNetworkSeeds
 	public static List<PeerAddress> reachedThrough(final boolean tor)
 	{
 		return tor ? ONION : CLEARNET;
+	}
+
+	/**
+	 * The genesis hash a node holds the given address to before it takes a genesis block from it
+	 * (#342): {@link #GENESIS_HASH} for an address of the seeds, clearnet or onion, whether it came
+	 * from this list or from --peer, and in whatever case its host is written, since a host name
+	 * means the same in either; nothing for any other address, whose genesis block is taken on
+	 * first use (ADR 0003)
+	 *
+	 * @param address
+	 *            the address a genesis block is about to be taken from
+	 * @return the hash it has to announce, or empty when the code knows none for it
+	 */
+	public static Optional<Bytes> genesisServedAt(final PeerAddress address)
+	{
+		boolean aSeed = Stream.concat(CLEARNET.stream(), ONION.stream()).anyMatch(
+			seed -> seed.port() == address.port() && seed.host().equalsIgnoreCase(address.host()));
+		return aSeed ? Optional.of(GENESIS_HASH) : Optional.empty();
 	}
 
 	/**
