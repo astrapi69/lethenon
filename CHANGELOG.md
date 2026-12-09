@@ -4,6 +4,12 @@
 Unreleased
 -------------
 
+- Reproducible builds are checked on every push and pull request (#310): the workflow
+  `reproducible.yml` builds the jar, its sources and javadoc jars and the command line's zip and
+  tar.gz twice from the same commit, in two checkouts and in another time zone, locale and umask, and
+  fails naming the archive that differs. The README's "Rebuilding a release" says how to rebuild a
+  release from its tag and compare it with Maven Central and the GitHub release; 0.9.0 rebuilt that
+  way gives all five of its files byte for byte, and the release notes link it from now on
 - A wallet's history, computed from the chain the caller holds and asked of nobody (#266):
   `WalletHistory.of(chain, waiting, accounts, address, viewPrivateKey)` lists every movement of the
   wallet's money in the order of the chain, each with its block and time or "waiting", its

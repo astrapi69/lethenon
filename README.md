@@ -299,6 +299,41 @@ subkey also the `Subkey fingerprint`. Both have to be the ones above. The warnin
 not certified with a trusted signature" only says that you have not marked the key as trusted in your
 own keyring; the fingerprints are what to compare.
 
+## Rebuilding a release
+
+A signature says who released the files, not what they were built from. The five archives of a
+release - the jar, its `-sources.jar` and `-javadoc.jar`, and the command line's zip
+and tar.gz - can be rebuilt from the tag, with a JDK 25, and come out byte for byte the same
+(#314, #310):
+
+```sh
+git clone --branch RELEASE-0.9.0 https://github.com/astrapi69/lethenon.git
+cd lethenon
+./gradlew jar sourcesJar javadocJar distZip distTar -x test
+```
+
+Then compare the jars with the SHA-512 that Maven Central keeps next to each file, and the archives
+with the `.sha256` files of the GitHub release:
+
+```sh
+v=0.9.0
+for c in "" -sources -javadoc; do
+  echo "$(curl -fsS https://repo1.maven.org/maven2/io/github/astrapi69/lethenon/$v/lethenon-$v$c.jar.sha512)  build/libs/lethenon-$v$c.jar" | sha512sum -c
+done
+cd build/distributions
+for a in zip tar.gz; do
+  curl -fsSLO https://github.com/astrapi69/lethenon/releases/download/RELEASE-$v/lethenon-$v.$a.sha256
+  sha256sum -c lethenon-$v.$a.sha256
+done
+```
+
+Every line has to say `OK`. Nothing in the archives depends on the time of the build, the time zone,
+the language, the directory or the umask, and the build does not have to be the same JDK build as
+the one the release was made with: 0.9.0, the first release checked this way, rebuilt with Ubuntu's
+OpenJDK 25.0.5.1 gave all five files of the release, which CI built with Temurin. The workflow
+`reproducible.yml` builds every push and pull request twice in that way and fails when one archive
+differs.
+
 ## Releasing
 
 What a release consists of, in the order it is run (0.2.0 was the first one run this way):
@@ -328,7 +363,8 @@ What a release consists of, in the order it is run (0.2.0 was the first one run 
    pom, `-sources.jar`, `-javadoc.jar`, `.module`, and `gpg --verify` on each `.asc`.
 6. **GitHub release** from the CHANGELOG entry: the draft the distribution workflow made, with its
    eight files - the zip and the tar.gz, each with `.asc`, `.sha256` and `.sha512`. The notes come from
-   the CHANGELOG. The draft is published once step 5 has verified the artifacts on Central, by whoever
+   the CHANGELOG, and end with a line that links this README's "Rebuilding a release" for the version
+   (#310). The draft is published once step 5 has verified the artifacts on Central, by whoever
    runs the release; the approval in the Central Portal (step 4) stays the maintainer's. Before 0.5.0 a
    release carried no binaries. Where the release carries a security fix, its advisory is published
    first, as soon as step 5 has verified the artifacts. Only then does the text of the GitHub release
