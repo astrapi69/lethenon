@@ -156,7 +156,9 @@ How it is used:
   transaction, read back and compared block by block and transfer by transfer, and only then put in
   its place; the old file is kept as `<chain>.legacy` (and `<chain>.pending.legacy`). A crash at any
   point of this leaves either the old file in place, which migrates again, or a compared database,
-  which is finished on the next start.
+  which is finished on the next start. `ChainFile` reports each migration it makes, or finishes, as
+  a `ChainFile.Migration` to the consumer its constructor takes; every command that migrates prints
+  it as one line on standard output, before anything else it prints about the chain (#219).
 - **Licences:** `NOTICE` at the root names sqlite-jdbc (Apache-2.0), the Zentus notice and SQLite's
   public-domain dedication.
 

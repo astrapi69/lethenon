@@ -122,7 +122,8 @@ a chain of its own never dials the seed nodes anyway.
 
 A chain file that 0.5.0 or earlier wrote is migrated the first time 0.6.0 uses it. 0.6.0 copies it into a
 database, compares it block by block, and keeps the old file beside it as `testnet.lethenon.legacy`.
-**After that, 0.5.0 cannot read the chain any more.** It says only "this build reads block encoding version 2
+From 0.10.0 on, the command or node that does it says so in a line of its own, before its
+start line, naming what it compared and where the old file is (#219). **After that, 0.5.0 cannot read the chain any more.** It says only "this build reads block encoding version 2
 and the bytes carry version 83". To be able to go back, copy the chain file somewhere else before the first
 start of 0.6.0. Once the new version runs and its height grows, the `.legacy` file can go. Both of the
 network's own nodes made this step on 2026-10-16, and each migrated 733 blocks identically.
