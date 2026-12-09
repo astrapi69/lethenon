@@ -40,6 +40,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -319,6 +320,69 @@ class ChainFileTest
 		assertTrue(Files.exists(directory.resolve("chain.lethenon.migrating")));
 		assertTrue(Files.exists(directory.resolve("chain.lethenon.legacy")));
 		assertFalse(Files.exists(path));
+	}
+
+	@Test
+	@DisplayName("a migration is reported once, with the blocks and transfers it compared and the old files it kept (#219)")
+	void aMigration_isReportedOnce() throws Exception
+	{
+		Path path = directory.resolve("chain.lethenon");
+		List<BlockBody> chain = TestChains.extended(TestChains.chainWith(holderKey), 3, "told");
+		List<SignedTransaction> waiting = List.of(transfer(0L, 3L), transfer(1L, 4L));
+		Files.write(path, CanonicalEncoding.encodeChain(chain));
+		Files.write(directory.resolve("chain.lethenon.pending"), legacyPending(waiting));
+		List<ChainFile.Migration> reported = new ArrayList<>();
+
+		ChainFile file = new ChainFile(path, reported::add);
+		file.read();
+		file.readPending();
+		new ChainFile(path, reported::add).read();
+
+		assertEquals(
+			List.of(new ChainFile.Migration(path,
+				List.of(directory.resolve("chain.lethenon.legacy"),
+					directory.resolve("chain.lethenon.pending.legacy")),
+				chain.size(), 2, false)),
+			reported);
+	}
+
+	@Test
+	@DisplayName("a migration an earlier run began is reported as finished (#219)")
+	void anInterruptedMigration_isReportedAsFinished() throws Exception
+	{
+		Path path = directory.resolve("chain.lethenon");
+		List<BlockBody> chain = TestChains.extended(TestChains.chainWith(holderKey), 2, "finish");
+		new ChainFile(directory.resolve("chain.lethenon.migrating")).write(chain);
+		Files.write(directory.resolve("chain.lethenon.legacy"),
+			CanonicalEncoding.encodeChain(chain));
+		List<ChainFile.Migration> reported = new ArrayList<>();
+
+		new ChainFile(path, reported::add).read();
+
+		assertEquals(
+			List.of(new ChainFile.Migration(path,
+				List.of(directory.resolve("chain.lethenon.legacy")), chain.size(), 0, true)),
+			reported);
+	}
+
+	@Test
+	@DisplayName("a database, a chain not written yet and a migration refused for a difference report no migration (#219)")
+	void noMigration_isNotReported() throws Exception
+	{
+		List<BlockBody> chain = TestChains.extended(TestChains.chainWith(holderKey), 3, "quiet");
+		Path database = directory.resolve("database.lethenon");
+		new ChainFile(database).write(chain);
+		Path refused = directory.resolve("chain.lethenon");
+		new ChainFile(directory.resolve("chain.lethenon.migrating")).write(chain.subList(0, 3));
+		Files.write(directory.resolve("chain.lethenon.legacy"),
+			CanonicalEncoding.encodeChain(chain));
+		List<ChainFile.Migration> reported = new ArrayList<>();
+
+		new ChainFile(database, reported::add).read();
+		new ChainFile(directory.resolve("none.lethenon"), reported::add).read();
+		assertThrows(IOException.class, () -> new ChainFile(refused, reported::add).read());
+
+		assertEquals(List.of(), reported);
 	}
 
 	/**

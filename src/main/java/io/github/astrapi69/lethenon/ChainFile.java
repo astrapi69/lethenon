@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
@@ -44,7 +45,8 @@ import java.util.function.UnaryOperator;
  * <p>
  * A chain file of an earlier version is migrated the first time it is read or written: copied into
  * the database, compared block by block, and kept beside it as {@code <chain>.legacy} (see
- * {@link ChainMigration}).
+ * {@link ChainMigration}). Whoever has to say so, as the command line does (#219), learns of it
+ * through the {@link Migration} the constructor's second argument receives.
  * <p>
  * The command line and the desktop plugin both read and write chains through this class, so there
  * is one format and one way to write it.
@@ -61,15 +63,61 @@ public final class ChainFile
 
 	private final Path chain;
 
+	private final Consumer<Migration> migrated;
+
 	/**
-	 * A chain at the given path, which need not exist yet
+	 * A chain at the given path, which need not exist yet; a migration it makes is not reported
 	 *
 	 * @param chain
 	 *            the chain's file
 	 */
 	public ChainFile(final Path chain)
 	{
+		this(chain, migration -> {
+		});
+	}
+
+	/**
+	 * A chain at the given path, which need not exist yet, that reports each migration it makes
+	 * (#219)
+	 *
+	 * @param chain
+	 *            the chain's file
+	 * @param migrated
+	 *            told once a chain file of 0.5.0 or earlier is in a database at the chain's path,
+	 *            compared and in place, or once a migration an earlier run began is finished
+	 */
+	public ChainFile(final Path chain, final Consumer<Migration> migrated)
+	{
 		this.chain = Objects.requireNonNull(chain);
+		this.migrated = Objects.requireNonNull(migrated);
+	}
+
+	/**
+	 * What a migration of a chain file of 0.5.0 or earlier into a database did (#219, ADR 0006)
+	 *
+	 * @param chain
+	 *            the chain's path, where the database is now
+	 * @param kept
+	 *            the old files, kept beside it: {@code <chain>.legacy} and, if there was a pending
+	 *            file, {@code <chain>.pending.legacy}
+	 * @param blocks
+	 *            how many blocks were compared with the chain file, all of them identical
+	 * @param waiting
+	 *            how many waiting transfers were compared with the pending file, all of them
+	 *            identical
+	 * @param interrupted
+	 *            whether it finished a migration an earlier run had begun and not put in place
+	 */
+	public record Migration(Path chain, List<Path> kept, int blocks, int waiting,
+		boolean interrupted) {
+
+		/**
+		 * Copies the kept files
+		 */
+		public Migration {
+			kept = List.copyOf(kept);
+		}
 	}
 
 	/**
@@ -271,13 +319,13 @@ public final class ChainFile
 		{
 			if (!ChainDatabase.isDatabase(chain))
 			{
-				migration.run();
+				migrated.accept(migration.run());
 			}
 			return true;
 		}
 		if (migration.wasInterruptedBeforeTheDatabaseTookItsPlace())
 		{
-			migration.finish();
+			migrated.accept(migration.finish());
 			return true;
 		}
 		return false;

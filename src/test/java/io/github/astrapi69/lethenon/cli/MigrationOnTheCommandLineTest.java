@@ -85,9 +85,18 @@ class MigrationOnTheCommandLineTest extends AbstractCliTest
 		Files.write(path, CanonicalEncoding.encodeChain(held));
 	}
 
+	/** The line the issue asks for, for a chain of two blocks and nothing waiting */
+	private static String migratedLine(final Path from, final int blocks)
+	{
+		return "migrated " + from + " from the file format of 0.5.0 into a database: " + blocks
+			+ (blocks == 1 ? " block" : " blocks") + " and 0 waiting transfers compared, "
+			+ "identical. lethenon 0.5.0 can no longer read it; the old file is kept as " + from
+			+ ".legacy";
+	}
+
 	@Test
-	@DisplayName("today: a command that migrates a chain file of 0.5.0 says nothing about it")
-	void aCommandThatMigrates_saysNothing() throws Exception
+	@DisplayName("a command that migrates a chain file of 0.5.0 says so in its first line, once")
+	void aCommandThatMigrates_saysSoOnce() throws Exception
 	{
 		asTheFileOf050(chain, blocks);
 
@@ -95,12 +104,17 @@ class MigrationOnTheCommandLineTest extends AbstractCliTest
 			err);
 
 		assertTrue(Files.exists(legacy), "the migration happened");
-		assertFalse(out.contains("migrated"), out);
+		assertEquals(migratedLine(chain, 2), out.lines().findFirst().orElseThrow(), out);
+		assertEquals(1, out.lines().filter(line -> line.contains("migrated")).count(), out);
+
+		assertEquals(0, run(password, "balance", "--chain", chain.toString(), "--wallet", wallet),
+			err);
+		assertFalse(out.contains("migrated"), "the next command finds a database: " + out);
 	}
 
 	@Test
-	@DisplayName("today: a node that migrates its chain file prints its start line first")
-	void aNodeThatMigrates_printsItsStartLineFirst() throws Exception
+	@DisplayName("a node that migrates its chain file says so before its start line")
+	void aNodeThatMigrates_saysSoBeforeItsStartLine() throws Exception
 	{
 		asTheFileOf050(chain, blocks);
 
@@ -108,13 +122,14 @@ class MigrationOnTheCommandLineTest extends AbstractCliTest
 			"--no-discovery", "--no-default-peers", "--status-every", "0", "--for", "1"), err);
 
 		assertTrue(Files.exists(legacy), "the migration happened");
-		assertTrue(out.lines().findFirst().orElseThrow().startsWith("node on "), out);
-		assertFalse(out.contains("migrated"), out);
+		List<String> lines = out.lines().toList();
+		assertEquals(migratedLine(chain, 2), lines.get(0), out);
+		assertTrue(lines.get(1).startsWith("node on "), out);
 	}
 
 	@Test
-	@DisplayName("today: sync into a chain file of 0.5.0 migrates it and says nothing about it")
-	void syncIntoAFileOf050_saysNothing() throws Exception
+	@DisplayName("sync into a chain file of 0.5.0 says that it migrated it, before what it took")
+	void syncIntoAFileOf050_saysSo() throws Exception
 	{
 		Path target = directory.resolve("target.lethenon");
 		new ChainFile(target).write(blocks.subList(0, 1));
@@ -130,7 +145,9 @@ class MigrationOnTheCommandLineTest extends AbstractCliTest
 		assertTrue(Files.exists(directory.resolve("target.lethenon.legacy")),
 			"the migration happened");
 		assertEquals(blocks, new ChainFile(target).require());
-		assertFalse(out.contains("migrated"), out);
+		List<String> lines = out.lines().toList();
+		assertEquals(migratedLine(target, 1), lines.get(0), out);
+		assertTrue(lines.get(1).contains("took 1 block(s)"), out);
 	}
 
 	@Test

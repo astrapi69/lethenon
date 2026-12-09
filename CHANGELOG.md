@@ -4,6 +4,12 @@
 Unreleased
 -------------
 
+- A command that migrates a chain file of 0.5.0 into a database says so (#219): one line on standard
+  output, before anything else it prints about the chain and before a node's start line, naming the
+  chain, the blocks and waiting transfers it compared and the old files it kept, and that 0.5.0 can no
+  longer read the chain. A migration an earlier run began and this one finished says that instead. For
+  programs: `new ChainFile(path, consumer)` hands each migration to the consumer as a
+  `ChainFile.Migration`; `new ChainFile(path)` reports nothing, as before
 - A wallet's history, computed from the chain the caller holds and asked of nobody (#266):
   `WalletHistory.of(chain, waiting, accounts, address, viewPrivateKey)` lists every movement of the
   wallet's money in the order of the chain, each with its block and time or "waiting", its
