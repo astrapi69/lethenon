@@ -10,6 +10,12 @@ Unreleased
   longer read the chain. A migration an earlier run began and this one finished says that instead. For
   programs: `new ChainFile(path, consumer)` hands each migration to the consumer as a
   `ChainFile.Migration`; `new ChainFile(path)` reports nothing, as before
+- `ChainFile.needsMigration()` says whether the next read or write of a chain starts with a migration
+  from the file format of 0.5.0 into a database, before it happens (#222): true for a file that is
+  not an SQLite database and for a migration an earlier run stopped between its two renames, false
+  for a database and when there is no chain yet. It reads at most the first 16 bytes of the file and
+  creates, changes and deletes nothing, so a program can say what the migration does, and that 0.5.0
+  cannot read the chain afterwards, before the first read
 - Reproducible builds are checked on every push and pull request (#310): the workflow
   `reproducible.yml` builds the jar, its sources and javadoc jars and the command line's zip and
   tar.gz twice from the same commit, in two checkouts and in another time zone, locale and umask, and

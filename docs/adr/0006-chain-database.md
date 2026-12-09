@@ -206,7 +206,9 @@ from there.
 - A chain written by this version cannot be read by 0.5.0 or earlier; the `.legacy` copy can, as it
   was at the moment of migration. Since #224, `lethenon export` writes the chain as it is now as a
   chain file of 0.5.0, with its waiting transfers, byte for byte what 0.5.0 writes; reading that file
-  with this version migrates it again, to the same database row for row.
+  with this version migrates it again, to the same database row for row. A program that has to say
+  so before the migration happens asks `ChainFile.needsMigration()` first, which reads at most the
+  first 16 bytes of the chain's file and writes nothing (#222).
 - A chain database of version 2 of the tables (#299) cannot be read by 0.6.0 to 0.9.0: they refuse
   it with "has tables of version 2", and so does every program built on them, the desktop plugin
   among them, until it moves to a version that reads it. Every write lifts a database of version 1,

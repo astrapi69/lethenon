@@ -25,10 +25,15 @@
 package io.github.astrapi69.lethenon;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -43,7 +48,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  * ADR 0006). A program that has to say so before it happens, as the desktop plugin does, needs to
  * know it before the first read: after the migration, lethenon 0.5.0 can no longer read the chain.
  * Each state the migration knows is one case: a chain file of 0.5.0, the two places a migration can
- * be interrupted at, a database, and no file at all.
+ * be interrupted at, a database, and no file at all. {@link ChainFile#needsMigration()} answers for
+ * each what the read does, and leaves every file as it was.
  */
 class NeedsMigrationTest
 {
@@ -116,6 +122,87 @@ class NeedsMigrationTest
 
 		assertEquals(state.migrates(), !before.equals(files()),
 			"files before: " + before.keySet() + ", after: " + files().keySet());
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("states")
+	void theQuestion_answersWhatTheReadDoes_andChangesNoFile(final State state) throws IOException
+	{
+		state.setup().into(directory);
+		Map<String, Bytes> before = files();
+
+		List<ChainFile.Migration> reported = new ArrayList<>();
+
+		boolean answer = new ChainFile(directory.resolve(CHAIN), reported::add).needsMigration();
+
+		assertEquals(before, files(), "the question changed no file");
+		assertEquals(List.of(), reported, "the question migrated nothing it could report");
+		assertEquals(state.migrates(), answer);
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("states")
+	void afterARead_nothingIsLeftToMigrate(final State state) throws IOException
+	{
+		state.setup().into(directory);
+		ChainFile file = new ChainFile(directory.resolve(CHAIN));
+
+		file.read();
+
+		assertFalse(file.needsMigration());
+	}
+
+	/**
+	 * Contents at the chain's path that are neither a chain file nor a database of lethenon, at the
+	 * edge of what the question reads: the 16 bytes of SQLite's header
+	 *
+	 * @param name
+	 *            what the contents are
+	 * @param contents
+	 *            the bytes of the file at the chain's path
+	 * @param needsMigration
+	 *            the answer: whether the read starts with a migration, which then refuses the file
+	 */
+	record Contents(String name, byte[] contents, boolean needsMigration) {
+
+		@Override
+		public String toString()
+		{
+			return name;
+		}
+	}
+
+	static Stream<Contents> contents()
+	{
+		byte[] header = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
+		return Stream.of(new Contents("an empty file", new byte[0], true),
+			new Contents("a file that is no chain",
+				"not a chain at all".getBytes(StandardCharsets.US_ASCII), true),
+			new Contents("15 of the 16 bytes of SQLite's header", Arrays.copyOf(header, 15), true),
+			new Contents("SQLite's header with its last byte changed", changedLast(header), true),
+			new Contents("SQLite's header and nothing after it", header, false));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("contents")
+	void contentsThatAreNoChain_areAnsweredByTheirFirst16Bytes_andTheReadRefusesThem(
+		final Contents contents) throws IOException
+	{
+		Path path = directory.resolve(CHAIN);
+		Files.write(path, contents.contents());
+		Map<String, Bytes> before = files();
+
+		assertEquals(contents.needsMigration(), new ChainFile(path).needsMigration());
+		assertEquals(before, files(), "the question changed no file");
+
+		assertThrows(Exception.class, () -> new ChainFile(path).read());
+	}
+
+	private static byte[] changedLast(final byte[] header)
+	{
+		byte[] changed = header.clone();
+		changed[changed.length - 1] = 1;
+		return changed;
 	}
 
 	/**
