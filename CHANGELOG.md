@@ -4,6 +4,12 @@
 Unreleased
 -------------
 
+- A command that migrates a chain file of 0.5.0 into a database says so (#219): one line on standard
+  output, before anything else it prints about the chain and before a node's start line, naming the
+  chain, the blocks and waiting transfers it compared and the old files it kept, and that 0.5.0 can no
+  longer read the chain. A migration an earlier run began and this one finished says that instead. For
+  programs: `new ChainFile(path, consumer)` hands each migration to the consumer as a
+  `ChainFile.Migration`; `new ChainFile(path)` reports nothing, as before
 - Reproducible builds are checked on every push and pull request (#310): the workflow
   `reproducible.yml` builds the jar, its sources and javadoc jars and the command line's zip and
   tar.gz twice from the same commit, in two checkouts and in another time zone, locale and umask, and

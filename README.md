@@ -93,7 +93,8 @@ cryptographic scheme runs on the test chain first ([ADR 0001](docs/adr/0001-new-
 `mine` puts every waiting transfer into a block, replays the result and only then writes it. Since
 0.6.0 the chain file is an SQLite database, written one transaction per change and verified on
 every read, and a chain file of an earlier version is migrated on first use and kept as
-`<chain>.legacy` ([ADR 0006](docs/adr/0006-chain-database.md)). That copy is the chain as it was
+`<chain>.legacy` ([ADR 0006](docs/adr/0006-chain-database.md)); the command that migrates it says
+so in a line of its own, before anything else it prints about the chain (#219). That copy is the chain as it was
 then; `export` writes the chain as it is now as a chain file of 0.5.0, with its waiting transfers in
 `<file>.pending`, byte for byte what 0.5.0 writes, and overwrites nothing (#224). Exit codes: 0
 done, 1 refused with the reason on standard error, 2 a command line that was not understood.

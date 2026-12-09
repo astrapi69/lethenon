@@ -71,6 +71,7 @@ final class ChainMigration
 	/**
 	 * Migrates the chain file at the chain's path
 	 *
+	 * @return what was compared and which old files are kept
 	 * @throws IOException
 	 *             when it cannot be read, written or renamed, or the database differs from it; the
 	 *             old files are then where they were
@@ -79,7 +80,7 @@ final class ChainMigration
 	 * @throws ChainRejected
 	 *             when the blocks of the chain file do not fit together; nothing is written then
 	 */
-	void run() throws IOException
+	ChainFile.Migration run() throws IOException
 	{
 		List<BlockBody> blocks = CanonicalEncoding.readChain(Files.readAllBytes(chain));
 		requireTheBlocksFitTogether(blocks);
@@ -93,19 +94,32 @@ final class ChainMigration
 		}
 		move(chain, legacy());
 		takeThePlace();
+		return migrated(blocks, waiting, false);
 	}
 
 	/**
 	 * Completes a migration that was interrupted after the old chain stepped aside
 	 *
+	 * @return what was compared and which old files are kept
 	 * @throws IOException
 	 *             when the database differs from the old chain; nothing is renamed then
 	 */
-	void finish() throws IOException
+	ChainFile.Migration finish() throws IOException
 	{
 		List<BlockBody> blocks = CanonicalEncoding.readChain(Files.readAllBytes(legacy()));
-		requireTheSame(blocks, legacyWaiting());
+		List<SignedTransaction> waiting = legacyWaiting();
+		requireTheSame(blocks, waiting);
 		takeThePlace();
+		return migrated(blocks, waiting, true);
+	}
+
+	private ChainFile.Migration migrated(final List<BlockBody> blocks,
+		final List<SignedTransaction> waiting, final boolean interrupted)
+	{
+		List<Path> kept = Files.exists(pendingLegacy())
+			? List.of(legacy(), pendingLegacy())
+			: List.of(legacy());
+		return new ChainFile.Migration(chain, kept, blocks.size(), waiting.size(), interrupted);
 	}
 
 	/**
