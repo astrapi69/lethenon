@@ -238,6 +238,19 @@ class CanonicalEncodingTest
 	}
 
 	@Test
+	@DisplayName("a memo of exactly the limit is built and keeps its text through the encoding")
+	void aMemo_ofExactlyTheLimit_isKept()
+	{
+		String atTheLimit = "x".repeat(TransactionBody.MEMO_LIMIT);
+
+		TransactionBody body = new TransactionBody(Chain.IDENTIFIER, 1L, Bytes.of(new byte[] { 9 }),
+			Destination.direct(Bytes.of(new byte[] { 8 })), Amount.ZERO, Amount.ZERO, atTheLimit);
+
+		assertEquals(atTheLimit,
+			CanonicalEncoding.readTransaction(CanonicalEncoding.encode(body)).memo());
+	}
+
+	@Test
 	@DisplayName("a memo longer than the limit is refused where it is built")
 	void aMemo_beyondTheLimit_isRefused()
 	{

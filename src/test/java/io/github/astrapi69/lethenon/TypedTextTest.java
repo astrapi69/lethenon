@@ -73,6 +73,29 @@ class TypedTextTest
 		assertEquals(24, TypedText.SPACES.size());
 	}
 
+	/**
+	 * The character class the phrase reader splits at holds exactly the list. It is read here and
+	 * not only through SeedPhrase, which compiles its pattern once, when its class loads: a JVM
+	 * that loaded SeedPhrase before the class changed keeps splitting at the class it built first
+	 */
+	@Test
+	@DisplayName("the character class matches exactly the code points of the list, over every code point")
+	void theCharacterClass_matchesExactlyTheList()
+	{
+		Pattern characterClass = Pattern.compile("[" + TypedText.asCharacterClass() + "]");
+		List<String> differences = new ArrayList<>();
+		for (int codePoint = 0; codePoint <= Character.MAX_CODE_POINT; codePoint++)
+		{
+			boolean matched = characterClass.matcher(Character.toString(codePoint)).matches();
+			if (matched != TypedText.isSpace(codePoint))
+			{
+				differences.add(String.format("U+%04X in the list %b, matched %b", codePoint,
+					!matched, matched));
+			}
+		}
+		assertTrue(differences.isEmpty(), "the class and the list differ: " + differences);
+	}
+
 	@ParameterizedTest(name = "code point {0} (decimal) separates two words of a phrase")
 	@MethodSource("spaces")
 	@DisplayName("every code point of the list separates two words, as it did before")

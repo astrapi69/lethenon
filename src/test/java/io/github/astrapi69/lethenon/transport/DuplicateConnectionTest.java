@@ -69,6 +69,35 @@ class DuplicateConnectionTest
 		}
 	}
 
+	/**
+	 * Which of the two connections both ends keep is decided, not left to the order of the
+	 * handshakes: the one the node with the smaller identity dialled, which on that node is its one
+	 * outgoing connection and on the other node no outgoing connection at all
+	 */
+	@Test
+	@DisplayName("the connection both ends keep is the one the node with the smaller identity dialled")
+	void theConnectionBothKeep_isTheOneTheSmallerIdentityDialled() throws Exception
+	{
+		try (Node a = Node.on(genesis).discoverPeers(false);
+			Node b = Node.on(genesis).discoverPeers(false))
+		{
+			int portOfA = a.listen(0);
+			int portOfB = b.listen(0);
+			a.connect("127.0.0.1", portOfB);
+			await("a and b connected", () -> a.peers().size() == 1 && b.peers().size() == 1);
+			b.connect("127.0.0.1", portOfA);
+			long identityOfA = b.peers().getFirst().nodeId();
+			long identityOfB = a.peers().getFirst().nodeId();
+			Node smaller = identityOfA < identityOfB ? a : b;
+			Node larger = smaller == a ? b : a;
+
+			await("the smaller identity's own connection kept, the other one closed",
+				() -> smaller.outgoingConnections() == 1 && larger.outgoingConnections() == 0);
+			assertEquals(1, a.peers().size(), "a: " + a.refusals());
+			assertEquals(1, b.peers().size(), "b: " + b.refusals());
+		}
+	}
+
 	@Test
 	@DisplayName("two nodes that dial each other at the same time keep exactly one connection")
 	void dialingEachOtherAtOnce_leavesOneConnection() throws Exception

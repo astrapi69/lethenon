@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -150,13 +151,45 @@ class SyncMessagesTest
 	void aPayloadOutOfBounds_isRefused(final String description, final MessageType type,
 		final byte[] payload)
 	{
-		assertThrows(ProtocolViolation.class, () -> {
-			switch (type)
-			{
-				case GET_CHAIN -> Locator.decode(payload);
-				case CHAIN -> ChainEntry.decode(payload);
-				default -> BlockRequest.decode(payload);
-			}
-		});
+		assertThrows(ProtocolViolation.class, () -> decode(type, payload));
+	}
+
+	static Stream<Arguments> payloadsWithAByteAfterTheirEnd()
+	{
+		return Stream.of(
+			Arguments.of("a locator", MessageType.GET_CHAIN,
+				oneByteLonger(Locator.of(hashes(40)).encode())),
+			Arguments.of("a CHAIN answer", MessageType.CHAIN,
+				oneByteLonger(new ChainEntry(7L, hashes(3)).encode())),
+			Arguments.of("GET_BLOCKS", MessageType.GET_BLOCKS,
+				oneByteLonger(new BlockRequest(12L, 1).encode())));
+	}
+
+	private static byte[] oneByteLonger(final byte[] encoded)
+	{
+		return Arrays.copyOf(encoded, encoded.length + 1);
+	}
+
+	@ParameterizedTest(name = "{0} with a byte after its end is refused")
+	@MethodSource("payloadsWithAByteAfterTheirEnd")
+	void aPayloadWithAByteAfterItsEnd_isRefused(final String description, final MessageType type,
+		final byte[] payload)
+	{
+		ProtocolViolation refused = assertThrows(ProtocolViolation.class,
+			() -> decode(type, payload));
+
+		assertTrue(refused.getMessage().contains("carries 1 bytes after its end"),
+			refused.getMessage());
+	}
+
+	private static Object decode(final MessageType type, final byte[] payload)
+		throws ProtocolViolation
+	{
+		return switch (type)
+		{
+			case GET_CHAIN -> Locator.decode(payload);
+			case CHAIN -> ChainEntry.decode(payload);
+			default -> BlockRequest.decode(payload);
+		};
 	}
 }
