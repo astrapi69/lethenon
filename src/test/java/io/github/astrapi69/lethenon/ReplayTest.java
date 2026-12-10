@@ -271,6 +271,23 @@ class ReplayTest
 	}
 
 	@Test
+	@DisplayName("a block that names its predecessor but claims a height past its place is refused, naming both")
+	void aBlockClaimingAnotherHeight_isRefused()
+	{
+		List<BlockBody> chain = aChain(new ArrayList<>());
+		BlockBody second = chain.get(1);
+		BlockBody skipping = Blocks.mine(new BlockBody(second.chainIdentifier(), 2L,
+			Blocks.hashOf(chain.get(0)), second.beneficiary(), second.transactions(),
+			second.timestamp(), second.difficulty(), "a block that skips one"), 1_000_000L)
+			.orElseThrow();
+
+		ChainRejected refused = assertThrows(ChainRejected.class,
+			() -> Replay.verify(List.of(chain.get(0), skipping)));
+
+		assertTrue(refused.getMessage().contains("block 1 claims height 2"), refused.getMessage());
+	}
+
+	@Test
 	@DisplayName("a transfer replayed under the next nonce is refused")
 	void aReplayedTransfer_isRefused()
 	{

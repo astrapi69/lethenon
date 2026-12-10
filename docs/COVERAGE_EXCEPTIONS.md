@@ -47,6 +47,14 @@ tests now:
   only the words "in the future", for `Replay.requireLimits` (line 192, `block.timestamp() - now` becomes
   `block.timestamp() + now`).
 
+One more was a gap that the first run did not show. In run
+[48642442598](https://github.com/astrapi69/lethenon/actions/runs/48642442598) on 5d7e56e, with the tests above,
+`Replay.verify`, line 132, the removed call to `requireThat` for `block.height() == height`, survived; in the
+first run it counted as detected, and that run's one detection by a timeout is the likely reason, since this
+run had none (not measured: the job `floor` names only what was not detected). With the call removed by hand, every test of the project passed, so nothing else refuses a block
+that names its predecessor and claims a height past its place: `ReplayTest.aBlockClaimingAnotherHeight_isRefused`
+mines such a block and asserts "block 1 claims height 2".
+
 Three stay:
 
 - `DifficultyRule.stepFor`, line 137, `ConditionalsBoundaryMutator`: `actual <= 0` becomes `actual < 0`.
