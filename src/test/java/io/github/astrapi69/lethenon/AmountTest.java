@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -86,6 +87,24 @@ class AmountTest
 
 		assertEquals(amount, Amount.parse(amount.toString()),
 			"what is printed is what parses back; a format that loses a lethe loses money");
+	}
+
+	@ParameterizedTest(name = "{0} is read as {1} lethe, though toString never writes it")
+	@CsvSource({ "1.-0000001, 99999999", "0.+0000001, 1", "+1.00000000, 100000000",
+			"\u0661.00000000, 100000000" })
+	void parse_takesWhatToStringNeverWrites(final String text, final long lethe)
+	{
+		assertEquals(lethe, Amount.parse(text).lethe());
+	}
+
+	@Test
+	@DisplayName("a text without a whole part is refused without naming the text")
+	void parse_refusesNoWholePart_withoutNamingTheText()
+	{
+		NumberFormatException refused = assertThrows(NumberFormatException.class,
+			() -> Amount.parse(".00000001"));
+
+		assertEquals("For input string: \"\"", refused.getMessage());
 	}
 
 	@Test
