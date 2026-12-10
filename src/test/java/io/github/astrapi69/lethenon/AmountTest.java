@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Locale;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -114,6 +116,23 @@ class AmountTest
 		assertEquals("1.00000000", Amount.ofLeth(1).toString());
 		assertEquals("0.00000001", Amount.ofLethe(1).toString());
 		assertEquals("1984000000.00000000", Amount.ofLeth(1_984_000_000L).toString());
+	}
+
+	@ParameterizedTest(name = "under the format locale {0}, the text is written in the digits 0-9")
+	@ValueSource(strings = { "en-US", "ar-EG", "fa-IR" })
+	void text_isWrittenInTheDigits0To9_whateverTheFormatLocale(final String languageTag)
+	{
+		Locale before = Locale.getDefault(Locale.Category.FORMAT);
+		try
+		{
+			Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag(languageTag));
+
+			assertEquals("1.23456789", Amount.ofLethe(123_456_789L).toString());
+		}
+		finally
+		{
+			Locale.setDefault(Locale.Category.FORMAT, before);
+		}
 	}
 
 	@Test
