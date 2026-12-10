@@ -65,8 +65,8 @@ import io.github.astrapi69.lethenon.Mining;
 
 /**
  * A one-shot sync brings a chain file up to a node's tip and stops (#107): every block verified by
- * the replay a node uses, the file written once and only when the chain grew, nothing written when
- * the sync fails
+ * the replay a node uses, the file written once and only when the chain changed, nothing written
+ * when the sync fails
  */
 class SyncTest
 {
@@ -162,9 +162,8 @@ class SyncTest
 
 	@ParameterizedTest(name = "a chain file {0} block(s) longer than the peer''s heavier fork")
 	@ValueSource(ints = { 0, 2 })
-	@DisplayName("a peer on a heavier fork of no more blocks: the sync ends on the fork, the file stays as it was")
-	void aHeavierForkOfNoMoreBlocks_endsTheSyncOnTheFork_butTheFileStaysAsItWas(final int longer)
-		throws IOException
+	@DisplayName("a peer on a heavier fork of no more blocks: the file ends on the fork, as the sync does")
+	void aHeavierForkOfNoMoreBlocks_isWrittenToTheFile(final int longer) throws IOException
 	{
 		List<BlockBody> fast = fastFork();
 		List<BlockBody> slow = chainOf(fast.size() + longer);
@@ -178,7 +177,7 @@ class SyncTest
 		{
 			Sync.Synced synced = Sync.once(file, local(peer.listen(0)), WITHIN);
 
-			assertEquals(slow, file.require(), "the file still holds the lighter chain");
+			assertEquals(fast, file.require(), "the file holds the fork the sync ended on");
 			assertEquals(slow.size(), synced.blocksBefore());
 			assertEquals(fast.size(), synced.blocksAfter(), "the sync ended on the fork");
 		}
