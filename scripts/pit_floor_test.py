@@ -24,15 +24,17 @@ def run(*arguments):
                           capture_output=True, text=True)
 
 
-def mutation(mutated_class, status):
+def mutation(mutated_class, status, line=1, method="method",
+             mutator="org.pitest.mutationtest.engine.gregor.mutators.MathMutator",
+             description="replaced one thing with another"):
     detected = "true" if status in DETECTED else "false"
     return (f"<mutation detected='{detected}' status='{status}' numberOfTestsRun='1'>"
             f"<sourceFile>Source.java</sourceFile><mutatedClass>{mutated_class}</mutatedClass>"
-            "<mutatedMethod>method</mutatedMethod><methodDescription>()V</methodDescription>"
-            "<lineNumber>1</lineNumber>"
-            "<mutator>org.pitest.mutationtest.engine.gregor.mutators.MathMutator</mutator>"
+            f"<mutatedMethod>{method}</mutatedMethod><methodDescription>()V</methodDescription>"
+            f"<lineNumber>{line}</lineNumber>"
+            f"<mutator>{mutator}</mutator>"
             "<indexes><index>1</index></indexes><blocks><block>1</block></blocks><killingTest/>"
-            "<description>replaced one thing with another</description></mutation>")
+            f"<description>{description}</description></mutation>")
 
 
 class Workspace(unittest.TestCase):
@@ -59,6 +61,13 @@ class Workspace(unittest.TestCase):
         (directory / "mutations.xml").write_text(
             "<?xml version='1.0' encoding='UTF-8'?>\n<mutations partial='true'>\n"
             + "\n".join(mutation(mutated_class, status) for status in statuses) + "\n</mutations>\n")
+
+    def write_mutations(self, part, mutations):
+        directory = self.reports / ("pit-" + part)
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "mutations.xml").write_text(
+            "<?xml version='1.0' encoding='UTF-8'?>\n<mutations partial='true'>\n"
+            + "\n".join(mutations) + "\n</mutations>\n")
 
     def two_parts(self, floor=85):
         self.write_parts([{"name": "alpha", "targets": ["p.A*"]}, {"name": "beta", "targets": ["p.B*"]}],
@@ -199,6 +208,28 @@ class FloorTest(Workspace):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("beta: second try, the run before any mutation was red in "
                       "p.SometimesRedTest.aTest()", result.stdout)
+
+
+class NotDetectedTest(Workspace):
+    """The mutations that were neither killed nor timed out, which a reader needs one by one (#327):
+    each is a test to write or a reason to give in docs/COVERAGE_EXCEPTIONS.md"""
+
+    def test_today_the_floor_names_none_of_them(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_mutations("beta", [mutation("p.Beta", "KILLED")] * 8 + [
+            mutation("p.Beta", "SURVIVED", line=42, method="parse",
+                     mutator="org.pitest.mutationtest.engine.gregor.mutators.NegateConditionalsMutator",
+                     description="negated conditional"),
+            mutation("p.Beta$Inner", "NO_COVERAGE", line=7, method="close",
+                     mutator="org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator",
+                     description="removed call to p/Beta::flush")])
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("p.Beta:42", result.stdout)
+        self.assertNotIn("p.Beta$Inner:7", result.stdout)
 
 
 class PartsTest(Workspace):
