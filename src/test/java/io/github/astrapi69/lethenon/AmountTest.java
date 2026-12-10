@@ -81,13 +81,41 @@ class AmountTest
 	}
 
 	@ParameterizedTest(name = "{0} lethe reads back as itself")
-	@ValueSource(longs = { 0L, 1L, 99_999_999L, 100_000_000L, 198_400_000_000_000_000L })
+	@ValueSource(longs = { 0L, 1L, 99_999_999L, 100_000_000L, 198_400_000_000_000_000L,
+			Long.MAX_VALUE })
 	void text_roundTrips(final long lethe)
 	{
 		Amount amount = Amount.ofLethe(lethe);
 
 		assertEquals(amount, Amount.parse(amount.toString()),
 			"what is printed is what parses back; a format that loses a lethe loses money");
+	}
+
+	@ParameterizedTest(name = "{0} is refused with the text: toString never writes it")
+	@ValueSource(strings = { "1.-0000001", "0.+0000001", "+1.00000000", "-1.00000000",
+			"\u0661.00000000", ".00000001", "01.00000000", "1.", "1.0000000", "1.000000000", "1",
+			"", " 1.00000000", "1.00000000 ", "1,00000000" })
+	void parse_refusesWhatToStringNeverWrites(final String text)
+	{
+		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+			() -> Amount.parse(text));
+
+		assertEquals(
+			"an amount is written as toString writes it, the digits 0-9 without a leading "
+				+ "zero, a point and exactly 8 decimals, unlike '" + text + "'",
+			refused.getMessage());
+	}
+
+	@ParameterizedTest(name = "{0} is refused as beyond the largest amount")
+	@ValueSource(strings = { "92233720368.54775808", "92233720369.00000000",
+			"99999999999999999999.00000000" })
+	void parse_refusesATextBeyondTheLargestAmount(final String text)
+	{
+		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+			() -> Amount.parse(text));
+
+		assertEquals("'" + text + "' is beyond the largest amount, 92233720368.54775807",
+			refused.getMessage());
 	}
 
 	@Test
