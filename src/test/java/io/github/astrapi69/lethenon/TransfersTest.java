@@ -90,6 +90,36 @@ class TransfersTest
 	}
 
 	@Test
+	void exactlyWhatIsStillAvailable_feeIncluded_isPrepared()
+	{
+		Amount holding = Replay.verify(chain).finalState().balanceOf(account);
+		List<SignedTransaction> waiting = List
+			.of(Transfers.prepare(sender, SignatureSuite.ED25519, chain, List.of(), SOMEONE,
+				holding.minus(Amount.ofLeth(2L)), Amount.ZERO, "all but two"));
+
+		SignedTransaction rest = Transfers.prepare(sender, SignatureSuite.ED25519, chain, waiting,
+			SOMEONE, Amount.ofLeth(1L), Amount.ofLeth(1L), "the rest, with the fee");
+
+		assertEquals(Amount.ofLeth(1L), rest.body().amount());
+		assertEquals(1L, rest.body().nonce());
+	}
+
+	@Test
+	void aWaitingTransferOfAnotherAccount_takesNoNonceOfThisOne()
+	{
+		Wallet other = Wallet.create();
+		String chainIdentifier = Replay.verify(chain).finalState().chainIdentifier();
+		List<SignedTransaction> waiting = List.of(other
+			.sign(new TransactionBody(chainIdentifier, 0L, other.spendKey(SignatureSuite.ED25519),
+				SOMEONE, Amount.ofLeth(1L), Amount.ZERO, "theirs"), SignatureSuite.ED25519));
+
+		SignedTransaction ours = Transfers.prepare(sender, SignatureSuite.ED25519, chain, waiting,
+			SOMEONE, Amount.ofLeth(3L), Amount.ZERO, "ours");
+
+		assertEquals(0L, ours.body().nonce());
+	}
+
+	@Test
 	void theFeeCountsTowardsWhatIsNeeded()
 	{
 		Amount holding = Replay.verify(chain).finalState().balanceOf(account);

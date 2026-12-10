@@ -42,6 +42,7 @@ import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -50,23 +51,29 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
 import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFile;
+import io.github.astrapi69.lethenon.ChainWork;
 import io.github.astrapi69.lethenon.DifficultyRule;
+import io.github.astrapi69.lethenon.Mining;
 
 /**
  * A one-shot sync brings a chain file up to a node's tip and stops (#107): every block verified by
- * the replay a node uses, the file written once and only when the chain grew, nothing written when
- * the sync fails
+ * the replay a node uses, the file written once and only when the chain changed, nothing written
+ * when the sync fails
  */
 class SyncTest
 {
 
 	private static final Bytes MINER = Bytes.of(new byte[] { 9 });
+
+	private static final Bytes FAST_MINER = Bytes.of(new byte[] { 8 });
 
 	private static final Duration WITHIN = Duration.ofSeconds(20);
 
@@ -85,6 +92,24 @@ class SyncTest
 			chain = extended(chain, MINER, List.of());
 		}
 		return chain;
+	}
+
+	/**
+	 * A fork after the second block whose blocks follow one another a second apart, up to the first
+	 * retarget: its block at that height has to declare {@link DifficultyRule#MAXIMUM_STEP} bits
+	 * more than the minimum, so the fork carries more work than a chain at the target block time
+	 * with as many blocks, and with a few more
+	 */
+	private List<BlockBody> fastFork()
+	{
+		List<BlockBody> fork = new ArrayList<>(genesis);
+		while (fork.size() <= DifficultyRule.INTERVAL)
+		{
+			fork.add(
+				Blocks.mine(Mining.nextBlock(fork, FAST_MINER, List.of(), "fast " + fork.size(),
+					fork.getLast().timestamp() + 1_000L), 1_000_000L).orElseThrow());
+		}
+		return List.copyOf(fork);
 	}
 
 	@Test
@@ -132,6 +157,29 @@ class SyncTest
 
 			assertArrayEquals(before, Files.readAllBytes(path));
 			assertEquals(synced.blocksBefore(), synced.blocksAfter());
+		}
+	}
+
+	@ParameterizedTest(name = "a chain file {0} block(s) longer than the peer''s heavier fork")
+	@ValueSource(ints = { 0, 2 })
+	@DisplayName("a peer on a heavier fork of no more blocks: the file ends on the fork, as the sync does")
+	void aHeavierForkOfNoMoreBlocks_isWrittenToTheFile(final int longer) throws IOException
+	{
+		List<BlockBody> fast = fastFork();
+		List<BlockBody> slow = chainOf(fast.size() + longer);
+		assertEquals(DifficultyRule.MINIMUM + DifficultyRule.MAXIMUM_STEP,
+			fast.getLast().difficulty(), "the fork's last block is the retargeted one");
+		assertTrue(ChainWork.of(fast).compareTo(ChainWork.of(slow)) > 0,
+			"the fork carries more work than the file's chain");
+		Path path = fileWith(slow);
+		ChainFile file = new ChainFile(path);
+		try (Node peer = Node.on(fast))
+		{
+			Sync.Synced synced = Sync.once(file, local(peer.listen(0)), WITHIN);
+
+			assertEquals(fast, file.require(), "the file holds the fork the sync ended on");
+			assertEquals(slow.size(), synced.blocksBefore());
+			assertEquals(fast.size(), synced.blocksAfter(), "the sync ended on the fork");
 		}
 	}
 

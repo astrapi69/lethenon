@@ -375,6 +375,47 @@ class DiscoveryTest
 		}
 	}
 
+	/**
+	 * A dialled address whose handshake led back to this node is forgotten, in Node's order
+	 * (Node.shakeHands records isItself, Node.serve then unreachable while the address is still in
+	 * its handshake): it does not wait for a retry, a fill after the pause leaves it alone, and a
+	 * peer that passes it on again does not bring it back
+	 */
+	@Test
+	@DisplayName("an address that turned out to be this node itself is never dialled again")
+	void anAddressThatIsThisNodeItself_isNeverDialledAgain() throws Exception
+	{
+		ManualClock clock = new ManualClock();
+		List<PeerAddress> dialled = new CopyOnWriteArrayList<>();
+		Set<PeerAddress> handshaking = ConcurrentHashMap.newKeySet();
+		Discovery.Dialer dialer = handshakingDialer(dialled, handshaking, () -> 0, address -> {
+		});
+		try (ServerSocket server = new ServerSocket(0);
+			Socket ours = new Socket("127.0.0.1", server.getLocalPort());
+			Socket theirs = server.accept())
+		{
+			Discovery discovery = new Discovery(List.of(), new Refusals(), dialer,
+				new OnTheCallingThread(), clock);
+			Peer peer = peerOver(ours);
+			peer.expectPeers();
+			discovery.learn(peer, new PeerList(List.of(NEW)));
+			assertEquals(List.of(NEW), dialled, "the first dial");
+
+			discovery.isItself(NEW);
+			discovery.unreachable(NEW);
+			handshaking.remove(NEW);
+
+			assertEquals(List.of(), discovery.waiting(),
+				"waiting after it turned out to be itself");
+			clock.advance(PeerBook.FIRST_PAUSE);
+			discovery.fill();
+			peer.expectPeers();
+			discovery.learn(peer, new PeerList(List.of(NEW)));
+			assertEquals(List.of(NEW), dialled,
+				"dialled after the pause and after a peer passed it on again");
+		}
+	}
+
 	/** What a dial does before it counts as open, or how it is refused */
 	interface BeforeTheSocketOpens
 	{
