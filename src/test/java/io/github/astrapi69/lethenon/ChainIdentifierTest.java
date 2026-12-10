@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -96,6 +97,23 @@ class ChainIdentifierTest
 			() -> Mining.nextBlock(chain, MINER, List.of(), "a pun", NOW + 60_000L));
 
 		assertSaysStartedBefore040(refused.getMessage(), retired, successor);
+	}
+
+	@ParameterizedTest(name = "the reason for {0} names {1} as the {2} chain")
+	@CsvSource({ "lethenon-1, lethenon-2, main", "lethenon-test-1, lethenon-test-2, test" })
+	void theReason_namesWhichOfTheTwoChainsTookThePlace(final String retired,
+		final String successor, final String which)
+	{
+		assertEquals(Optional.of("chain '" + retired
+			+ "' was started under the rules before lethenon 0.4.0; under the rules from 0.4.0 on the "
+			+ which + " chain is '" + successor + "'"), Chain.retiredBecause(retired));
+	}
+
+	@ParameterizedTest(name = "{0} was never retired")
+	@ValueSource(strings = { "lethenon-2", "lethenon-test-2", "lethenon-0" })
+	void anIdentifierThatWasNeverRetired_hasNoReason(final String identifier)
+	{
+		assertEquals(Optional.empty(), Chain.retiredBecause(identifier));
 	}
 
 	/**

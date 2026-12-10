@@ -171,6 +171,23 @@ class ChainExportTest
 		assertEquals("keep me", Files.readString(existing, StandardCharsets.UTF_8));
 	}
 
+	@Test
+	@DisplayName("an export whose chain file cannot be written removes the pending file it wrote before (#224)")
+	void anExportWhoseChainFileCannotBeWritten_removesThePendingFileItWrote() throws Exception
+	{
+		Path database = aDatabaseWithWaitingTransfers();
+		Path target = directory.resolve("out.lethenon");
+		Path inTheWay = Files.createDirectory(directory.resolve("out.lethenon.writing"));
+
+		IOException failed = assertThrows(IOException.class,
+			() -> new ChainExport(database).to(target));
+
+		assertTrue(failed.getMessage().contains(inTheWay.getFileName().toString()),
+			failed.getMessage());
+		assertFalse(Files.exists(pending(target)), "the pending file the export wrote is removed");
+		assertFalse(Files.exists(target), "and no chain file is there");
+	}
+
 	/** The database the round trip's chain with waiting transfers migrates to */
 	private Path aDatabaseWithWaitingTransfers() throws IOException
 	{

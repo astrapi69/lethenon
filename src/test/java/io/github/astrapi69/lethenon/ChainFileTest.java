@@ -29,21 +29,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -62,6 +68,15 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class ChainFileTest
 {
+
+	/**
+	 * Where the header of an SQLite database counts its free pages: bytes 36 to 39, big-endian (the
+	 * SQLite file format, section 1.3)
+	 */
+	private static final int FREE_PAGES_IN_THE_HEADER = 36;
+
+	/** The open files of this process, one link per descriptor, on Linux */
+	private static final Path OPEN_FILES = Path.of("/proc/self/fd");
 
 	@TempDir
 	Path directory;
@@ -323,6 +338,96 @@ class ChainFileTest
 	}
 
 	@Test
+	@DisplayName("a migrated database as long as the old file, with another last block, is refused, and nothing is renamed")
+	void aMigratedDatabaseWithAnotherBlockOfTheSameHeight_isRefused_andNothingIsRenamed()
+		throws Exception
+	{
+		Path path = directory.resolve("chain.lethenon");
+		List<BlockBody> chain = TestChains.extended(TestChains.chainWith(holderKey), 3, "kept");
+		List<BlockBody> other = TestChains.extended(chain.subList(0, chain.size() - 1), 1,
+			"another");
+		new ChainFile(directory.resolve("chain.lethenon.migrating")).write(other);
+		Files.write(directory.resolve("chain.lethenon.legacy"),
+			CanonicalEncoding.encodeChain(chain));
+
+		IOException refused = assertThrows(IOException.class, () -> new ChainFile(path).read());
+
+		assertTrue(
+			refused.getMessage().contains("block " + (chain.size() - 1) + " is not the same"),
+			refused.getMessage());
+		assertTrue(Files.exists(directory.resolve("chain.lethenon.migrating")));
+		assertTrue(Files.exists(directory.resolve("chain.lethenon.legacy")));
+		assertFalse(Files.exists(path));
+	}
+
+	@Test
+	@DisplayName("a database whose every block verifies is refused when SQLite's integrity check finds fault with it, and left as it is")
+	void aDatabaseTheIntegrityCheckFindsFaultWith_isRefused_thoughEveryBlockVerifies()
+		throws Exception
+	{
+		Path path = directory.resolve("chain.lethenon");
+		new ChainFile(path).write(TestChains.extended(TestChains.chainWith(holderKey), 2, "free"));
+		byte[] damaged = Files.readAllBytes(path);
+		ByteBuffer header = ByteBuffer.wrap(damaged);
+		assertEquals(0, header.getInt(FREE_PAGES_IN_THE_HEADER), "a database that never deleted");
+		header.putInt(FREE_PAGES_IN_THE_HEADER, 1);
+		Files.write(path, damaged);
+
+		IOException refused = assertThrows(IOException.class, () -> new ChainFile(path).read());
+
+		assertTrue(refused.getMessage().contains("SQLite's integrity check reports"),
+			refused.getMessage());
+		assertTrue(refused.getMessage().contains("Freelist"), refused.getMessage());
+		assertTrue(refused.getMessage().contains("not used"), refused.getMessage());
+		assertArrayEquals(damaged, Files.readAllBytes(path), "a refused database is not repaired");
+	}
+
+	@Test
+	@DisplayName("a file that starts as an SQLite database and is none is refused, and no connection to it stays open")
+	void aFileThatOnlyStartsAsADatabase_isRefused_andNothingKeepsItOpen() throws Exception
+	{
+		assumeTrue(Files.isDirectory(OPEN_FILES), "the open files of the process are read from "
+			+ OPEN_FILES + ", which this system lacks");
+		Path path = directory.resolve("chain.lethenon");
+		byte[] notADatabase = new byte[4096];
+		Arrays.fill(notADatabase, (byte)'z');
+		byte[] magic = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
+		System.arraycopy(magic, 0, notADatabase, 0, magic.length);
+		Files.write(path, notADatabase);
+
+		IOException refused = assertThrows(IOException.class, () -> new ChainFile(path).read());
+
+		assertTrue(refused.getMessage().contains("cannot be read"), refused.getMessage());
+		assertEquals(List.of(), descriptorsOpenOn(path));
+	}
+
+	@Test
+	@DisplayName("a write deletes and inserts only the blocks above the highest one the database holds already")
+	void aWrite_replacesOnlyTheBlocksAboveTheOnesHeldAlready() throws Exception
+	{
+		Path path = directory.resolve("chain.lethenon");
+		ChainFile file = new ChainFile(path);
+		List<BlockBody> grown = TestChains.extended(TestChains.chainWith(holderKey), 4, "held");
+		file.write(grown.subList(0, grown.size() - 2));
+		try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + path);
+			Statement statement = connection.createStatement())
+		{
+			statement.execute("CREATE TABLE deleted (height INTEGER NOT NULL)");
+			statement.execute("CREATE TRIGGER counted AFTER DELETE ON block "
+				+ "BEGIN INSERT INTO deleted VALUES (old.height); END");
+		}
+
+		file.write(grown);
+		assertEquals(List.of(), deletedHeights(path), "a chain that grew deletes no block");
+
+		List<BlockBody> fromGenesis = TestChains.extended(grown.subList(0, 1), 2, "above genesis");
+		file.write(fromGenesis);
+		assertEquals(LongStream.range(1, grown.size()).boxed().toList(), deletedHeights(path),
+			"a fork above genesis keeps genesis");
+		assertEquals(fromGenesis, file.read());
+	}
+
+	@Test
 	@DisplayName("a migration is reported once, with the blocks and transfers it compared and the old files it kept (#219)")
 	void aMigration_isReportedOnce() throws Exception
 	{
@@ -517,6 +622,48 @@ class ChainFileTest
 			bytes.writeBytes(encoded);
 		}
 		return bytes.toByteArray();
+	}
+
+	/** The heights the trigger of the test recorded as deleted, lowest first */
+	private static List<Long> deletedHeights(final Path database) throws SQLException
+	{
+		List<Long> heights = new ArrayList<>();
+		try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+			Statement statement = connection.createStatement();
+			ResultSet rows = statement.executeQuery("SELECT height FROM deleted ORDER BY height"))
+		{
+			while (rows.next())
+			{
+				heights.add(rows.getLong(1));
+			}
+		}
+		return heights;
+	}
+
+	/** The descriptors of this process that are open on the file */
+	private static List<Path> descriptorsOpenOn(final Path file) throws IOException
+	{
+		Path opened = file.toRealPath();
+		List<Path> descriptors = new ArrayList<>();
+		try (DirectoryStream<Path> open = Files.newDirectoryStream(OPEN_FILES))
+		{
+			for (Path descriptor : open)
+			{
+				try
+				{
+					if (Files.readSymbolicLink(descriptor).equals(opened))
+					{
+						descriptors.add(descriptor);
+					}
+				}
+				catch (NoSuchFileException closedMeanwhile)
+				{
+					// a descriptor of another thread closed while the list was read: not the file's
+					continue;
+				}
+			}
+		}
+		return descriptors;
 	}
 
 	private SignedTransaction transfer(final long nonce, final long leth)
