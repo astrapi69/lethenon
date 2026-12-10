@@ -186,10 +186,10 @@ public final class WalletFile
 	/**
 	 * {@link #read(Path, char[])}, handing the buffer the file decrypts into to {@code held} as
 	 * soon as it exists, so that a test can keep it and assert it is zero-filled once this returns,
-	 * the wallet read or refused (#43)
+	 * the wallet read or refused (#43), and the entropy taken out of it for the wallet (#311)
 	 *
 	 * @param held
-	 *            given the decrypted content before it is checked
+	 *            given the decrypted content before it is checked, then the entropy of a wallet
 	 */
 	static Wallet read(final Path file, final char[] password, final Consumer<byte[]> held)
 		throws IOException
@@ -232,11 +232,29 @@ public final class WalletFile
 		try
 		{
 			requireWalletContent(source, content);
-			return Wallet.ofEntropy(Arrays.copyOfRange(content, MAGIC.length + 1, CONTENT_LENGTH));
+			return ofEntropyIn(content, held);
 		}
 		finally
 		{
 			SecretBuffers.wipe(content);
+		}
+	}
+
+	/**
+	 * The wallet whose entropy the content carries. The wallet keeps a copy of its own, so the
+	 * entropy taken out of the content is overwritten before this returns (#311)
+	 */
+	private static Wallet ofEntropyIn(final byte[] content, final Consumer<byte[]> held)
+	{
+		byte[] entropy = Arrays.copyOfRange(content, MAGIC.length + 1, CONTENT_LENGTH);
+		held.accept(entropy);
+		try
+		{
+			return Wallet.ofEntropy(entropy);
+		}
+		finally
+		{
+			SecretBuffers.wipe(entropy);
 		}
 	}
 

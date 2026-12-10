@@ -4,6 +4,20 @@
 Unreleased
 -------------
 
+- The 24 words of a wallet go in and out as a character array the caller overwrites, as the password
+  does (#311): `Wallet.phraseChars()` and `Wallet.fromPhrase(char[])`, `SeedPhrase.phraseChars(byte[])`
+  and `SeedPhrase.toEntropy(char[])`. `Wallet.phrase()`, `Wallet.fromPhrase(String)`,
+  `SeedPhrase.fromEntropy(byte[])` and `SeedPhrase.toEntropy(List)` stay and are deprecated, since a
+  String cannot be overwritten. The characters are read exactly as a String is: `TypedPhraseTest`
+  compares both readers over every code point of the Basic Multilingual Plane in four places of a
+  phrase. Every copy a wallet makes on its way to being one - its fresh entropy, the entropy of its
+  words, of its shares or of its file, the checksum of the entropy, the words its seed is stretched
+  from - is overwritten before it is dropped, and so is the entropy of a phrase that is refused.
+  `lethenon wallet create` prints the words and `wallet restore` reads them, and every wallet command
+  its password, without a String of them, a line ending where it did before. Out of reach of the
+  library: the platform's PBKDF2 key keeps a copy of the words and of the seed until the collector
+  reaches it, the buffers of standard input and output hold the characters too, and a wallet keeps
+  its entropy and its seed for as long as it is used
 - A command that migrates a chain file of 0.5.0 into a database says so (#219): one line on standard
   output, before anything else it prints about the chain and before a node's start line, naming the
   chain, the blocks and waiting transfers it compared and the old files it kept, and that 0.5.0 can no

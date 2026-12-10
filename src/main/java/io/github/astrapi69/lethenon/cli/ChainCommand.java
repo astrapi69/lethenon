@@ -45,6 +45,7 @@ import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
 import io.github.astrapi69.lethenon.transport.PeerAddress;
 import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
+import io.github.astrapi69.mystic.crypt.secret.WipingCharWriter;
 import picocli.CommandLine.Option;
 
 /**
@@ -60,6 +61,12 @@ import picocli.CommandLine.Option;
  */
 abstract class ChainCommand implements Callable<Integer>
 {
+
+	/**
+	 * How many characters a secret line has room for before the writer collecting it grows: the
+	 * longest 24 words of the list with their spaces are 215
+	 */
+	private static final int LINE_CAPACITY = 256;
 
 	@Option(names = "--chain", required = true, description = "the chain file")
 	Path chain;
@@ -227,27 +234,73 @@ abstract class ChainCommand implements Callable<Integer>
 	}
 
 	/**
-	 * Reads the next line of standard input
+	 * Reads the next line of standard input, a secret - a password or the 24 words - as characters
+	 * that can be overwritten, with no String of it on the way (#311). The line ends where
+	 * {@link BufferedReader#readLine()} ends it, at a line feed, a carriage return, both, or the
+	 * end of the input, and is taken as it stands, spaces included. The reader's own buffer holds
+	 * the characters as well, out of reach of anything here
 	 *
 	 * @param input
 	 *            standard input, as {@link #standardInput()} gave it
 	 * @param what
 	 *            what the line is expected to hold, for the message when it is missing
-	 * @return the line
+	 * @return the line; the caller's, to be overwritten when it is no longer needed
 	 * @throws IllegalArgumentException
-	 *             when there is no line, or an empty one
+	 *             when there is no line, or a blank one
 	 * @throws IOException
 	 *             if standard input cannot be read
 	 */
-	static String nextLineOfStandardInput(final BufferedReader input, final String what)
+	static char[] nextLineOfStandardInput(final BufferedReader input, final String what)
 		throws IOException
 	{
-		String line = input.readLine();
-		if (line == null || line.isBlank())
+		return nextLineOfStandardInput(input, what, new WipingCharWriter(LINE_CAPACITY));
+	}
+
+	/**
+	 * {@link #nextLineOfStandardInput(BufferedReader, String)}, collecting the line in the given
+	 * writer, which is wiped before this returns, the line read or refused. Package-visible so that
+	 * the wipe can be asserted
+	 *
+	 * @param line
+	 *            the writer the characters are collected in
+	 */
+	static char[] nextLineOfStandardInput(final BufferedReader input, final String what,
+		final WipingCharWriter line) throws IOException
+	{
+		try
 		{
-			throw new IllegalArgumentException("expected " + what + " on standard input");
+			boolean blank = true;
+			int character = input.read();
+			while (character != -1 && character != '\n' && character != '\r')
+			{
+				blank = blank && Character.isWhitespace(character);
+				line.write(character);
+				character = input.read();
+			}
+			if (character == '\r')
+			{
+				skipALineFeed(input);
+			}
+			if (blank)
+			{
+				throw new IllegalArgumentException("expected " + what + " on standard input");
+			}
+			return line.toCharArray();
 		}
-		return line;
+		finally
+		{
+			line.wipe();
+		}
+	}
+
+	/** After a carriage return, the line feed of a Windows line ending, as readLine skips it */
+	private static void skipALineFeed(final BufferedReader input) throws IOException
+	{
+		input.mark(1);
+		if (input.read() != '\n')
+		{
+			input.reset();
+		}
 	}
 
 	/**
@@ -314,7 +367,7 @@ abstract class ChainCommand implements Callable<Integer>
 
 	static char[] firstLineOfStandardInput() throws IOException
 	{
-		return nextLineOfStandardInput(standardInput(), "the wallet's password").toCharArray();
+		return nextLineOfStandardInput(standardInput(), "the wallet's password");
 	}
 
 	private ChainFile chainFile()
