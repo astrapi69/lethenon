@@ -4,6 +4,10 @@
 Unreleased
 -------------
 
+- A wallet overwrites the 32 bytes each of its key pairs is made from once the pair exists, and also
+  when the pair is refused; the randomness the platform's generator reads them from keeps no copy of
+  its own. Out of reach of this library: the nodes mystic-crypt's `SeedDerivation` makes on the way
+  to those bytes keep theirs (mystic-crypt#422)
 - `node --mine --threads N` mines on N threads, from 1, the default, to as many as the machine has
   processors; any other number is refused before the password is read (#201). Thread `i` of `N` tries
   the counters `i, i+N, i+2N, ...` of the same block, so no two try the same pun, and the first block

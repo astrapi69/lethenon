@@ -59,7 +59,7 @@ class BlocksTest
 	private static SignedTransaction aTransfer(final long nonce)
 	{
 		KeyPair signer = DeterministicKeys.from(SignatureSuite.ED25519.algorithm(),
-			Bytes.of(new byte[DeterministicKeys.SEED_LENGTH]));
+			new byte[DeterministicKeys.SEED_LENGTH]);
 		TransactionBody body = new TransactionBody(Chain.IDENTIFIER, nonce,
 			TransactionSigner.asBytes(signer.getPublic()), new Destination(AddressScheme.DIRECT,
 				Bytes.of(new byte[] { 3 }), Bytes.of(new byte[0]), 0),
