@@ -4,6 +4,14 @@
 Unreleased
 -------------
 
+- `node --mine --threads N` mines on N threads, from 1, the default, to as many as the machine has
+  processors; any other number is refused before the password is read (#201). Thread `i` of `N` tries
+  the counters `i, i+N, i+2N, ...` of the same block, so no two try the same pun, and the first block
+  found ends the round for the others. The start line names the threads. For programs:
+  `Blocks.mine(body, attempts, first, step)` beside `Blocks.mine(body, attempts)`, which is its part
+  0 of 1, and `Miner.start(node, beneficiary, pun, threads)`. The mining threads are platform threads
+  now, also the one of the default, so that they cannot hold the carriers the node's virtual threads
+  answer its peers on
 - The 24 words of a wallet go in and out as a character array the caller overwrites, as the password
   does (#311): `Wallet.phraseChars()` and `Wallet.fromPhrase(char[])`, `SeedPhrase.phraseChars(byte[])`
   and `SeedPhrase.toEntropy(char[])`. `Wallet.phrase()`, `Wallet.fromPhrase(String)`,

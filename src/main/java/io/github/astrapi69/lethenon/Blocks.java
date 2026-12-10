@@ -139,10 +139,41 @@ public final class Blocks
 	 */
 	public static java.util.Optional<BlockBody> mine(final BlockBody body, final long attempts)
 	{
+		return mine(body, attempts, 0L, 1);
+	}
+
+	/**
+	 * Looks for a pun among the counters {@code first}, {@code first + step},
+	 * {@code first + 2 step} and on, in that order, so that threads mining the same block share the
+	 * counters without trying one twice: thread {@code i} of {@code n} starts at {@code i} and
+	 * steps by {@code n} (#201). {@link #mine(BlockBody, long)} is the part 0 of 1.
+	 *
+	 * @param body
+	 *            the block to mine, whose pun is the starting point
+	 * @param attempts
+	 *            how many counters to try before giving up
+	 * @param first
+	 *            the first counter, 0 or more
+	 * @param step
+	 *            the distance from one counter to the next, 1 or more
+	 * @return the mined block, or empty when the attempts ran out
+	 * @throws IllegalArgumentException
+	 *             when the first counter is negative or the step is below 1
+	 */
+	public static java.util.Optional<BlockBody> mine(final BlockBody body, final long attempts,
+		final long first, final int step)
+	{
+		if (first < 0L || step < 1)
+		{
+			throw new IllegalArgumentException(
+				"mining counts from 0 or more in steps of 1 or more, " + "not from " + first
+					+ " in steps of " + step);
+		}
 		Bytes merkleRoot = merkleRoot(body);
 		for (long attempt = 0; attempt < attempts; attempt++)
 		{
-			String pun = body.pun() + " #" + attempt;
+			String pun = body.pun() + " #"
+				+ Math.addExact(first, Math.multiplyExact(attempt, step));
 			if (pun.length() > BlockBody.PUN_LIMIT)
 			{
 				return java.util.Optional.empty();

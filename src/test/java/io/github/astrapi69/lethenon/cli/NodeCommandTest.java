@@ -25,17 +25,21 @@
 package io.github.astrapi69.lethenon.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
@@ -134,6 +138,49 @@ class NodeCommandTest extends AbstractCliTest
 			run("", "node", "--chain", chain.toString(), "--listen", "0", "--mine", "--for", "1"),
 			out);
 		assertTrue(err.contains("--wallet"), err);
+	}
+
+	@Test
+	@DisplayName("node --mine --threads mines on that many threads and says so (#201)")
+	void mineOnTwoThreads_minesAndSaysSo() throws IOException
+	{
+		int threads = Math.min(2, Runtime.getRuntime().availableProcessors());
+
+		assertEquals(0,
+			run(password, "node", "--chain", chain.toString(), "--listen", "0",
+				"--no-default-peers", "--mine", "--wallet", wallet, "--threads",
+				String.valueOf(threads), "--for", "2", "--status-every", "1"),
+			err);
+
+		List<BlockBody> blocks = new ChainFile(chain).require();
+		assertTrue(blocks.size() >= 2, blocks.size() + " blocks");
+		Replay.verify(blocks);
+		List<String> lines = out.lines().toList();
+		assertTrue(lines.stream().anyMatch(
+			line -> line.startsWith("node on ") && line.endsWith(" on " + threads + " thread(s)")),
+			out);
+		assertTrue(lines.stream().anyMatch(line -> line.startsWith("status: ")
+			&& line.contains(" block(s) on " + threads + " thread(s), ")), out);
+	}
+
+	@ParameterizedTest(name = "--threads {0}")
+	@MethodSource("refusedThreads")
+	@DisplayName("--threads outside 1 to the processors is refused before the password is read or a chain started (#201)")
+	void threadsOutsideTheRange_areRefusedBeforeAnything(final int threads)
+	{
+		assertEquals(1,
+			run(password, "node", "--chain", chain.toString(), "--listen", "0",
+				"--no-default-peers", "--mine", "--wallet", wallet, "--threads",
+				String.valueOf(threads), "--for", "1"),
+			out);
+		assertTrue(err.contains("mining runs on 1 to " + Runtime.getRuntime().availableProcessors()
+			+ " threads, the processors this machine has, not on " + threads), err);
+		assertFalse(Files.exists(chain), "no chain was started");
+	}
+
+	static IntStream refusedThreads()
+	{
+		return IntStream.of(0, Runtime.getRuntime().availableProcessors() + 1);
 	}
 
 	@Test

@@ -162,8 +162,8 @@ bin/lethenon node --chain ~/lethenon/testnet.lethenon --listen 0 --mine --wallet
 ```
 
 and type the password again. Mining takes one processor core, all of it, for as long as the node
-runs. On a machine you also work on, start it with the lowest priority, for example with
-`nice -n 19` in front. `balance` shows what the wallet holds, computed from the chain file alone:
+runs; `--threads N` mines on N cores, at most as many as the machine has. On a machine you also work
+on, start it with the lowest priority, for example with `nice -n 19` in front. `balance` shows what the wallet holds, computed from the chain file alone:
 
 ```sh
 bin/lethenon balance --chain ~/lethenon/testnet.lethenon --wallet ~/lethenon/test.wallet
