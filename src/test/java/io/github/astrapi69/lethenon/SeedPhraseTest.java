@@ -74,11 +74,84 @@ class SeedPhraseTest
 
 	@ParameterizedTest(name = "{0}")
 	@CsvFileSource(resources = "/bip39/vectors-english.csv", delimiter = '|')
+	void entropyBecomesTheWordsOfBip39_asCharacters(final String entropy, final String words)
+	{
+		assertArrayEquals(words.toCharArray(),
+			SeedPhrase.phraseChars(Bytes.ofHex(entropy).toByteArray()));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@CsvFileSource(resources = "/bip39/vectors-english.csv", delimiter = '|')
+	void theWordsAsCharactersGiveTheirEntropyBack(final String entropy, final String words)
+	{
+		char[] phrase = words.toCharArray();
+
+		assertArrayEquals(Bytes.ofHex(entropy).toByteArray(), SeedPhrase.toEntropy(phrase));
+		assertArrayEquals(words.toCharArray(), phrase, "the caller's array is left as it was");
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@CsvFileSource(resources = "/bip39/vectors-english.csv", delimiter = '|')
 	void theWordsAndThePassphraseGiveTheSeedOfBip39(final String entropy, final String words,
 		final String passphrase, final String seed)
 	{
-		assertEquals(Bytes.ofHex(seed),
-			Bytes.of(SeedPhrase.seed(SeedPhrase.parse(words), passphrase)));
+		char[] mnemonic = SeedPhrase.phraseChars(Bytes.ofHex(entropy).toByteArray());
+
+		assertEquals(Bytes.ofHex(seed), Bytes.of(SeedPhrase.seed(mnemonic, passphrase)));
+		assertArrayEquals(words.toCharArray(), mnemonic, "the words are left as they were");
+	}
+
+	/**
+	 * A phrase that is refused, as characters and as a String, with the same message: the reader of
+	 * characters is a second reader and has to refuse what the first refuses
+	 */
+	@ParameterizedTest(name = "{argumentSetName}")
+	@MethodSource("refusedPhrases")
+	void aRefusedPhrase_isRefusedAsCharacters_withTheMessageOfTheString(final String phrase,
+		final String reason)
+	{
+		IllegalArgumentException asString = assertThrows(IllegalArgumentException.class,
+			() -> SeedPhrase.toEntropy(SeedPhrase.parse(phrase)));
+		IllegalArgumentException asCharacters = assertThrows(IllegalArgumentException.class,
+			() -> SeedPhrase.toEntropy(phrase.toCharArray()));
+
+		assertTrue(asString.getMessage().contains(reason), asString.getMessage());
+		assertEquals(asString.getMessage(), asCharacters.getMessage());
+	}
+
+	/** Phrases that are refused, and what their refusal has to say */
+	static Stream<Arguments> refusedPhrases()
+	{
+		String twentyFour = String.join(" ", SeedPhrase.fromEntropy(new byte[32]));
+		String twelve = String.join(" ", SeedPhrase.fromEntropy(new byte[16]));
+		return Stream.of(
+			Arguments.argumentSet("a wrong last word",
+				twentyFour.substring(0, twentyFour.lastIndexOf(' ')) + " zoo", "checksum"),
+			Arguments.argumentSet("a word that is not in the list",
+				twelve.replaceFirst("abandon abandon abandon abandon abandon",
+					"abandon abandon abandon abandon lethenon"),
+				"word 5, 'lethenon'"),
+			Arguments.argumentSet("a word one letter short",
+				twelve.replaceFirst("abandon", "abando"), "word 1, 'abando'"),
+			Arguments.argumentSet("a word one letter long",
+				twelve.replaceFirst("abandon", "abandons"), "word 1, 'abandons'"),
+			Arguments.argumentSet("nothing", "", "this one has 0 words"),
+			Arguments.argumentSet("spaces and commas alone", " , , ", "this one has 0 words"),
+			Arguments.argumentSet("eleven words", twelve.substring(twelve.indexOf(' ') + 1),
+				"this one has 11 words"),
+			Arguments.argumentSet("thirteen words", "abandon " + twelve, "this one has 13 words"),
+			Arguments.argumentSet("twenty-five words", "abandon " + twentyFour,
+				"this one has 25 words"));
+	}
+
+	@ParameterizedTest(name = "{0} bytes of entropy are refused")
+	@ValueSource(ints = { 0, 12, 15, 17, 36 })
+	void entropyOfAnyOtherLength_isRefused_asCharactersToo(final int length)
+	{
+		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+			() -> SeedPhrase.phraseChars(new byte[length]));
+
+		assertTrue(refused.getMessage().contains(length + " bytes"), refused.getMessage());
 	}
 
 	@Test
@@ -219,6 +292,26 @@ class SeedPhraseTest
 		assertEquals(List.of("abandon", "zoo"), List.of(words.getFirst(), words.getLast()));
 		assertTrue(refused.getMessage().contains("instead of " + SeedPhrase.WORD_LIST_SHA_256),
 			refused.getMessage());
+	}
+
+	/**
+	 * The reader of characters finds a word by halving the list, which finds it only in a list in
+	 * the order {@link String#compareTo(String)} sorts it, and of lower-case ASCII letters, which
+	 * is also why the words go into PBKDF2 without being normalized (#311)
+	 */
+	@Test
+	void theWordList_isSorted_andOfLowerCaseAsciiLettersOnly() throws Exception
+	{
+		byte[] published;
+		try (var stream = SeedPhrase.class.getResourceAsStream("bip39-english.txt"))
+		{
+			published = stream.readAllBytes();
+		}
+
+		List<String> words = SeedPhrase.checkedWordList(published);
+
+		assertEquals(words.stream().sorted().toList(), words);
+		assertEquals(List.of(), words.stream().filter(word -> !word.matches("[a-z]+")).toList());
 	}
 
 	@ParameterizedTest(name = "{0}")

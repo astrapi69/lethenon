@@ -28,20 +28,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * What a phrase may carry when a person types or pastes it, read through
- * {@link Wallet#fromPhrase(String)}: the spaces of {@link TypedText}, commas, the numbers of a
- * backup sheet and the case of a letter are read as nothing, everything else is refused, naming the
- * word it stands in (#286, #309). A wallet whose first word starts with an i and whose second
- * starts with a k, the two letters whose capitals a reader can turn into something else
+ * {@link Wallet#fromPhrase(String)} and through {@link Wallet#fromPhrase(char[])} alike (#311): the
+ * spaces of {@link TypedText}, commas, the numbers of a backup sheet and the case of a letter are
+ * read as nothing, everything else is refused, naming the word it stands in (#286, #309). A wallet
+ * whose first word starts with an i and whose second starts with a k, the two letters whose
+ * capitals a reader can turn into something else
  */
 class TypedPhraseTest
 {
@@ -133,27 +140,117 @@ class TypedPhraseTest
 				phrase -> phrase.substring(0, phrase.lastIndexOf(' ')), "this one has 23 words"));
 	}
 
-	@ParameterizedTest(name = "{0}")
-	@MethodSource("readAsTheWallet")
-	@DisplayName("a phrase typed with spaces, commas, numbers or capitals gives the wallet")
-	void aTypedPhrase_givesTheWallet(final Typed typed)
+	/** The two ways a phrase reaches a wallet */
+	enum Form
 	{
-		Wallet read = Wallet.fromPhrase(typed.form().apply(WALLET.phrase()));
+		/**
+		 * {@link Wallet#fromPhrase(String)}, deprecated since the words have a form of their own
+		 */
+		STRING {
+			@Override
+			Wallet read(final String phrase)
+			{
+				return Wallet.fromPhrase(phrase);
+			}
+		},
+
+		/** {@link Wallet#fromPhrase(char[])} (#311) */
+		CHARACTERS {
+			@Override
+			Wallet read(final String phrase)
+			{
+				return Wallet.fromPhrase(phrase.toCharArray());
+			}
+		};
+
+		abstract Wallet read(String phrase);
+	}
+
+	static Stream<Arguments> readAsTheWalletInEitherForm()
+	{
+		return eachForm(readAsTheWallet());
+	}
+
+	static Stream<Arguments> refusedInEitherForm()
+	{
+		return eachForm(refused());
+	}
+
+	private static Stream<Arguments> eachForm(final Stream<?> cases)
+	{
+		return cases
+			.flatMap(typed -> Stream.of(Form.values()).map(form -> Arguments.of(form, typed)));
+	}
+
+	@ParameterizedTest(name = "{1}, {0}")
+	@MethodSource("readAsTheWalletInEitherForm")
+	@DisplayName("a phrase typed with spaces, commas, numbers or capitals gives the wallet")
+	void aTypedPhrase_givesTheWallet(final Form form, final Typed typed)
+	{
+		Wallet read = form.read(typed.form().apply(WALLET.phrase()));
 
 		assertEquals(WALLET.address(), read.address());
 	}
 
-	@ParameterizedTest(name = "{0}")
-	@MethodSource("refused")
+	@ParameterizedTest(name = "{1}, {0}")
+	@MethodSource("refusedInEitherForm")
 	@DisplayName("a phrase with anything else in it is refused, naming the word it stands in")
-	void aPhraseWithAnythingElse_isRefused_namingTheWord(final Refused typed)
+	void aPhraseWithAnythingElse_isRefused_namingTheWord(final Form form, final Refused typed)
 	{
 		String phrase = typed.form().apply(WALLET.phrase());
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-			() -> Wallet.fromPhrase(phrase));
+			() -> form.read(phrase));
 
 		assertTrue(refused.getMessage().contains(typed.refusal()), refused.getMessage());
+	}
+
+	/**
+	 * The reader of characters is a second reader of the same text, so it is held to the first over
+	 * every code point of the Basic Multilingual Plane, in four places: in front of the first word,
+	 * in place of its first letter, in place of the first letter of the second word, and in place
+	 * of the space between them. Each place gives the same entropy, or the same refusal with the
+	 * same message (#311)
+	 */
+	@Test
+	@DisplayName("as characters a phrase is read as the String is, over every code point of the Basic Multilingual Plane")
+	void asCharacters_aPhraseIsReadAsTheStringIs_overEveryCodePointOfTheBasicPlane()
+	{
+		String phrase = WALLET.phrase();
+		List<String> differences = new ArrayList<>();
+		int compared = 0;
+		for (int codePoint = 0; codePoint <= 0xFFFF; codePoint++)
+		{
+			String typed = String.valueOf((char)codePoint);
+			for (String variant : List.of(typed + phrase, typed + phrase.substring(1),
+				phrase.substring(0, 5) + typed + phrase.substring(6),
+				phrase.substring(0, 4) + typed + phrase.substring(5)))
+			{
+				String asString = outcome(() -> SeedPhrase.toEntropy(SeedPhrase.parse(variant)));
+				String asCharacters = outcome(() -> SeedPhrase.toEntropy(variant.toCharArray()));
+				compared++;
+				if (!asString.equals(asCharacters))
+				{
+					differences.add(String.format(Locale.ROOT, "U+%04X: %s / %s", codePoint,
+						asString, asCharacters));
+				}
+			}
+		}
+
+		assertEquals(4 * 0x10000, compared, "phrases compared");
+		assertEquals(List.of(), differences);
+	}
+
+	private static String outcome(final Supplier<byte[]> read)
+	{
+		try
+		{
+			return Bytes.of(read.get()).toString();
+		}
+		catch (IllegalArgumentException refused)
+		{
+			return "refused: " + refused.getMessage();
+		}
 	}
 
 	/** 32 bytes whose first two words are the given ones of the list */

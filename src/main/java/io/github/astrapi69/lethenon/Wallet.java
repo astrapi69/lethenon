@@ -27,11 +27,13 @@ package io.github.astrapi69.lethenon;
 import java.security.KeyPair;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.function.Consumer;
 
 import io.github.astrapi69.crypt.api.algorithm.key.KeyPairGeneratorAlgorithm;
 import io.github.astrapi69.mystic.crypt.key.Ed25519ExpandedPrivateKey;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation.Curve;
+import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
 import io.github.astrapi69.mystic.crypt.secret.SecretShare;
 import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
 
@@ -58,6 +60,15 @@ import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
  * The backup is {@link SecretSharing} from mystic-crypt - Shamir over the entropy, with every share
  * knowing its split and its threshold, so shares of two different wallets or too few of them are
  * refused instead of combining into wrong entropy and a wallet that is silently somebody else's.
+ * <p>
+ * The words go in and out as a character array, {@link #phraseChars()} and
+ * {@link #fromPhrase(char[])}, which the caller overwrites when it is done with it (#311). Every
+ * copy of the entropy or of the words a wallet makes on its way to being one - the fresh entropy,
+ * the entropy of the words or the shares, the words the seed is stretched from - is overwritten
+ * before it is dropped. What a wallet keeps, its entropy and its seed, it keeps for as long as it
+ * is used. The package-visible forms that take a {@code held} consumer exist only so that a test
+ * can see those copies, since mystic-crypt's SecretCopies shows what it held only to a test in its
+ * own package (mystic-crypt#416).
  */
 public final class Wallet
 {
@@ -84,7 +95,8 @@ public final class Wallet
 	 */
 	static Wallet ofEntropy(final byte[] entropy)
 	{
-		return new Wallet(entropy);
+		return new Wallet(entropy, copy -> {
+		});
 	}
 
 	/**
@@ -97,7 +109,15 @@ public final class Wallet
 		return entropy.clone();
 	}
 
-	private Wallet(final byte[] entropy)
+	/**
+	 * The wallet of some entropy, its seed stretched from the words of the entropy
+	 *
+	 * @param entropy
+	 *            32 bytes; copied, not modified
+	 * @param held
+	 *            given every copy the stretching makes, the words among them, as soon as it exists
+	 */
+	private Wallet(final byte[] entropy, final Consumer<Object> held)
 	{
 		if (entropy.length != ENTROPY_LENGTH)
 		{
@@ -105,7 +125,12 @@ public final class Wallet
 				+ " bytes of entropy, 24 words, and this is " + entropy.length + " bytes");
 		}
 		this.entropy = entropy.clone();
-		this.seed = SeedPhrase.seed(SeedPhrase.fromEntropy(entropy), "");
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			char[] words = copies.hold(SeedPhrase.phraseChars(entropy, held));
+			held.accept(words);
+			this.seed = SeedPhrase.seed(words, "");
+		}
 	}
 
 	/**
@@ -115,9 +140,27 @@ public final class Wallet
 	 */
 	public static Wallet create()
 	{
-		byte[] entropy = new byte[ENTROPY_LENGTH];
-		new SecureRandom().nextBytes(entropy);
-		return new Wallet(entropy);
+		return create(copy -> {
+		});
+	}
+
+	/**
+	 * {@link #create()}, handing every copy it makes to {@code held} as soon as it exists, so that
+	 * a test can keep them and assert they are zero-filled once this returns (#311)
+	 *
+	 * @param held
+	 *            given the fresh entropy and every copy the stretching makes
+	 * @return the wallet
+	 */
+	static Wallet create(final Consumer<Object> held)
+	{
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			byte[] entropy = copies.hold(new byte[ENTROPY_LENGTH]);
+			held.accept(entropy);
+			new SecureRandom().nextBytes(entropy);
+			return new Wallet(entropy, held);
+		}
 	}
 
 	/**
@@ -132,18 +175,66 @@ public final class Wallet
 	 */
 	public static Wallet restore(final List<SecretShare> shares)
 	{
-		return new Wallet(SecretSharing.combine(shares));
+		return restore(shares, copy -> {
+		});
 	}
 
 	/**
-	 * Splits the entropy into shares, any {@code threshold} of which bring the wallet back
+	 * {@link #restore(List)}, handing every copy it makes to {@code held} as soon as it exists, so
+	 * that a test can keep them and assert they are zero-filled once this returns (#311)
 	 *
-	 * @param threshold
-	 *            how many shares a restore needs, at least 2
 	 * @param shares
-	 *            how many shares to make
-	 * @return the shares, each one encodable as a line of text with {@link SecretShare#encode()}
+	 *            at least as many shares of one split as that split needs
+	 * @param held
+	 *            given the entropy the shares combine into and every copy the stretching makes
+	 * @return the wallet
 	 */
+	static Wallet restore(final List<SecretShare> shares, final Consumer<Object> held)
+	{
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			byte[] entropy = copies.hold(SecretSharing.combine(shares));
+			held.accept(entropy);
+			return new Wallet(entropy, held);
+		}
+	}
+
+	/**
+	 * The wallet that a phrase was written down for, from the phrase as characters (#311)
+	 *
+	 * @param phrase
+	 *            the 24 words, read as {@link SeedPhrase#toEntropy(char[])} reads them: separated
+	 *            by any space or commas, numbered or not, in any case; read, not modified and not
+	 *            kept, the caller's to overwrite
+	 * @return the wallet, with every key it had
+	 * @throws IllegalArgumentException
+	 *             for a word that is not in the list, a checksum that does not match, or a valid
+	 *             phrase of fewer words, which is not a wallet of this chain
+	 */
+	public static Wallet fromPhrase(final char[] phrase)
+	{
+		return fromPhrase(phrase, copy -> {
+		});
+	}
+
+	/**
+	 * {@link #fromPhrase(char[])}, handing every copy it makes to {@code held} as soon as it
+	 * exists, so that a test can keep them and assert they are zero-filled once this returns
+	 *
+	 * @param phrase
+	 *            the 24 words
+	 * @param held
+	 *            given the entropy of the words, its checksum and every copy the stretching makes
+	 * @return the wallet
+	 */
+	static Wallet fromPhrase(final char[] phrase, final Consumer<Object> held)
+	{
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			return new Wallet(copies.hold(SeedPhrase.toEntropy(phrase, held)), held);
+		}
+	}
+
 	/**
 	 * The wallet that a phrase was written down for
 	 *
@@ -153,20 +244,77 @@ public final class Wallet
 	 * @throws IllegalArgumentException
 	 *             for a word that is not in the list, a checksum that does not match, or a valid
 	 *             phrase of fewer words, which is not a wallet of this chain
+	 * @deprecated a String cannot be overwritten, so the words stay in memory after the wallet is
+	 *             made; {@link #fromPhrase(char[])} takes them as characters (#311)
 	 */
+	@Deprecated(since = "0.10.0")
 	public static Wallet fromPhrase(final String phrase)
 	{
-		return new Wallet(SeedPhrase.toEntropy(SeedPhrase.parse(phrase)));
+		return fromPhrase(phrase, copy -> {
+		});
+	}
+
+	/**
+	 * {@link #fromPhrase(String)}, handing every copy it makes to {@code held}: the characters of
+	 * the String first, then what {@link #fromPhrase(char[], Consumer)} hands on
+	 *
+	 * @param phrase
+	 *            the 24 words
+	 * @param held
+	 *            given every copy made
+	 * @return the wallet
+	 */
+	static Wallet fromPhrase(final String phrase, final Consumer<Object> held)
+	{
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			char[] characters = copies.hold(phrase.toCharArray());
+			held.accept(characters);
+			return fromPhrase(characters, held);
+		}
+	}
+
+	/**
+	 * The 24 words to write down, as characters (#311)
+	 *
+	 * @return the phrase, words separated by single spaces; a new array on every call, the
+	 *         caller's, to be overwritten when it is no longer needed
+	 */
+	public char[] phraseChars()
+	{
+		return SeedPhrase.phraseChars(entropy);
 	}
 
 	/**
 	 * The 24 words to write down
 	 *
 	 * @return the phrase, words separated by single spaces
+	 * @deprecated a String cannot be overwritten, so the words stay in memory until something else
+	 *             is written there; {@link #phraseChars()} gives them as characters (#311)
 	 */
+	@Deprecated(since = "0.10.0")
 	public String phrase()
 	{
-		return String.join(" ", SeedPhrase.fromEntropy(entropy));
+		return phrase(copy -> {
+		});
+	}
+
+	/**
+	 * {@link #phrase()}, handing the characters the String is made of to {@code held}, so that a
+	 * test can assert they are zero-filled once this returns
+	 *
+	 * @param held
+	 *            given the characters of the phrase
+	 * @return the phrase
+	 */
+	String phrase(final Consumer<Object> held)
+	{
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			char[] characters = copies.hold(phraseChars());
+			held.accept(characters);
+			return new String(characters);
+		}
 	}
 
 	/**
