@@ -137,6 +137,17 @@ class NodeCommandTest extends AbstractCliTest
 	}
 
 	@Test
+	@DisplayName("node takes no --threads: mining runs on one thread, and the option is unknown (#201)")
+	void threads_isNoOptionOfTheNode()
+	{
+		assertEquals(2,
+			run(password, "node", "--chain", chain.toString(), "--listen", "0",
+				"--no-default-peers", "--mine", "--wallet", wallet, "--threads", "2", "--for", "1"),
+			out);
+		assertTrue(err.contains("Unknown options: '--threads', '2'"), err);
+	}
+
+	@Test
 	@DisplayName("an empty file without --mine, --peer or default peers fails with a message")
 	void anEmptyFileWithNothingToStartFrom_fails()
 	{
