@@ -141,3 +141,40 @@ One stays:
   character with its position and code point. Tried:
   `AddressTextTest.anInvisibleCharacter_isRefusedWithItsPositionAndCodePoint` has the case U+0080 now, and it
   passes with the mutant in place as it does without.
+
+## transport-A-B-C
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
+6e978fcb: 72 mutations, 62 detected (17 by timeout), 9 survived, 1 without coverage. Nine were gaps and have
+tests now:
+
+- `AnonymityZoneTest.aTransferHandedOverThroughTheOnionService_isRelayedInTheClear` for `AnonymityZone.isMember`
+  (line 86, `false` returned): a command connected through the onion service is a zone peer without a node
+  identity, and its transfer came from the zone, so it is relayed in the clear rather than taken for the node's own.
+- `AnonymousInboundTest.aFullZone_doesNotDialWhatItLearns` for `AnonymityZone.outgoing` (line 116, `0` returned): a
+  zone of one connection that has it leaves an onion address it learns in the book, rather than dialling it only to
+  be refused for its own limit.
+- `AnonymityZoneTest.anOwnTransfer_goesOnlyToTheZone` asserts now that nothing says the transfer waits, for
+  `AnonymityZone.send` (line 151, `false` returned after the transfer went out).
+- `AnonymityZoneTest.aWaitingTransfer_goesOutOnce` for `AnonymityZone.joined` (line 161, the removed call that
+  empties the waiting transfers).
+- `SyncMessagesTest.aPayloadWithAByteAfterItsEnd_isRefused` for `BlockRequest.decode` (line 56) and
+  `ChainEntry.decode` (line 79), the removed calls to `Wire.requireEnd`. The same test covers `Locator.decode`
+  (line 104) of the part transport-L-M-NoRoom-O.
+- `ClientTest.aNodeThatNeverSaysHello_isGivenUp_andTheConnectionClosed` for `Client.open` (line 74, the removed
+  handshake time, and line 88, the removed `close` when the HELLO does not come) and
+  `ClientTest.aClosedClient_closesItsConnection` for `Client.close` (line 131).
+
+One stays:
+
+- `Bootstrap.genesisFrom`, line 107, `VoidMethodCallMutator`: the call to `Client.closeInOrder` removed. Equivalent
+  for every peer that keeps the protocol. `closeInOrder` closes the client's direction and reads until the peer
+  closes the other (lines 112 to 125 of `Client`), so that a node has handled everything that was sent. Here the one
+  request the bootstrap sends (line 105) has been answered and the answer checked (line 106) before line 107, and
+  without the call the `try` with resources (line 92) closes the socket at once. A node records nothing when the
+  connection of a peer past its handshake ends with an `IOException` that is neither a `ProtocolViolation` nor a
+  timeout (`Node.recordTheEnd`, lines 629 to 645). The two differ only for a peer that, after its answer, sends a
+  frame `Frames.read` refuses (a length outside 1 to the maximum, line 89) or never closes its side: with the call,
+  `genesisFrom` refuses a block it has checked already; without it, the block is taken. No test pins that refusal, since it is not what the bootstrap is for:
+  the block was checked against the HELLO and verified before. Tried: `BootstrapTest` passes with the mutant in
+  place.
