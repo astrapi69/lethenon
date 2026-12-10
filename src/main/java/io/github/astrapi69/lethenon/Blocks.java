@@ -24,7 +24,6 @@
  */
 package io.github.astrapi69.lethenon;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -187,11 +186,5 @@ public final class Blocks
 			}
 		}
 		return java.util.Optional.empty();
-	}
-
-	/** The bytes of a text, for the encoder */
-	static byte[] utf8(final String text)
-	{
-		return text.getBytes(StandardCharsets.UTF_8);
 	}
 }
