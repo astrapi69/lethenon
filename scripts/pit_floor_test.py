@@ -214,22 +214,64 @@ class NotDetectedTest(Workspace):
     """The mutations that were neither killed nor timed out, which a reader needs one by one (#327):
     each is a test to write or a reason to give in docs/COVERAGE_EXCEPTIONS.md"""
 
-    def test_today_the_floor_names_none_of_them(self):
+    def test_each_is_listed_with_its_part_class_line_method_and_mutator(self):
         self.two_parts()
         self.write_report("alpha", ["KILLED"] * 10)
         self.write_mutations("beta", [mutation("p.Beta", "KILLED")] * 8 + [
-            mutation("p.Beta", "SURVIVED", line=42, method="parse",
-                     mutator="org.pitest.mutationtest.engine.gregor.mutators.NegateConditionalsMutator",
-                     description="negated conditional"),
             mutation("p.Beta$Inner", "NO_COVERAGE", line=7, method="close",
                      mutator="org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator",
-                     description="removed call to p/Beta::flush")])
+                     description="removed call to p/Beta::flush"),
+            mutation("p.Beta", "SURVIVED", line=42, method="parse",
+                     mutator="org.pitest.mutationtest.engine.gregor.mutators.NegateConditionalsMutator",
+                     description="negated conditional")])
 
         result = run("floor", self.parts_file, self.reports)
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertNotIn("p.Beta:42", result.stdout)
-        self.assertNotIn("p.Beta$Inner:7", result.stdout)
+        lines = result.stdout.splitlines()
+        header = lines.index("not detected, by part, class and line: 2")
+        self.assertEqual(["beta: survived p.Beta:42 in parse, NegateConditionalsMutator: negated conditional",
+                          "beta: no coverage p.Beta$Inner:7 in close, VoidMethodCallMutator: "
+                          "removed call to p/Beta::flush"], lines[header + 1:header + 3])
+        self.assertTrue(lines[-1].startswith("mutation score: 90.00 % (18 of 20 detected)"), lines[-1])
+
+    def test_what_is_listed_and_in_which_order(self):
+        survived = "SURVIVED"
+        cases = [
+            ("every mutation detected, one of them timed out",
+             {"alpha": [mutation("p.Alpha", "KILLED")] * 9 + [mutation("p.Alpha", "TIMED_OUT", line=3)],
+              "beta": [mutation("p.Beta", "KILLED")] * 10},
+             0, ["not detected, by part, class and line: none"]),
+            ("by part, then class, then line as a number",
+             {"alpha": [mutation("p.Alpha", "KILLED")] * 7 + [
+                 mutation("p.AlphaTwo", survived, line=1), mutation("p.Alpha", survived, line=30),
+                 mutation("p.Alpha", survived, line=4)],
+              "beta": [mutation("p.Beta", "KILLED")] * 9 + [mutation("p.Beta", survived, line=2)]},
+             1, ["not detected, by part, class and line: 4",
+                 "alpha: survived p.Alpha:4 in method, MathMutator: replaced one thing with another",
+                 "alpha: survived p.Alpha:30 in method, MathMutator: replaced one thing with another",
+                 "alpha: survived p.AlphaTwo:1 in method, MathMutator: replaced one thing with another",
+                 "beta: survived p.Beta:2 in method, MathMutator: replaced one thing with another"]),
+            ("a part without a report lists nothing of it",
+             {"alpha": [mutation("p.Alpha", "KILLED")] * 9 + [mutation("p.Alpha", survived, line=5)]},
+             1, ["not detected, by part, class and line: 1",
+                 "alpha: survived p.Alpha:5 in method, MathMutator: replaced one thing with another"]),
+        ]
+        for name, reports, code, expected in cases:
+            with self.subTest(name):
+                shutil.rmtree(self.reports, True)
+                self.two_parts()
+                for part, mutations in reports.items():
+                    self.write_mutations(part, mutations)
+
+                result = run("floor", self.parts_file, self.reports)
+
+                self.assertEqual(code, result.returncode, result.stdout + result.stderr)
+                lines = result.stdout.splitlines()
+                header = next(index for index, line in enumerate(lines) if line.startswith("not detected"))
+                self.assertEqual(expected, lines[header:header + len(expected)])
+                self.assertFalse(any(line.startswith(("alpha: survived", "beta: survived", "alpha: timed"))
+                                     for line in lines[header + len(expected):]), result.stdout)
 
 
 class PartsTest(Workspace):
