@@ -33,10 +33,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -102,6 +104,83 @@ class RedialTest
 					"the refusal is recorded once, not on every attempt: " + node.refusals());
 			}
 		}
+	}
+
+	/**
+	 * A configured peer whose connections open and end before its HELLO has failed, as one that
+	 * cannot be reached has: each attempt waits a longer pause than the one before. A connection
+	 * that ended after its handshake is no failure, and counting it as one, or this as none, would
+	 * dial the peer again after the first pause every time
+	 */
+	@Test
+	@DisplayName("a configured peer that ends every handshake waits longer each time")
+	void aConfiguredPeerThatEndsEveryHandshake_waitsLongerEachTime() throws Exception
+	{
+		try (ServerSocket closing = closingServer();
+			Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST))
+		{
+			assertTheFourthAttemptWaitsThePauseAfterThree(node,
+				new PeerAddress("127.0.0.1", closing.getLocalPort()), closing);
+		}
+	}
+
+	/** The same for a configured onion address, dialled through the anonymity zone */
+	@Test
+	@DisplayName("a configured onion address that ends every handshake waits longer each time")
+	void aConfiguredOnionAddressThatEndsEveryHandshake_waitsLongerEachTime() throws Exception
+	{
+		PeerAddress onion = PeerAddress
+			.parse("cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.onion:18484");
+		try (ServerSocket closing = closingServer();
+			Socks5Server socks = Socks5Server.start();
+			Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST)
+				.anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			socks.route(onion.host(), onion.port(), closing.getLocalPort());
+
+			assertTheFourthAttemptWaitsThePauseAfterThree(node, onion, closing);
+		}
+	}
+
+	/** A listener that closes every connection as soon as it has accepted it, before any HELLO */
+	private static ServerSocket closingServer() throws IOException
+	{
+		return new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+	}
+
+	/**
+	 * Configures the peer, notes when each attempt reaches the closing listener, and checks the gap
+	 * between the third and the fourth: the failure is recorded after the accept and the next
+	 * attempt is due a pause later, so the gap is at least the pause after three failures (400 ms
+	 * here, against 100 ms when the attempts were not counted as failures)
+	 */
+	private static void assertTheFourthAttemptWaitsThePauseAfterThree(final Node node,
+		final PeerAddress peer, final ServerSocket closing) throws IOException
+	{
+		List<Long> accepted = new CopyOnWriteArrayList<>();
+		Thread.ofVirtual().start(() -> {
+			while (!closing.isClosed())
+			{
+				try (Socket socket = closing.accept())
+				{
+					accepted.add(System.nanoTime());
+				}
+				catch (IOException closed)
+				{
+					return;
+				}
+			}
+		});
+		node.connectAll(List.of(peer));
+
+		await("four attempts", () -> accepted.size() >= 4);
+
+		long pauseAfterThree = new Redials(FIRST, LONGEST).pauseAfter(3).toMillis();
+		long thirdToFourth = (accepted.get(3) - accepted.get(2)) / 1_000_000L;
+		assertTrue(thirdToFourth >= pauseAfterThree - 5L,
+			"between the third and the fourth " + "attempt " + thirdToFourth
+				+ " ms, the pause after three failures is " + pauseAfterThree + " ms; "
+				+ node.refusals());
 	}
 
 	@Test

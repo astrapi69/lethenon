@@ -28,6 +28,44 @@ for `CanonicalEncoding.readBlockHeader` (line 248, the removed call to `requireK
   exactly `fromHeight` is admitted before the comparison runs, and a line that does not admit its own start cannot
   be built.
 
+## transport-D-F
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 49
+mutations, 46 detected (11 of them by a timeout), 3 survived, 0 without coverage. All three were gaps and have
+tests now, so none stays:
+
+- `Frames.write`, line 60, `>` becomes `>=`, and `Frames.read`, line 89, the boundary of one of its two
+  comparisons changed (the log names the line, not which of the two): `FramesTest.aFrameAtAnEdgeOfTheLength_isWrittenAndRead`
+  writes and reads a frame of length 1 (the type alone), one of exactly the maximum the reader accepts, and one of
+  exactly `Frames.MAXIMUM_FRAME`, so it covers both comparisons.
+- `Discovery.isItself`, line 132, the removed call to `PeerBook.isItself`:
+  `DiscoveryTest.anAddressThatIsThisNodeItself_isNeverDialledAgain` follows Node's order (isItself, then
+  unreachable) and asserts that the address does not wait, is not dialled after the pause, and is not taken up
+  again when a peer passes it on.
+
+## transport-Node-conditionals
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 88
+mutations, 81 detected (47 of them by a timeout), 7 survived, 0 without coverage. Six were gaps and have tests now:
+
+- `Node.endedDial`, line 436, `if (admitted)` negated, and `Node.serveAnonymously`, line 1163, `peer != null`
+  negated: `RedialTest.aConfiguredPeerThatEndsEveryHandshake_waitsLongerEachTime` and
+  `RedialTest.aConfiguredOnionAddressThatEndsEveryHandshake_waitsLongerEachTime` let a configured peer end every
+  handshake before HELLO and check that the fourth attempt waits the pause after three failures.
+- `Node.preferred`, line 692, either comparison negated: `DuplicateConnectionTest.theConnectionBothKeep_isTheOneTheSmallerIdentityDialled`.
+  A negated comparison still leaves both ends with the same connection, only the other one, so the existing tests
+  of #117 passed; the new one checks which.
+- `Node.listenAnonymously`, line 1011, `<` becomes `<=`, and `Node.acceptAnonymously`, line 1048, `>` becomes `>=`:
+  `AnonymousInboundTest.anOnionServiceWithALimitOfOne_takesOneZonePeer_andRefusesTheSecond`.
+
+One stays:
+
+- `Node.preferred`, line 692, `ConditionalsBoundaryMutator`: `nodeId < peer.hello().nodeId()` becomes `<=`.
+  Equivalent. The two differ only for a peer with this node's own identity, and such a peer never reaches
+  `preferred`: its only caller is `admit` (line 671), which runs after `shakeHands` has refused a HELLO with this
+  node's identity as "this node itself" (line 728), and an identity of 0, a command's, never counts as a duplicate
+  (line 663). Tried: a node's identity is drawn and never 0 (`drawNodeId`, line 202), and no option sets it.
+
 ## root-T-W
 
 Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 171
