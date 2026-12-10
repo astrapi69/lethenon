@@ -142,6 +142,33 @@ class AnonymousInboundTest
 	}
 
 	/**
+	 * c's zone takes one connection and has it, to b, when b passes a's onion address on: peer
+	 * exchange counts the zone's open connections and leaves the address in the book, rather than
+	 * dialling it only to be refused for the zone's own limit
+	 */
+	@Test
+	@DisplayName("a full anonymity zone does not dial the onion addresses it learns")
+	void aFullZone_doesNotDialWhatItLearns() throws Exception
+	{
+		try (Socks5Server socks = Socks5Server.start();
+			Node a = onionNode(socks, ONION_A);
+			Node b = onionNode(socks, ONION_B);
+			Node c = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 1))
+		{
+			a.connectAll(List.of(ONION_B));
+			await("a and b in the zone", () -> b.anonymousPeers().size() == 1);
+
+			c.connectAll(List.of(ONION_B));
+
+			await("c heard of a from b", () -> c.anonymousHeardOf().contains(ONION_A));
+			Thread.sleep(700L);
+			assertEquals(1, c.anonymousPeers().size(), "c: " + c.refusals());
+			assertTrue(c.refusals().stream().noneMatch(reason -> reason.contains(ONION_A.host())),
+				"a's address was not dialled at all: " + c.refusals());
+		}
+	}
+
+	/**
 	 * The silent address is a real onion node for b and a, and a mute listener for c alone: b keeps
 	 * it confirmed and passes it on for as long as the test runs. Up to 2026-11 b learnt it from a
 	 * handshake that left at once, dialled it itself, and forgot it when its own handshake timed
@@ -414,6 +441,32 @@ class AnonymousInboundTest
 		try (Socks5Server socks = Socks5Server.start(); Node b = onionNode(socks, ONION_B))
 		{
 			assertTrue(b.anonymouslyListeningOn().isLoopbackAddress());
+		}
+	}
+
+	/**
+	 * The onion service's limit counts the zone peers it accepts, and 1 is a limit like any other:
+	 * the service starts with it, takes its first connection and refuses the next with the reason
+	 */
+	@Test
+	@DisplayName("an onion service with a limit of one takes one zone peer and refuses the second")
+	void anOnionServiceWithALimitOfOne_takesOneZonePeer_andRefusesTheSecond() throws IOException
+	{
+		try (Socks5Server socks = Socks5Server.start();
+			Node b = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10);
+			Node a = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10);
+			Node c = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			socks.route(ONION_B.host(), ONION_B.port(), b.listenAnonymously(ONION_B, 0, 1));
+
+			a.connectAll(List.of(ONION_B));
+			await("the first zone peer", () -> b.anonymousPeers().size() == 1);
+			c.connectAll(List.of(ONION_B));
+
+			await("the second connection refused for the limit", () -> b.refusals().stream()
+				.anyMatch(reason -> reason.contains("it has 1 connections, its limit")));
+			assertEquals(1, b.anonymousPeers().size(), "zone peers of the service");
+			assertEquals(List.of(), c.anonymousPeers(), "zone peers of the second node");
 		}
 	}
 
