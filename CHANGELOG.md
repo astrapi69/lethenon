@@ -4,6 +4,14 @@
 Unreleased
 -------------
 
+- `node --mine --threads N` mines on N threads, from 1, the default, to as many as the machine has
+  processors; any other number is refused before the password is read (#201). Thread `i` of `N` tries
+  the counters `i, i+N, i+2N, ...` of the same block, so no two try the same pun, and the first block
+  found ends the round for the others. The start line names the threads. For programs:
+  `Blocks.mine(body, attempts, first, step)` beside `Blocks.mine(body, attempts)`, which is its part
+  0 of 1, and `Miner.start(node, beneficiary, pun, threads)`. The mining threads are platform threads
+  now, also the one of the default, so that they cannot hold the carriers the node's virtual threads
+  answer its peers on
 - A command that migrates a chain file of 0.5.0 into a database says so (#219): one line on standard
   output, before anything else it prints about the chain and before a node's start line, naming the
   chain, the blocks and waiting transfers it compared and the old files it kept, and that 0.5.0 can no

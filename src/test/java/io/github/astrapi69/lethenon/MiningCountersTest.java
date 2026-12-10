@@ -25,6 +25,8 @@
 package io.github.astrapi69.lethenon;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -108,5 +110,72 @@ class MiningCountersTest
 	void theAttempts_areCountedFromZero(final Attempts attempts)
 	{
 		assertEquals(attempts.found(), Blocks.mine(UNMINED, attempts.attempts()).isPresent());
+	}
+
+	record Part(String name, long first, int step) {
+		@Override
+		public String toString()
+		{
+			return name;
+		}
+	}
+
+	static Stream<Part> parts()
+	{
+		return Stream.of(new Part("part 0 of 1, the counters of one thread", 0L, 1),
+			new Part("part 0 of 2", 0L, 2), new Part("part 1 of 2", 1L, 2),
+			new Part("part 0 of 3", 0L, 3), new Part("part 1 of 3", 1L, 3),
+			new Part("part 2 of 3", 2L, 3), new Part("part 3 of 4", 3L, 4));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("parts")
+	@DisplayName("thread i of n tries i, i + n, i + 2n and on, and finds the smallest of those counters that mines the block (#201)")
+	void aPart_findsTheSmallestOfItsCounters(final Part part)
+	{
+		long expected = smallestCounter(part.first(), part.step());
+		long attemptsToReachIt = (expected - part.first()) / part.step() + 1L;
+
+		assertEquals(withCounter(expected),
+			Blocks.mine(UNMINED, attemptsToReachIt, part.first(), part.step()).orElseThrow());
+		assertTrue(
+			Blocks.mine(UNMINED, attemptsToReachIt - 1L, part.first(), part.step()).isEmpty(),
+			"one attempt short of it finds nothing");
+	}
+
+	record Refused(String name, long first, int step, String message) {
+		@Override
+		public String toString()
+		{
+			return name;
+		}
+	}
+
+	static Stream<Refused> refusedParts()
+	{
+		return Stream.of(
+			new Refused("a negative first counter", -1L, 1, "not from -1 in steps of 1"),
+			new Refused("a step of 0", 0L, 0, "not from 0 in steps of 0"),
+			new Refused("a negative step", 2L, -3, "not from 2 in steps of -3"));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("refusedParts")
+	@DisplayName("counters that do not count up from 0 or more are refused with the values (#201)")
+	void aPartThatDoesNotCountUp_isRefused(final Refused refused)
+	{
+		IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+			() -> Blocks.mine(UNMINED, 10L, refused.first(), refused.step()));
+
+		assertTrue(thrown.getMessage().endsWith(refused.message()), thrown.getMessage());
+	}
+
+	@Test
+	@DisplayName("a counter past the largest long is refused rather than wrapped to a negative one (#201)")
+	void aCounterPastTheLargestLong_isRefused()
+	{
+		assertFalse(Blocks.isMined(withCounter(Long.MAX_VALUE)), "the premise: it does not mine");
+
+		assertThrows(ArithmeticException.class, () -> Blocks.mine(UNMINED, 2L, Long.MAX_VALUE, 1));
 	}
 }

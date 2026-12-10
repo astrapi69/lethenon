@@ -114,6 +114,10 @@ class NodeCommand implements Callable<Integer>
 	@Option(names = "--wallet", description = "the wallet the mined blocks pay; needs --mine")
 	Path wallet;
 
+	@Option(names = "--threads", defaultValue = "1", description = "how many threads mine, at most "
+		+ "as many as the machine has processors; needs --mine; default: ${DEFAULT-VALUE}")
+	int threads;
+
 	@Option(names = "--pun", defaultValue = "watching is not protecting", description = "the words mining varies; default: ${DEFAULT-VALUE}")
 	String pun;
 
@@ -168,6 +172,7 @@ class NodeCommand implements Callable<Integer>
 		{
 			throw new IllegalArgumentException("--mine pays a wallet: name it with --wallet");
 		}
+		Miner.requireThreads(threads);
 		List<PeerAddress> given = peers.stream().map(PeerAddress::parse).toList();
 		ChainCommand.refuseAnOnionPeerWithoutTor(given, proxy != null || txProxy != null,
 			"--proxy, or with --tx-proxy for the anonymity zone");
@@ -205,7 +210,8 @@ class NodeCommand implements Callable<Integer>
 					+ ", connecting " + outbound + zone
 					+ (mine
 						? ", mining for "
-							+ ChainCommand.accountText(beneficiary, Chain.TEST_IDENTIFIER)
+							+ ChainCommand.accountText(beneficiary, Chain.TEST_IDENTIFIER) + " on "
+							+ threads + " thread(s)"
 						: ""));
 				long minedBlocks = runUntilStopped(node, beneficiary, stop, out);
 				out.println("stopped at height " + (node.chain().size() - 1) + ", mined "
@@ -277,8 +283,11 @@ class NodeCommand implements Callable<Integer>
 			+ node.incomingConnections() + " incoming connection(s))"
 			+ (txProxy == null ? "" : ", " + node.anonymousPeers().size() + " anonymity peer(s)")
 			+ ", " + node.pending().size() + " transfer(s) waiting"
-			+ (miner == null ? "" : ", mined " + miner.minedBlocks() + " block(s)") + ", "
-			+ (node.refusalCount() - refusalsReported) + " refusal(s) since the last line";
+			+ (miner == null
+				? ""
+				: ", mined " + miner.minedBlocks() + " block(s) on " + miner.threads()
+					+ " thread(s)")
+			+ ", " + (node.refusalCount() - refusalsReported) + " refusal(s) since the last line";
 	}
 
 	/**
@@ -493,7 +502,7 @@ class NodeCommand implements Callable<Integer>
 	private long runUntilStopped(final Node node, final Bytes beneficiary, final Stop stop,
 		final PrintStream out)
 	{
-		Miner miner = beneficiary == null ? null : Miner.start(node, beneficiary, pun);
+		Miner miner = beneficiary == null ? null : Miner.start(node, beneficiary, pun, threads);
 		try
 		{
 			long interval = statusSeconds * 1_000_000_000L;
