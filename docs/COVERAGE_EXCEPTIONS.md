@@ -28,6 +28,120 @@ for `CanonicalEncoding.readBlockHeader` (line 248, the removed call to `requireK
   exactly `fromHeight` is admitted before the comparison runs, and a line that does not admit its own start cannot
   be built.
 
+## transport-D-F
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 49
+mutations, 46 detected (11 of them by a timeout), 3 survived, 0 without coverage. All three were gaps and have
+tests now, so none stays:
+
+- `Frames.write`, line 60, `>` becomes `>=`, and `Frames.read`, line 89, the boundary of one of its two
+  comparisons changed (the log names the line, not which of the two): `FramesTest.aFrameAtAnEdgeOfTheLength_isWrittenAndRead`
+  writes and reads a frame of length 1 (the type alone), one of exactly the maximum the reader accepts, and one of
+  exactly `Frames.MAXIMUM_FRAME`, so it covers both comparisons.
+- `Discovery.isItself`, line 132, the removed call to `PeerBook.isItself`:
+  `DiscoveryTest.anAddressThatIsThisNodeItself_isNeverDialledAgain` follows Node's order (isItself, then
+  unreachable) and asserts that the address does not wait, is not dialled after the pause, and is not taken up
+  again when a peer passes it on.
+
+## transport-Node-conditionals
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 88
+mutations, 81 detected (47 of them by a timeout), 7 survived, 0 without coverage. Six were gaps and have tests now:
+
+- `Node.endedDial`, line 436, `if (admitted)` negated, and `Node.serveAnonymously`, line 1163, `peer != null`
+  negated: `RedialTest.aConfiguredPeerThatEndsEveryHandshake_waitsLongerEachTime` and
+  `RedialTest.aConfiguredOnionAddressThatEndsEveryHandshake_waitsLongerEachTime` let a configured peer end every
+  handshake before HELLO and check that the fourth attempt waits the pause after three failures.
+- `Node.preferred`, line 692, either comparison negated: `DuplicateConnectionTest.theConnectionBothKeep_isTheOneTheSmallerIdentityDialled`.
+  A negated comparison still leaves both ends with the same connection, only the other one, so the existing tests
+  of #117 passed; the new one checks which.
+- `Node.listenAnonymously`, line 1011, `<` becomes `<=`, and `Node.acceptAnonymously`, line 1048, `>` becomes `>=`:
+  `AnonymousInboundTest.anOnionServiceWithALimitOfOne_takesOneZonePeer_andRefusesTheSecond`.
+
+One stays:
+
+- `Node.preferred`, line 692, `ConditionalsBoundaryMutator`: `nodeId < peer.hello().nodeId()` becomes `<=`.
+  Equivalent. The two differ only for a peer with this node's own identity, and such a peer never reaches
+  `preferred`: its only caller is `admit` (line 671), which runs after `shakeHands` has refused a HELLO with this
+  node's identity as "this node itself" (line 728), and an identity of 0, a command's, never counts as a duplicate
+  (line 663). Tried: a node's identity is drawn and never 0 (`drawNodeId`, line 202), and no option sets it.
+
+## root-T-W
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 171
+mutations, 165 detected, 5 survived, 1 without coverage. The five that survived were gaps and have tests now:
+
+- `TransactionBody`, line 83, `>` becomes `>=`: `CanonicalEncodingTest.aMemo_ofExactlyTheLimit_isKept` builds a
+  memo of exactly `MEMO_LIMIT` characters and reads it back through the encoding.
+- `Transfers.prepare`, line 78, `<` becomes `<=`: `TransfersTest.exactlyWhatIsStillAvailable_feeIncluded_isPrepared`
+  spends exactly what the waiting transfers leave, the fee included.
+- `Transfers`, line 105, the filter of `countFrom` returning `true`:
+  `TransfersTest.aWaitingTransferOfAnotherAccount_takesNoNonceOfThisOne`.
+- `TypedText.asCharacterClass` and its lambda, line 80, `""` returned:
+  `TypedTextTest.theCharacterClass_matchesExactlyTheList` compiles the class and compares it with the list at every
+  code point. The tests of `SeedPhrase` detect the same mutant in a JVM of their own, yet PIT counted it as
+  survived; the likely reason, not measured, is that `SeedPhrase` compiles its pattern once, when its class loads,
+  and PIT's minion had loaded it before the mutant was in place. The class is read directly now, so the order no
+  longer decides.
+
+One stays:
+
+- `WalletFile.cannotRun`, line 319, `NullReturnValsMutator`: `null` instead of the `IllegalStateException`, so
+  `throw` would throw a `NullPointerException`. Not reached by a test, and not reachable on a working installation.
+  It runs only when `PassphraseEnvelope` (mystic-crypt 13.15) throws a `GeneralSecurityException` while sealing
+  (line 156) or opening (line 289), which it declares for a key that cannot be derived or sealing that fails: the
+  JCA without PBKDF2 or AES-GCM. What a caller can cause arrives otherwise: a wrong password or an altered file as a
+  `SecurityException`, another format as an `IllegalArgumentException`, and `PassphraseCryptor.decrypt`, which reads
+  the files of 0.1.0, declares no `GeneralSecurityException` at all. Tried: taking the provider away in a test would
+  take it from every other test in the same JVM.
+
+## root-A-B
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
+6e978fcb: 157 mutations, 144 detected, 12 survived, 1 without coverage. Ten were gaps and have tests now:
+
+- `AddressTextTest.theForm_isCheckedPartByPart` refuses a text of one part and one of two parts whose first part
+  is no network, for the lambda in `AddressText.readOldForm` (line 277, `true` returned for every part): until
+  now only a text of four parts reached that refusal, and the number of parts alone refuses it there.
+- `AddressTextTest.theTwoOldForms_areNotTakenForEachOther` for `AddressText.readOldForm` (line 287, the condition
+  that picks the message negated): the old key of an account read as a published address, and an old address
+  read as an account, each with its own message.
+- `AddressTextTest.keysThatAreNoKeys_areRefused` refuses an address whose spend key is no Ed25519 key, naming
+  part 3, for `AddressText.Written.publishedAddress` (line 426, the removed call to `requireDecodes`, and
+  `firstKeyPart + 1` becoming `firstKeyPart - 1`).
+- `AmountTest.theHashCode_followsTheAmount` and the new `BytesTest.theHashCode_followsTheContent` for the two
+  `hashCode` methods (`Amount`, line 197, and `Bytes`, line 107, 0 returned). Both keep the contract of
+  `hashCode` with the mutant; what they lose is the spread. `Bytes` is the key of the balances and nonces of
+  `ChainState` and the senders of `TransactionPool`, all in hash maps, and is not comparable, so a map whose keys
+  all collide finds a key by walking every entry.
+- `BlocksTest.aPunOfExactlyTheLimit_isTaken` for the constructor of `BlockBody` (line 82, `pun.length() >
+  PUN_LIMIT` becomes `>=`): until now only a pun one character beyond the limit was built, which both refuse.
+- The new `BlockLimitsTest` for the constructor of `BlockLimits` (line 59, `futureMillis < 0L` becoming
+  `<= 0L`, and line 64, `maximumBytes < 1` becoming `<= 1`): no time in the future and one byte are taken, one
+  below each is refused with its message.
+- `BlocksTest.aCounterThatReachesTheLimitExactly_isStillMined` for `Blocks.mine` (line 177, `pun.length() >
+  BlockBody.PUN_LIMIT` becomes `>=`): the pun a counter brings exactly to the limit is mined, one character more
+  is not.
+
+Two are not in this part any more, each removed by a pull request of its own:
+
+- `Amount.parse`, line 102, `ConditionalsBoundaryMutator`: `point < 0` became `point <= 0`. The two differed for
+  a text that starts with the point, which both refused, by a `NumberFormatException` that did not name the
+  text. Looking at it showed that `parse` took texts `toString` never writes, such as "1.-0000001" for
+  0.99999999 LETH; #371 made it refuse them, with the text, and `parse` now checks the whole text against what
+  `toString` writes before it looks for the point.
+- `Blocks.utf8`, line 195, `NullReturnValsMutator`: no coverage, because nothing called the method. #369
+  removed it.
+
+One stays:
+
+- `AddressText.normalised`, line 219, `ConditionalsBoundaryMutator`: `codePoint < 0x80` becomes
+  `codePoint <= 0x80`. Equivalent. The two differ only at U+0080, a C1 control character, for which
+  `Character.isLetterOrDigit` is false, so `asciiLetterOrDigit` is false either way and line 220 refuses the
+  character with its position and code point. Tried:
+  `AddressTextTest.anInvisibleCharacter_isRefusedWithItsPositionAndCodePoint` has the case U+0080 now, and it
+  passes with the mutant in place as it does without.
+
 ## transport-A-B-C
 
 Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on

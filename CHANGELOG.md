@@ -4,6 +4,10 @@
 Unreleased
 -------------
 
+- `lethenon sync` writes the chain it ends on also when the peer is on a fork with more work and no
+  more blocks than the file held: until now the file kept the lighter chain, while the sync reported
+  the height of the fork it had taken. `Sync.once` writes whenever the chain changed; `Synced.taken()`
+  stays the difference in blocks, which is 0 or less after such a switch
 - A wallet can be closed (#311): `Wallet` is `AutoCloseable`, and `close()` overwrites the entropy and
   the seed it keeps. Every use of a closed wallet throws an `IllegalStateException` rather than
   answering with the keys of a seed of zeros, writing it to a wallet file included; closing it again

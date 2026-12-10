@@ -201,4 +201,26 @@ class BlocksTest
 		assertThrows(IllegalArgumentException.class,
 			() -> aBlock(0, "x".repeat(BlockBody.PUN_LIMIT + 1), new ArrayList<>()));
 	}
+
+	@Test
+	@DisplayName("a pun of exactly the limit is taken")
+	void aPunOfExactlyTheLimit_isTaken()
+	{
+		assertEquals(BlockBody.PUN_LIMIT,
+			aBlock(0, "x".repeat(BlockBody.PUN_LIMIT), new ArrayList<>()).pun().length());
+	}
+
+	@Test
+	@DisplayName("mining takes a counter that brings the pun exactly to its limit, and none beyond it")
+	void aCounterThatReachesTheLimitExactly_isStillMined()
+	{
+		String reachesTheLimit = "x".repeat(BlockBody.PUN_LIMIT - " #0".length());
+
+		Optional<BlockBody> mined = Blocks.mine(aBlock(0, reachesTheLimit, new ArrayList<>()), 1L,
+			0L, 1);
+
+		assertEquals(BlockBody.PUN_LIMIT, mined.orElseThrow().pun().length());
+		assertTrue(
+			Blocks.mine(aBlock(0, reachesTheLimit + "x", new ArrayList<>()), 1L, 0L, 1).isEmpty());
+	}
 }

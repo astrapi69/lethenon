@@ -45,7 +45,9 @@ import io.github.astrapi69.lethenon.ConsensusRules;
  * work the peer announced. Every block is verified by the replay a node uses, so nothing is taken
  * that the chain library does not verify, and the peer is asked for blocks only: no balance, no
  * account, nothing about the wallet (ADR 0003). The chain file is written once, at the end, and
- * only when the chain grew; a sync that fails writes nothing. The pending file is not touched.
+ * only when the chain changed: when it grew, or when the node took a fork with more work, which can
+ * hold as many blocks as the file did, or fewer. A sync that fails writes nothing. The pending file
+ * is not touched.
  * <p>
  * Test network only, as every node: a main chain file is refused before anything is sent.
  */
@@ -72,9 +74,10 @@ public final class Sync
 	public record Synced(String chainIdentifier, long blocksBefore, long blocksAfter) {
 
 		/**
-		 * How many blocks the sync took from the peer
+		 * How many blocks the sync took from the peer, counted as how many the chain grew by
 		 *
-		 * @return {@code blocksAfter - blocksBefore}
+		 * @return {@code blocksAfter - blocksBefore}; after a switch to a fork with more work and
+		 *         as many blocks as the file held, or fewer, 0 or less
 		 */
 		public long taken()
 		{
@@ -146,7 +149,7 @@ public final class Sync
 			}
 			waitForTheTip(node, peer, within);
 			List<BlockBody> after = node.chain();
-			if (after.size() > before.size())
+			if (!after.equals(before))
 			{
 				file.write(after);
 			}

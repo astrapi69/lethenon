@@ -241,6 +241,21 @@ class AddressTextTest
 	}
 
 	@Test
+	@DisplayName("an old address and the old key of an account are not taken for each other either")
+	void theTwoOldForms_areNotTakenForEachOther()
+	{
+		IllegalArgumentException accountAsPublished = assertThrows(IllegalArgumentException.class,
+			() -> AddressText.published(ACCOUNT.toString(), Chain.TEST_IDENTIFIER));
+		IllegalArgumentException publishedAsAccount = assertThrows(IllegalArgumentException.class,
+			() -> AddressText.account(ADDRESS.toText(), Chain.TEST_IDENTIFIER));
+
+		assertEquals("this is the key of an account, not a published address",
+			accountAsPublished.getMessage());
+		assertEquals("this is a published address, not the key of an account",
+			publishedAsAccount.getMessage());
+	}
+
+	@Test
 	@DisplayName("each step of the form is refused with its own message")
 	void theForm_isCheckedPartByPart()
 	{
@@ -250,6 +265,10 @@ class AddressTextTest
 		assertRefused("an address was expected, and the text is empty", "");
 		assertRefused("an address starts with leth1: or tleth1:, and this one starts with 'lath1'",
 			"lath1:" + view + ":" + spend + ":00000000");
+		assertRefused("an address starts with leth1: or tleth1:, and this one starts with 'lath1'",
+			"lath1:" + view);
+		assertRefused("an address starts with leth1: or tleth1:, and this one starts with 'nokey'",
+			"nokey");
 		assertRefused("an address has 3 parts (an account) or 4 (a published address), separated "
 			+ "by ':', and this one has 5", "leth1:" + view + ":" + spend + ":00:00000000");
 		assertRefused("part 2 is no key in hexadecimal: it needs an even number of the characters "
@@ -272,7 +291,13 @@ class AddressTextTest
 		IllegalArgumentException noAccount = assertThrows(IllegalArgumentException.class,
 			() -> AddressText.account(noKey, Chain.IDENTIFIER));
 
+		IllegalArgumentException noSpendKey = assertThrows(IllegalArgumentException.class,
+			() -> AddressText.published(
+				withChecksum("leth1:" + ADDRESS.viewKey() + ":" + ADDRESS.viewKey()),
+				Chain.IDENTIFIER));
+
 		assertEquals("part 2 is no X25519 public key", wrongKeys.getMessage());
+		assertEquals("part 3 is no Ed25519 public key", noSpendKey.getMessage());
 		assertEquals("part 2 is no public key of a signature suite (ed25519, ml-dsa-65)",
 			noAccount.getMessage());
 	}
@@ -381,7 +406,7 @@ class AddressTextTest
 	}
 
 	@ParameterizedTest(name = "code point {0} (decimal) is refused with its position")
-	@ValueSource(ints = { 0x200B, 0xFEFF, 0x202E })
+	@ValueSource(ints = { 0x200B, 0xFEFF, 0x202E, 0x80 })
 	@DisplayName("an invisible character or a direction control is refused, naming its position and code point")
 	void anInvisibleCharacter_isRefusedWithItsPositionAndCodePoint(final int codePoint)
 	{

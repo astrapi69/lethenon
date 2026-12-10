@@ -145,6 +145,24 @@ class LiftOnTheCommandLineTest extends AbstractCliTest
 		assertTrue(lines.get(1).contains("took 1 block(s)"), out);
 	}
 
+	@Test
+	@DisplayName("sync from a peer on the same chain writes nothing, so a chain of version 1 stays at version 1")
+	void syncThatTakesNothing_liftsNothing() throws Exception
+	{
+		List<BlockBody> blocks = new ChainFile(chain).require();
+		try (Node node = Node.on(blocks))
+		{
+			int port = node.listen(0);
+
+			assertEquals(0,
+				run("", "sync", "--chain", chain.toString(), "--peer", "127.0.0.1:" + port), err);
+		}
+
+		assertEquals(1, userVersion(chain));
+		assertFalse(out.contains("lifted"), out);
+		assertTrue(out.contains("took 0 block(s)"), out);
+	}
+
 	/** The tables as 0.6.0 to 0.9.0 wrote them */
 	private static void asVersion1(final Path path) throws SQLException
 	{
