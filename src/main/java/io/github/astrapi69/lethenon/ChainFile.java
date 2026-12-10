@@ -47,6 +47,7 @@ import java.util.function.UnaryOperator;
  * the database, compared block by block, and kept beside it as {@code <chain>.legacy} (see
  * {@link ChainMigration}). Whoever has to say so, as the command line does (#219), learns of it
  * through the {@link Migration} the constructor's second argument receives.
+ * {@link #needsMigration()} says beforehand whether the next read or write starts with one (#222).
  * <p>
  * The command line and the desktop plugin both read and write chains through this class, so there
  * is one format and one way to write it.
@@ -134,6 +135,29 @@ public final class ChainFile
 			return List.of();
 		}
 		return database().blocks();
+	}
+
+	/**
+	 * Whether the next read or write of this chain starts with a migration into a database (#222,
+	 * ADR 0006). A program that has to say so before it happens asks this first, because lethenon
+	 * 0.5.0 can no longer read the chain afterwards. It reads at most the first 16 bytes of the
+	 * chain's file, and creates, changes and deletes no file.
+	 *
+	 * @return true when the file at the chain's path is not an SQLite database, which the migration
+	 *         takes for a chain file of 0.5.0 and copies, or refuses, naming the file, when it is
+	 *         none; true when a migration an earlier run began stopped after the old chain stepped
+	 *         aside and before the database took its place; false for a database, and when there is
+	 *         no chain yet
+	 * @throws IOException
+	 *             if the file at the chain's path cannot be read
+	 */
+	public boolean needsMigration() throws IOException
+	{
+		if (Files.exists(chain))
+		{
+			return !ChainDatabase.isDatabase(chain);
+		}
+		return new ChainMigration(chain).wasInterruptedBeforeTheDatabaseTookItsPlace();
 	}
 
 	/**
