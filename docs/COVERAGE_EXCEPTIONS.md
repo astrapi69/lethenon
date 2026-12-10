@@ -58,12 +58,13 @@ Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs
 
 Two are not in this part any more, each removed by a pull request of its own:
 
-- `Amount.parse`, line 102, `ConditionalsBoundaryMutator`: `point < 0` becomes `point <= 0`. The two differ for
-  a text that starts with the point, which both refuse, today by a `NumberFormatException` that does not name the
-  text. Looking at it showed that `parse` takes texts `toString` never writes, such as "1.-0000001" for
-  0.99999999 LETH; #371 makes it refuse them, with the text, and replaces the line.
-- `Blocks.utf8`, line 195, `NullReturnValsMutator`: no coverage, because nothing calls the method. #369
-  removes it.
+- `Amount.parse`, line 102, `ConditionalsBoundaryMutator`: `point < 0` became `point <= 0`. The two differed for
+  a text that starts with the point, which both refused, by a `NumberFormatException` that did not name the
+  text. Looking at it showed that `parse` took texts `toString` never writes, such as "1.-0000001" for
+  0.99999999 LETH; #371 made it refuse them, with the text, and `parse` now checks the whole text against what
+  `toString` writes before it looks for the point.
+- `Blocks.utf8`, line 195, `NullReturnValsMutator`: no coverage, because nothing called the method. #369
+  removed it.
 
 One stays:
 
