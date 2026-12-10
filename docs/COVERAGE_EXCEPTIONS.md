@@ -43,6 +43,58 @@ tests now, so none stays:
   unreachable) and asserts that the address does not wait, is not dialled after the pause, and is not taken up
   again when a peer passes it on.
 
+## transport-Node-conditionals
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 88
+mutations, 81 detected (47 of them by a timeout), 7 survived, 0 without coverage. Six were gaps and have tests now:
+
+- `Node.endedDial`, line 436, `if (admitted)` negated, and `Node.serveAnonymously`, line 1163, `peer != null`
+  negated: `RedialTest.aConfiguredPeerThatEndsEveryHandshake_waitsLongerEachTime` and
+  `RedialTest.aConfiguredOnionAddressThatEndsEveryHandshake_waitsLongerEachTime` let a configured peer end every
+  handshake before HELLO and check that the fourth attempt waits the pause after three failures.
+- `Node.preferred`, line 692, either comparison negated: `DuplicateConnectionTest.theConnectionBothKeep_isTheOneTheSmallerIdentityDialled`.
+  A negated comparison still leaves both ends with the same connection, only the other one, so the existing tests
+  of #117 passed; the new one checks which.
+- `Node.listenAnonymously`, line 1011, `<` becomes `<=`, and `Node.acceptAnonymously`, line 1048, `>` becomes `>=`:
+  `AnonymousInboundTest.anOnionServiceWithALimitOfOne_takesOneZonePeer_andRefusesTheSecond`.
+
+One stays:
+
+- `Node.preferred`, line 692, `ConditionalsBoundaryMutator`: `nodeId < peer.hello().nodeId()` becomes `<=`.
+  Equivalent. The two differ only for a peer with this node's own identity, and such a peer never reaches
+  `preferred`: its only caller is `admit` (line 671), which runs after `shakeHands` has refused a HELLO with this
+  node's identity as "this node itself" (line 728), and an identity of 0, a command's, never counts as a duplicate
+  (line 663). Tried: a node's identity is drawn and never 0 (`drawNodeId`, line 202), and no option sets it.
+
+## root-T-W
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 171
+mutations, 165 detected, 5 survived, 1 without coverage. The five that survived were gaps and have tests now:
+
+- `TransactionBody`, line 83, `>` becomes `>=`: `CanonicalEncodingTest.aMemo_ofExactlyTheLimit_isKept` builds a
+  memo of exactly `MEMO_LIMIT` characters and reads it back through the encoding.
+- `Transfers.prepare`, line 78, `<` becomes `<=`: `TransfersTest.exactlyWhatIsStillAvailable_feeIncluded_isPrepared`
+  spends exactly what the waiting transfers leave, the fee included.
+- `Transfers`, line 105, the filter of `countFrom` returning `true`:
+  `TransfersTest.aWaitingTransferOfAnotherAccount_takesNoNonceOfThisOne`.
+- `TypedText.asCharacterClass` and its lambda, line 80, `""` returned:
+  `TypedTextTest.theCharacterClass_matchesExactlyTheList` compiles the class and compares it with the list at every
+  code point. The tests of `SeedPhrase` detect the same mutant in a JVM of their own, yet PIT counted it as
+  survived; the likely reason, not measured, is that `SeedPhrase` compiles its pattern once, when its class loads,
+  and PIT's minion had loaded it before the mutant was in place. The class is read directly now, so the order no
+  longer decides.
+
+One stays:
+
+- `WalletFile.cannotRun`, line 319, `NullReturnValsMutator`: `null` instead of the `IllegalStateException`, so
+  `throw` would throw a `NullPointerException`. Not reached by a test, and not reachable on a working installation.
+  It runs only when `PassphraseEnvelope` (mystic-crypt 13.15) throws a `GeneralSecurityException` while sealing
+  (line 156) or opening (line 289), which it declares for a key that cannot be derived or sealing that fails: the
+  JCA without PBKDF2 or AES-GCM. What a caller can cause arrives otherwise: a wrong password or an altered file as a
+  `SecurityException`, another format as an `IllegalArgumentException`, and `PassphraseCryptor.decrypt`, which reads
+  the files of 0.1.0, declares no `GeneralSecurityException` at all. Tried: taking the provider away in a test would
+  take it from every other test in the same JVM.
+
 ## transport-R-S-T-W
 
 Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 104
