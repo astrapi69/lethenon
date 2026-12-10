@@ -11,8 +11,8 @@ mutators, the parts and the floor, and this script is what reads that file:
         checks that every class is mutated by every mutator exactly once: it is named by one part,
         or by parts that name the same classes and split the mutators between them
     pit_floor.py floor <parts file> <reports>
-        adds up the mutations.xml under <reports>/pit-<part> of every part and holds the sum to
-        the floor
+        adds up the mutations.xml under <reports>/pit-<part> of every part, lists every mutation
+        that was not detected, by part, class and line, and holds the sum to the floor
 
 A check that cannot check is red: a part without a report, a report without a mutation, a class
 no part names and a parts file that cannot be read end with exit code 1, as a score below the
@@ -131,13 +131,29 @@ def check_parts(parts_file, sources):
     return 1 if problems else 0
 
 
+def not_detected(part, mutation):
+    """A mutation that was not detected as one line, with what sorts it: the class, the line, the
+    rest. The line names what an entry of docs/COVERAGE_EXCEPTIONS.md names (#327)"""
+    mutated_class = mutation.findtext("mutatedClass") or "?"
+    line = mutation.findtext("lineNumber") or "?"
+    mutator = (mutation.findtext("mutator") or "?").rsplit(".", 1)[-1]
+    text = (f"{part['name']}: {(mutation.get('status') or '?').lower().replace('_', ' ')} "
+            f"{mutated_class}:{line} in {mutation.findtext('mutatedMethod') or '?'}, "
+            f"{mutator}: {mutation.findtext('description') or '?'}")
+    return mutated_class, int(line) if line.isdigit() else -1, text
+
+
 def count_report(part, report):
-    """The mutations of one report by what became of them, and what is wrong with the report"""
+    """The mutations of one report by what became of them, the ones that were not detected, and
+    what is wrong with the report"""
     counts = {"mutations": 0, "detected": 0, "survived": 0, "no coverage": 0, "timed out": 0}
     foreign = set()
     unsaid = 0
+    missed = []
     for mutation in ET.parse(report).getroot().iter("mutation"):
         status = mutation.get("status")
+        if mutation.get("detected") == "false":
+            missed.append(not_detected(part, mutation))
         counts["mutations"] += 1
         unsaid += mutation.get("detected") not in ("true", "false")
         counts["detected"] += mutation.get("detected") == "true"
@@ -152,7 +168,7 @@ def count_report(part, report):
         problems.append(f"{part['name']}: {unsaid} mutations do not say whether they were detected")
     if counts["mutations"] == 0:
         problems.append(f"{part['name']}: its report holds no mutation")
-    return counts, problems
+    return counts, problems, [text for _, _, text in sorted(missed)]
 
 
 def floor(parts_file, reports):
@@ -160,6 +176,7 @@ def floor(parts_file, reports):
     total = {"mutations": 0, "detected": 0, "survived": 0, "no coverage": 0, "timed out": 0}
     problems = []
     notes = []
+    missed = []
     print(f"{'part':<40}{'mutations':>10}{'detected':>10}{'survived':>10}{'no coverage':>13}{'timed out':>11}")
     for part in parts:
         directory = Path(reports) / ("pit-" + part["name"])
@@ -169,11 +186,12 @@ def floor(parts_file, reports):
                             f"{'mutations.xml' if not found else 'files mutations.xml'} under {directory}")
             continue
         try:
-            counts, wrong = count_report(part, found[0])
+            counts, wrong, not_detected_here = count_report(part, found[0])
         except ET.ParseError as broken:
             problems.append(f"{part['name']}: {found[0]} cannot be read: {broken}")
             continue
         problems.extend(wrong)
+        missed.extend(not_detected_here)
         for second_try in sorted(directory.rglob("second-try.txt")):
             tests = ", ".join(second_try.read_text(encoding="utf-8").split())
             notes.append(f"{part['name']}: second try, the run before any mutation was red in {tests}")
@@ -185,6 +203,9 @@ def floor(parts_file, reports):
     print(f"{'all':<40}" + "".join(
         f"{total[column]:>{width}}" for column, width in
         (("mutations", 10), ("detected", 10), ("survived", 10), ("no coverage", 13), ("timed out", 11))))
+    print(f"not detected, by part, class and line: {len(missed) or 'none'}")
+    for line in missed:
+        print(line)
     for line in notes + problems:
         print(line)
     ending, met = last_line(total, wanted, len(problems))

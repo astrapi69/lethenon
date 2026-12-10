@@ -4,7 +4,9 @@
 # transport package alone took more than four hours in one job. So the classes are cut into the
 # parts gradle/mutation-parts.json names, which run side by side (the longest took 1 h 41 min when
 # it was measured), and the last job adds their reports up and holds the sum to the floor that file
-# names. Every part runs every test of the project once before it mutates anything.
+# names. Every part runs every test of the project once before it mutates anything. The last job also
+# lists every mutation that was not detected, by part, class and line, in its log and its summary:
+# each is a test to write or a reason to give in docs/COVERAGE_EXCEPTIONS.md (#327).
 #
 # When it runs: every Monday, by hand, and on a pull request that changes the setup itself (this
 # file, the PIT settings, the parts or the script that adds them up), so that such a change shows
