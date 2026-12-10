@@ -81,17 +81,36 @@ class WalletCommand
 				BufferedReader input = ChainCommand.standardInput();
 				char[] password = ChainCommand.nextLineOfStandardInput(input,
 					"the new wallet's password");
-				Wallet created = Wallet.create();
-				write(created, password);
-				System.out.println("write these 24 words down - with them, or with enough "
-					+ "shares, the wallet comes back without this file:");
-				printWords(created.phraseChars());
-				return 0;
+				return created(Wallet.create(), password);
 			}
 			catch (IllegalArgumentException | IOException refused)
 			{
 				System.err.println(refused.getMessage());
 				return 1;
+			}
+		}
+
+		/**
+		 * Writes the new wallet's file, prints the words to write down, and closes the wallet, on
+		 * success and on failure (#311). Package-visible so that the close can be asserted
+		 *
+		 * @param created
+		 *            the new wallet, closed when this returns
+		 * @param password
+		 *            the password, zero-filled when this returns
+		 * @return the exit code
+		 * @throws IOException
+		 *             if the file cannot be written
+		 */
+		int created(final Wallet created, final char[] password) throws IOException
+		{
+			try (created)
+			{
+				write(created, password);
+				System.out.println("write these 24 words down - with them, or with enough "
+					+ "shares, the wallet comes back without this file:");
+				printWords(created.phraseChars());
+				return 0;
 			}
 		}
 
@@ -165,19 +184,39 @@ class WalletCommand
 			try
 			{
 				BufferedReader input = ChainCommand.standardInput();
-				Wallet restored = fromWords(
-					ChainCommand.nextLineOfStandardInput(input, "the 24 words"));
+				return restored(
+					fromWords(ChainCommand.nextLineOfStandardInput(input, "the 24 words")), input);
+			}
+			catch (IllegalArgumentException | IOException refused)
+			{
+				System.err.println(refused.getMessage());
+				return 1;
+			}
+		}
+
+		/**
+		 * Reads the new password, writes the restored wallet's file, prints its addresses, and
+		 * closes the wallet, on success and on failure (#311). Package-visible so that the close
+		 * can be asserted
+		 *
+		 * @param restored
+		 *            the wallet of the words, closed when this returns
+		 * @param input
+		 *            standard input, the new password on its next line
+		 * @return the exit code
+		 * @throws IOException
+		 *             if the password cannot be read or the file cannot be written
+		 */
+		int restored(final Wallet restored, final BufferedReader input) throws IOException
+		{
+			try (restored)
+			{
 				char[] password = ChainCommand.nextLineOfStandardInput(input,
 					"the new wallet's password");
 				write(restored, password);
 				System.out.println("wallet restored to " + wallet);
 				printAddresses(restored);
 				return 0;
-			}
-			catch (IllegalArgumentException | IOException refused)
-			{
-				System.err.println(refused.getMessage());
-				return 1;
 			}
 		}
 

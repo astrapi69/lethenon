@@ -33,6 +33,7 @@ import io.github.astrapi69.crypt.api.algorithm.key.KeyPairGeneratorAlgorithm;
 import io.github.astrapi69.mystic.crypt.key.Ed25519ExpandedPrivateKey;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation.Curve;
+import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
 import io.github.astrapi69.mystic.crypt.secret.SecretShare;
 import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
@@ -65,14 +66,18 @@ import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
  * {@link #fromPhrase(char[])}, which the caller overwrites when it is done with it (#311). Every
  * copy of the entropy or of the words a wallet makes on its way to being one - the fresh entropy,
  * the entropy of the words or the shares, the words the seed is stretched from - is overwritten
- * before it is dropped. What a wallet keeps, its entropy and its seed, it keeps for as long as it
- * is used. The 32 bytes each of its key pairs is made from are overwritten once the pair exists;
- * the nodes mystic-crypt's derivation makes on the way keep copies no caller can reach
- * (mystic-crypt#422). The package-visible forms that take a {@code held} consumer exist only so
- * that a test can see those copies, since mystic-crypt's SecretCopies shows what it held only to a
- * test in its own package (mystic-crypt#416).
+ * before it is dropped. What a wallet keeps, its entropy and its seed, it keeps until it is
+ * {@link #close() closed}: closing overwrites both, and from then on every use of the wallet is
+ * refused with an {@link IllegalStateException} rather than answered with the keys of a seed of
+ * zeros. The methods that read the two arrays hold the wallet's lock, as closing does, so a close
+ * waits for a key being derived instead of overwriting the seed under it. The 32 bytes each of its
+ * key pairs is made from are overwritten once the pair exists; the nodes mystic-crypt's derivation
+ * makes on the way keep copies no caller can reach (mystic-crypt#422). The package-visible forms
+ * that take a {@code held} consumer exist only so that a test can see those copies, since
+ * mystic-crypt's SecretCopies shows what it held only to a test in its own package
+ * (mystic-crypt#416).
  */
-public final class Wallet
+public final class Wallet implements AutoCloseable
 {
 
 	/** How many bytes of entropy a wallet is: 24 words */
@@ -87,6 +92,8 @@ public final class Wallet
 	private final byte[] entropy;
 
 	private final byte[] seed;
+
+	private boolean closed;
 
 	/**
 	 * The wallet of some entropy, for the wallet file
@@ -106,8 +113,9 @@ public final class Wallet
 	 *
 	 * @return a copy the caller is expected to overwrite
 	 */
-	byte[] entropy()
+	synchronized byte[] entropy()
 	{
+		requireOpen();
 		return entropy.clone();
 	}
 
@@ -282,8 +290,9 @@ public final class Wallet
 	 * @return the phrase, words separated by single spaces; a new array on every call, the
 	 *         caller's, to be overwritten when it is no longer needed
 	 */
-	public char[] phraseChars()
+	public synchronized char[] phraseChars()
 	{
+		requireOpen();
 		return SeedPhrase.phraseChars(entropy);
 	}
 
@@ -329,8 +338,9 @@ public final class Wallet
 	 *            how many shares to make
 	 * @return the shares
 	 */
-	public List<SecretShare> split(final int threshold, final int shares)
+	public synchronized List<SecretShare> split(final int threshold, final int shares)
 	{
+		requireOpen();
 		return SecretSharing.split(entropy, threshold, shares);
 	}
 
@@ -363,8 +373,9 @@ public final class Wallet
 	 *
 	 * @return the X25519 key pair
 	 */
-	public KeyPair viewKeyPair()
+	public synchronized KeyPair viewKeyPair()
 	{
+		requireOpen();
 		return DeterministicKeys.from(KeyPairGeneratorAlgorithm.X25519.getAlgorithm(),
 			SeedDerivation.derive(Curve.CURVE25519, seed, PURPOSE, ACCOUNT, 1).privateKey());
 	}
@@ -414,8 +425,50 @@ public final class Wallet
 			spendKeyPair(SignatureSuite.ED25519).getPrivate());
 	}
 
-	private KeyPair spendKeyPair(final SignatureSuite suite)
+	/**
+	 * Overwrites the entropy and the seed this wallet keeps. From then on every use of it throws an
+	 * {@link IllegalStateException}; closing it again does nothing. What it handed out before - a
+	 * key pair, the words as characters, shares - is the caller's and stays as it is
+	 */
+	@Override
+	public void close()
 	{
+		close(copy -> {
+		});
+	}
+
+	/**
+	 * {@link #close()}, handing the entropy and then the seed to {@code held} before they are
+	 * overwritten, so that a test can keep them and assert they are zero-filled once this returns
+	 *
+	 * @param held
+	 *            given the two arrays the wallet keeps; nothing when it is already closed
+	 */
+	synchronized void close(final Consumer<Object> held)
+	{
+		if (closed)
+		{
+			return;
+		}
+		closed = true;
+		held.accept(entropy);
+		held.accept(seed);
+		SecretBuffers.wipe(entropy);
+		SecretBuffers.wipe(seed);
+	}
+
+	private void requireOpen()
+	{
+		if (closed)
+		{
+			throw new IllegalStateException("this wallet is closed: its entropy and its seed are "
+				+ "overwritten, and it gives out nothing any more");
+		}
+	}
+
+	private synchronized KeyPair spendKeyPair(final SignatureSuite suite)
+	{
+		requireOpen();
 		int role = switch (suite)
 		{
 			case ED25519 -> 0;

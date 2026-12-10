@@ -43,7 +43,7 @@ import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.ChainRejected;
 import io.github.astrapi69.lethenon.ConsensusRules;
 import io.github.astrapi69.lethenon.Genesis;
-import io.github.astrapi69.lethenon.SignatureSuite;
+import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.transport.Bootstrap;
 import io.github.astrapi69.lethenon.transport.Miner;
 import io.github.astrapi69.lethenon.transport.Node;
@@ -166,6 +166,31 @@ class NodeCommand implements Callable<Integer>
 		return TestNetworkSeeds.reachedThrough(throughTor);
 	}
 
+	/**
+	 * The account --mine pays, taken from the wallet, which is closed once the key is taken (#311)
+	 *
+	 * @return the account key
+	 * @throws IOException
+	 *             if the wallet file cannot be read
+	 */
+	Bytes beneficiary() throws IOException
+	{
+		return ChainCommand.beneficiaryOf(openWallet());
+	}
+
+	/**
+	 * Opens the wallet --wallet names with the password on the first line of standard input.
+	 * Package-visible so that a test can watch the wallet the node opens
+	 *
+	 * @return the wallet, the caller's to close
+	 * @throws IOException
+	 *             if the wallet file cannot be read
+	 */
+	Wallet openWallet() throws IOException
+	{
+		return ChainCommand.openWallet(wallet, ChainCommand.firstLineOfStandardInput());
+	}
+
 	private int run(final PrintStream out) throws IOException
 	{
 		if (mine && wallet == null)
@@ -179,10 +204,7 @@ class NodeCommand implements Callable<Integer>
 		Outbound outbound = proxy == null
 			? Outbound.DIRECT
 			: Outbound.through(PeerAddress.parse(proxy));
-		Bytes beneficiary = mine
-			? ChainCommand.openWallet(wallet, ChainCommand.firstLineOfStandardInput())
-				.spendKey(SignatureSuite.ED25519)
-			: null;
+		Bytes beneficiary = mine ? beneficiary() : null;
 		ChainFile file = new ChainFile(chain,
 			migration -> out.println(MigrationLine.of(migration)));
 		List<BlockBody> existing = file.read();

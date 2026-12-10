@@ -59,7 +59,11 @@ class BalanceCommand extends ChainCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet owner = openWallet();
+		return withWallet(owner -> report(out, owner));
+	}
+
+	private int report(final PrintStream out, final Wallet owner) throws IOException
+	{
 		List<BlockBody> blocks = requireChain();
 		Replay replay = Replay.verify(blocks);
 		out.println(replay.describe());

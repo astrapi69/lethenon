@@ -54,6 +54,6 @@ class SendCommand extends TransferCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		return transfer(out, openWallet(), requireChain(), amountOf(amount), memo);
+		return withWallet(sender -> transfer(out, sender, requireChain(), amountOf(amount), memo));
 	}
 }

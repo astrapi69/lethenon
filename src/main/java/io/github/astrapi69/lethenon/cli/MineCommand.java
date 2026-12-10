@@ -38,9 +38,7 @@ import io.github.astrapi69.lethenon.DifficultyRule;
 import io.github.astrapi69.lethenon.Genesis;
 import io.github.astrapi69.lethenon.Mining;
 import io.github.astrapi69.lethenon.Replay;
-import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
-import io.github.astrapi69.lethenon.Wallet;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
@@ -83,8 +81,7 @@ class MineCommand extends ChainCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet miner = openWallet();
-		Bytes beneficiary = miner.spendKey(SignatureSuite.ED25519);
+		Bytes beneficiary = beneficiaryOf(openWallet());
 		List<BlockBody> blocks = readChain();
 		List<SignedTransaction> waiting = blocks.isEmpty() ? List.of() : readPending();
 		if (!blocks.isEmpty())
