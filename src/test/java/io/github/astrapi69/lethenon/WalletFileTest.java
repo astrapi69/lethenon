@@ -258,7 +258,7 @@ class WalletFileTest
 	}
 
 	@Test
-	@DisplayName("reading overwrites the content it decrypted before it returns (#43)")
+	@DisplayName("reading overwrites the content it decrypted and the entropy it took out of it (#43, #311)")
 	void read_overwritesTheDecryptedContent() throws Exception
 	{
 		Wallet original = Wallet.create();
@@ -270,11 +270,11 @@ class WalletFileTest
 
 		assertArrayEquals(original.entropy(), read.entropy(),
 			"the wallet read is the wallet written");
-		buffers.assertEachHeldASecretAndIsZeroNow(1);
+		buffers.assertEachHeldASecretAndIsZeroNow(2);
 	}
 
 	@Test
-	@DisplayName("reading a wallet 0.1.0 wrote overwrites the content it decrypted too (#43)")
+	@DisplayName("reading a wallet 0.1.0 wrote overwrites the content and the entropy too (#43, #311)")
 	void read_ofAWalletWrittenBy010_overwritesTheDecryptedContent(@TempDir Path copyDirectory)
 		throws Exception
 	{
@@ -283,7 +283,7 @@ class WalletFileTest
 		WalletFile.read(copyOf010Wallet(copyDirectory), PASSWORD_OF_THE_010_WALLET.clone(),
 			buffers);
 
-		buffers.assertEachHeldASecretAndIsZeroNow(1);
+		buffers.assertEachHeldASecretAndIsZeroNow(2);
 	}
 
 	@Test

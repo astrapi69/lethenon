@@ -79,13 +79,13 @@ class WalletCommand
 			try
 			{
 				BufferedReader input = ChainCommand.standardInput();
-				char[] password = ChainCommand
-					.nextLineOfStandardInput(input, "the new wallet's password").toCharArray();
+				char[] password = ChainCommand.nextLineOfStandardInput(input,
+					"the new wallet's password");
 				Wallet created = Wallet.create();
 				write(created, password);
 				System.out.println("write these 24 words down - with them, or with enough "
 					+ "shares, the wallet comes back without this file:");
-				System.out.println(created.phrase());
+				printWords(created.phraseChars());
 				return 0;
 			}
 			catch (IllegalArgumentException | IOException refused)
@@ -119,6 +119,26 @@ class WalletCommand
 			System.out.println("wallet written to " + wallet);
 			printAddresses(created);
 		}
+
+		/**
+		 * Prints the words on a line of their own and overwrites them afterwards. The stream's own
+		 * buffers hold them as well, out of reach of anything here. Package-visible so that the
+		 * zeros can be asserted (#311)
+		 *
+		 * @param words
+		 *            the words, zero-filled when this returns
+		 */
+		static void printWords(final char[] words)
+		{
+			try
+			{
+				System.out.println(words);
+			}
+			finally
+			{
+				SecretBuffers.wipe(words);
+			}
+		}
 	}
 
 	/**
@@ -145,10 +165,10 @@ class WalletCommand
 			try
 			{
 				BufferedReader input = ChainCommand.standardInput();
-				Wallet restored = Wallet
-					.fromPhrase(ChainCommand.nextLineOfStandardInput(input, "the 24 words"));
-				char[] password = ChainCommand
-					.nextLineOfStandardInput(input, "the new wallet's password").toCharArray();
+				Wallet restored = fromWords(
+					ChainCommand.nextLineOfStandardInput(input, "the 24 words"));
+				char[] password = ChainCommand.nextLineOfStandardInput(input,
+					"the new wallet's password");
 				write(restored, password);
 				System.out.println("wallet restored to " + wallet);
 				printAddresses(restored);
@@ -181,6 +201,28 @@ class WalletCommand
 			finally
 			{
 				SecretBuffers.wipe(password);
+			}
+		}
+
+		/**
+		 * The wallet of the words read from standard input, the words overwritten afterwards, the
+		 * wallet made or refused. Package-visible so that the zeros can be asserted (#311)
+		 *
+		 * @param words
+		 *            the words, zero-filled when this returns
+		 * @return the wallet
+		 * @throws IllegalArgumentException
+		 *             as {@link Wallet#fromPhrase(char[])} refuses the words
+		 */
+		static Wallet fromWords(final char[] words)
+		{
+			try
+			{
+				return Wallet.fromPhrase(words);
+			}
+			finally
+			{
+				SecretBuffers.wipe(words);
 			}
 		}
 	}
