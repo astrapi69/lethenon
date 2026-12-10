@@ -28,6 +28,21 @@ for `CanonicalEncoding.readBlockHeader` (line 248, the removed call to `requireK
   exactly `fromHeight` is admitted before the comparison runs, and a line that does not admit its own start cannot
   be built.
 
+## transport-D-F
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 49
+mutations, 46 detected (11 of them by a timeout), 3 survived, 0 without coverage. All three were gaps and have
+tests now, so none stays:
+
+- `Frames.write`, line 60, `>` becomes `>=`, and `Frames.read`, line 89, the boundary of one of its two
+  comparisons changed (the log names the line, not which of the two): `FramesTest.aFrameAtAnEdgeOfTheLength_isWrittenAndRead`
+  writes and reads a frame of length 1 (the type alone), one of exactly the maximum the reader accepts, and one of
+  exactly `Frames.MAXIMUM_FRAME`, so it covers both comparisons.
+- `Discovery.isItself`, line 132, the removed call to `PeerBook.isItself`:
+  `DiscoveryTest.anAddressThatIsThisNodeItself_isNeverDialledAgain` follows Node's order (isItself, then
+  unreachable) and asserts that the address does not wait, is not dialled after the pause, and is not taken up
+  again when a peer passes it on.
+
 ## transport-Node-conditionals
 
 Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 88
