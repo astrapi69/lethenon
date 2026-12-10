@@ -66,7 +66,11 @@ class SweepCommand extends ChainCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet wallet = openWallet();
+		return withWallet(owner -> sweep(out, owner));
+	}
+
+	private int sweep(final PrintStream out, final Wallet wallet) throws IOException
+	{
 		List<SignedTransaction> waiting = new ArrayList<>(readPending());
 		List<BlockBody> blocks = requireChain();
 		List<SignedTransaction> sweep = Sweeps.prepare(wallet, blocks, waiting,

@@ -40,6 +40,7 @@ import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.ChainRejected;
 import io.github.astrapi69.lethenon.ServingNode;
+import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
@@ -104,9 +105,44 @@ abstract class ChainCommand implements Callable<Integer>
 	abstract int run(PrintStream out) throws IOException;
 
 	/**
+	 * Opens the wallet, hands it to what the command does with it, and closes it once that is done,
+	 * on success and on failure, which overwrites its entropy and its seed (#311)
+	 *
+	 * @param use
+	 *            what the command does with the wallet
+	 * @return the exit code
+	 * @throws IOException
+	 *             if the wallet file, or a file the command reads or writes, cannot be read or
+	 *             written
+	 */
+	int withWallet(final WalletUse use) throws IOException
+	{
+		try (Wallet opened = openWallet())
+		{
+			return use.with(opened);
+		}
+	}
+
+	/**
+	 * The account a miner is paid to, the Ed25519 spend key of its wallet; the wallet is closed
+	 * once the key is taken from it, as the mining that follows needs nothing else of it (#311)
+	 *
+	 * @param miner
+	 *            the miner's wallet, closed when this returns
+	 * @return the account key
+	 */
+	static Bytes beneficiaryOf(final Wallet miner)
+	{
+		try (miner)
+		{
+			return miner.spendKey(SignatureSuite.ED25519);
+		}
+	}
+
+	/**
 	 * Opens the wallet with the password on the first line of standard input
 	 *
-	 * @return the wallet
+	 * @return the wallet, the caller's to close
 	 * @throws IOException
 	 *             if the wallet file cannot be read
 	 */
@@ -374,5 +410,24 @@ abstract class ChainCommand implements Callable<Integer>
 	{
 		return new ChainFile(chain, migration -> System.out.println(MigrationLine.of(migration)),
 			lift -> System.out.println(LiftLine.of(lift)));
+	}
+
+	/**
+	 * What a command does with its wallet while it is open
+	 */
+	@FunctionalInterface
+	interface WalletUse
+	{
+
+		/**
+		 * Does it
+		 *
+		 * @param wallet
+		 *            the open wallet, closed once this returns
+		 * @return the exit code
+		 * @throws IOException
+		 *             if a file cannot be read or written
+		 */
+		int with(Wallet wallet) throws IOException;
 	}
 }

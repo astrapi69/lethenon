@@ -62,7 +62,11 @@ class HistoryCommand extends ChainCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet owner = openWallet();
+		return withWallet(owner -> list(out, owner));
+	}
+
+	private int list(final PrintStream out, final Wallet owner) throws IOException
+	{
 		List<BlockBody> blocks = requireChain();
 		WalletHistory history = WalletHistory.of(blocks, readPending(),
 			List.of(owner.spendKey(SignatureSuite.ED25519),

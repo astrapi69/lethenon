@@ -4,6 +4,13 @@
 Unreleased
 -------------
 
+- A wallet can be closed (#311): `Wallet` is `AutoCloseable`, and `close()` overwrites the entropy and
+  the seed it keeps. Every use of a closed wallet throws an `IllegalStateException` rather than
+  answering with the keys of a seed of zeros, writing it to a wallet file included; closing it again
+  does nothing, and a close waits for a key being derived instead of overwriting the seed under it.
+  Every command that opens or makes a wallet closes it once it has what it needs, on success and when
+  it refuses; `mine` and `node --mine` close it as soon as they have the account to pay, before they
+  mine
 - A command that writes into a chain database of 0.6.0 to 0.9.0 says that it lifted the database's
   tables from version 1 to version 2, in one line on standard output when it happens, before
   anything else it prints about the chain: lethenon 0.9.0 and earlier can no longer read the chain

@@ -63,7 +63,11 @@ class FaucetCommand extends TransferCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet holder = openWallet();
+		return withWallet(holder -> pay(out, holder));
+	}
+
+	private int pay(final PrintStream out, final Wallet holder) throws IOException
+	{
 		List<BlockBody> blocks = requireChain();
 		if (blocks.size() < 2)
 		{
