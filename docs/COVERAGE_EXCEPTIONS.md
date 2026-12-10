@@ -27,3 +27,44 @@ for `CanonicalEncoding.readBlockHeader` (line 248, the removed call to `requireK
   returns at line 311, and the two comparisons differ at no height that reaches line 321. Tried: a block at
   exactly `fromHeight` is admitted before the comparison runs, and a line that does not admit its own start cannot
   be built.
+
+## root-D-to-R
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
+6e978fcb: 171 mutations, 163 detected (1 by timeout), 6 survived, 2 without coverage. Five were gaps and have
+tests now:
+
+- `OneTimeAddressesTest.theTweak_hashesTheDomainTag_theSharedSecret_andTheSpendKey` for `OneTimeAddresses.tweakOf`
+  (lines 211 and 213, the removed calls that write the domain tag and the spend key) and
+  `OneTimeAddressesTest.theViewTag_hashesItsDomainTag_andTheSharedSecret` for `OneTimeAddresses.viewTagOf` (line
+  240, the removed call that writes the tag's own domain). Sender and recipient derive both through the same
+  methods, so a test that only lets the one find what the other made cannot see a part missing from both. The new
+  tests compute the shared secret through mystic-crypt's `X25519KeyExchange`, as both sides do, and the two hashes
+  from their parts.
+- `EmissionTest.aDivisorOfOne_isTheSmallestThatExists_andPaysTheWholePool` for the constructor of
+  `EmissionSchedule` (line 51, `divisor < 1L` becomes `divisor <= 1L`).
+- `FutureTimestampTest.aBlockMoreThanTwoHoursAhead_isRejected` asserts the distance its refusal names now, not
+  only the words "in the future", for `Replay.requireLimits` (line 192, `block.timestamp() - now` becomes
+  `block.timestamp() + now`).
+
+Three stay:
+
+- `DifficultyRule.stepFor`, line 137, `ConditionalsBoundaryMutator`: `actual <= 0` becomes `actual < 0`.
+  Equivalent. The two differ only at `actual == 0`. There the mutant goes on to the loop at line 142, whose
+  condition `actual * (1L << (faster + 1)) <= expected` reads `0 <= expected`; the only caller (line 97) passes
+  `(INTERVAL - 1) * TARGET_BLOCK_MILLIS`, 3,480,000 ms, so the loop runs to `MAXIMUM_STEP` and line 148 returns
+  it, which is what line 139 returns. Tried: `DifficultyRuleTest` has the case of 30 blocks with one timestamp
+  now ("12, 0, 14"), and it passes with the mutant in place as it does without.
+- `Genesis.candidate`, line 124, `NullReturnValsMutator` in the lambda that builds the `IllegalStateException`: no
+  coverage. Cannot be reached. The lambda runs only when `Blocks.mine` finds no pun in `ATTEMPTS`, 10,000,000
+  attempts, at the genesis difficulty, which is `DifficultyRule.MINIMUM`, 8 leading zero bits (line 86 of
+  `DifficultyRule`). An attempt meets 8 bits with a probability of 1 in 256, so all of them fail with a probability
+  of (255/256) to the power of 10,000,000, about 10 to the power of -16998. Tried: `candidate` takes neither the
+  number of attempts nor the difficulty, so a test cannot lower either.
+- `Mining.fitting`, line 151, `EmptyObjectReturnValsMutator` on `return waiting`: no coverage. Cannot be reached.
+  The branch is taken for a chain without block limits (line 149). `fitting` is private, its only caller is
+  `nextBlock` (line 136), which refuses every identifier other than `Chain.IDENTIFIER` and `Chain.TEST_IDENTIFIER`
+  before it gets there (line 112), and `ConsensusRules.LETHENON` gives both of them limits (lines 60 and 62 of
+  `ConsensusRules`). Tried: another identifier is refused before `fitting`, which
+  `ChainIdentifierTest.anUnknownIdentifier_isRefused` shows for five of them; the branch keeps a third chain
+  without limits working, and a test would need that chain to exist.
