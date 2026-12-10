@@ -142,6 +142,33 @@ class AnonymousInboundTest
 	}
 
 	/**
+	 * c's zone takes one connection and has it, to b, when b passes a's onion address on: peer
+	 * exchange counts the zone's open connections and leaves the address in the book, rather than
+	 * dialling it only to be refused for the zone's own limit
+	 */
+	@Test
+	@DisplayName("a full anonymity zone does not dial the onion addresses it learns")
+	void aFullZone_doesNotDialWhatItLearns() throws Exception
+	{
+		try (Socks5Server socks = Socks5Server.start();
+			Node a = onionNode(socks, ONION_A);
+			Node b = onionNode(socks, ONION_B);
+			Node c = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 1))
+		{
+			a.connectAll(List.of(ONION_B));
+			await("a and b in the zone", () -> b.anonymousPeers().size() == 1);
+
+			c.connectAll(List.of(ONION_B));
+
+			await("c heard of a from b", () -> c.anonymousHeardOf().contains(ONION_A));
+			Thread.sleep(700L);
+			assertEquals(1, c.anonymousPeers().size(), "c: " + c.refusals());
+			assertTrue(c.refusals().stream().noneMatch(reason -> reason.contains(ONION_A.host())),
+				"a's address was not dialled at all: " + c.refusals());
+		}
+	}
+
+	/**
 	 * The silent address is a real onion node for b and a, and a mute listener for c alone: b keeps
 	 * it confirmed and passes it on for as long as the test runs. Up to 2026-11 b learnt it from a
 	 * handshake that left at once, dialled it itself, and forgot it when its own handshake timed
