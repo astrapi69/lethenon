@@ -1,6 +1,6 @@
 [versions]
 crypt-api-version = "10.3"
-crypt-data-version = "13.3.2"
+crypt-data-version = "13.4"
 gradle-plugin-nmcp-version = "1.6.2"
 gradle-plugin-pitest-version = "1.19.0"
 gradle-plugin-spotless-version = "8.12.0"
