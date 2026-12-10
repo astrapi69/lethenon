@@ -49,6 +49,11 @@ import java.util.function.UnaryOperator;
  * through the {@link Migration} the constructor's second argument receives.
  * {@link #needsMigration()} says beforehand whether the next read or write starts with one (#222).
  * <p>
+ * A database whose tables are of an earlier version than this build writes is read as it is, and
+ * the first write lifts its tables, in the transaction of that write: after it, lethenon 0.9.0 and
+ * earlier refuse the chain. {@link #nextWriteLiftsTables()} says beforehand whether the next write
+ * does, and the third argument of the constructor learns of each {@link Lift} when it happens.
+ * <p>
  * The command line and the desktop plugin both read and write chains through this class, so there
  * is one format and one way to write it.
  */
@@ -65,6 +70,8 @@ public final class ChainFile
 	private final Path chain;
 
 	private final Consumer<Migration> migrated;
+
+	private final Consumer<Lift> lifted;
 
 	/**
 	 * A chain at the given path, which need not exist yet; a migration it makes is not reported
@@ -90,8 +97,43 @@ public final class ChainFile
 	 */
 	public ChainFile(final Path chain, final Consumer<Migration> migrated)
 	{
+		this(chain, migrated, lift -> {
+		});
+	}
+
+	/**
+	 * A chain at the given path, which need not exist yet, that reports each migration it makes
+	 * (#219) and each lift of its tables
+	 *
+	 * @param chain
+	 *            the chain's file
+	 * @param migrated
+	 *            told once a chain file of 0.5.0 or earlier is in a database at the chain's path,
+	 *            compared and in place, or once a migration an earlier run began is finished
+	 * @param lifted
+	 *            told once a write through this chain file has lifted the tables of its database to
+	 *            the version this build writes, after the write is committed
+	 */
+	public ChainFile(final Path chain, final Consumer<Migration> migrated,
+		final Consumer<Lift> lifted)
+	{
 		this.chain = Objects.requireNonNull(chain);
 		this.migrated = Objects.requireNonNull(migrated);
+		this.lifted = Objects.requireNonNull(lifted);
+	}
+
+	/**
+	 * What a write did that lifted the tables of a chain database to the version this build writes:
+	 * after it, a lethenon that reads only the earlier version refuses the chain
+	 *
+	 * @param chain
+	 *            the chain's path
+	 * @param from
+	 *            the version the tables had; 1 is the version lethenon 0.6.0 to 0.9.0 write
+	 * @param to
+	 *            the version they have now
+	 */
+	public record Lift(Path chain, int from, int to) {
 	}
 
 	/**
@@ -158,6 +200,29 @@ public final class ChainFile
 			return !ChainDatabase.isDatabase(chain);
 		}
 		return new ChainMigration(chain).wasInterruptedBeforeTheDatabaseTookItsPlace();
+	}
+
+	/**
+	 * Whether the next write of this chain lifts the tables of its database to the version this
+	 * build writes. A program that has to say so before it happens asks this first, because
+	 * lethenon 0.9.0 and earlier can no longer read the chain afterwards. A read lifts nothing. It
+	 * reads the version of the tables, and creates, changes and deletes no file.
+	 *
+	 * @return true for a chain database whose tables are of an earlier version; false for one of
+	 *         this version, for a database without tables yet, when there is no chain yet, and for
+	 *         a chain file of 0.5.0, whose migration {@link #needsMigration()} answers for and
+	 *         which writes tables of this version directly
+	 * @throws IOException
+	 *             if the database cannot be read, or is one of another program or of a later
+	 *             version, which a read refuses as well
+	 */
+	public boolean nextWriteLiftsTables() throws IOException
+	{
+		if (!Files.exists(chain) || !ChainDatabase.isDatabase(chain))
+		{
+			return false;
+		}
+		return new ChainDatabase(chain).liftsOnWrite();
 	}
 
 	/**
@@ -357,6 +422,7 @@ public final class ChainFile
 
 	private ChainDatabase database()
 	{
-		return new ChainDatabase(chain);
+		return new ChainDatabase(chain,
+			from -> lifted.accept(new Lift(chain, from, ChainDatabase.SCHEMA_VERSION)));
 	}
 }

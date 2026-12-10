@@ -4,6 +4,13 @@
 Unreleased
 -------------
 
+- A command that writes into a chain database of 0.6.0 to 0.9.0 says that it lifted the database's
+  tables from version 1 to version 2, in one line on standard output when it happens, before
+  anything else it prints about the chain: lethenon 0.9.0 and earlier can no longer read the chain
+  afterwards. A read lifts nothing. For programs: `ChainFile.nextWriteLiftsTables()` says
+  beforehand whether the next write lifts them, reading the version and changing no file, and
+  `ChainFile(Path, Consumer<Migration>, Consumer<Lift>)` learns of each `ChainFile.Lift` once the
+  write that made it is committed
 - `node --mine --threads N` mines on N threads, from 1, the default, to as many as the machine has
   processors; any other number is refused before the password is read (#201). Thread `i` of `N` tries
   the counters `i, i+N, i+2N, ...` of the same block, so no two try the same pun, and the first block
