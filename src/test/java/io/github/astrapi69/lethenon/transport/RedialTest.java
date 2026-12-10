@@ -245,6 +245,41 @@ class RedialTest
 	}
 
 	@Test
+	@DisplayName("the longest pause may be the first one: every pause is then the first")
+	void theLongestPause_mayBeTheFirst()
+	{
+		Redials redials = new Redials(FIRST, FIRST);
+
+		assertEquals(List.of(FIRST, FIRST, FIRST),
+			List.of(redials.pauseAfter(1), redials.pauseAfter(2), redials.pauseAfter(3)));
+	}
+
+	@ParameterizedTest(name = "a first pause of {0} ms: the loop looks again after {1} ms")
+	@CsvSource({ "100, 100", "1000, 1000", "5000, 1000" })
+	void theLoop_looksAgainAfterTheFirstPause_butAtLeastEverySecond(final long firstMillis,
+		final long tickMillis)
+	{
+		assertEquals(Duration.ofMillis(tickMillis),
+			new Redials(Duration.ofMillis(firstMillis), Redials.LONGEST).tick());
+	}
+
+	@Test
+	@DisplayName("a configured peer whose connection ended is due again after the first pause, not before")
+	void aPeerWhoseConnectionEnded_isDueAfterTheFirstPause()
+	{
+		Redials redials = new Redials(FIRST, LONGEST);
+		PeerAddress peer = new PeerAddress("127.0.0.1", 18480);
+		redials.dialling(peer);
+		redials.connected(peer);
+		long now = 1_000_000L;
+
+		redials.disconnected(peer, now);
+
+		assertEquals(List.of(), redials.due(now + FIRST.toMillis() - 1));
+		assertEquals(List.of(peer), redials.due(now + FIRST.toMillis()));
+	}
+
+	@Test
 	@DisplayName("the default pauses: five seconds first, five minutes at most")
 	void theDefaultPauses()
 	{
