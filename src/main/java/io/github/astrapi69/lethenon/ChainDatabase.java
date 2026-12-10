@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.function.IntConsumer;
 import java.util.function.UnaryOperator;
 
 import org.sqlite.JDBC;
@@ -89,9 +90,52 @@ final class ChainDatabase
 
 	private final Path path;
 
+	private final IntConsumer lifted;
+
 	ChainDatabase(final Path path)
 	{
+		this(path, from -> {
+		});
+	}
+
+	/**
+	 * A database that reports each lift of its tables a write makes
+	 *
+	 * @param path
+	 *            the database
+	 * @param lifted
+	 *            given the version the tables had, once a write that lifted them is committed
+	 */
+	ChainDatabase(final Path path, final IntConsumer lifted)
+	{
 		this.path = path;
+		this.lifted = lifted;
+	}
+
+	/**
+	 * Whether the next write lifts the tables to {@link #SCHEMA_VERSION}. Reads the version and
+	 * nothing else, on a connection that leaves the journal mode as it is, so that it changes no
+	 * file
+	 *
+	 * @return true for tables of an earlier version; false for this version and for a database
+	 *         without tables yet
+	 * @throws IOException
+	 *             when the database cannot be read, or is one of another program or of a later
+	 *             version
+	 */
+	boolean liftsOnWrite() throws IOException
+	{
+		try (Connection connection = connect(path))
+		{
+			int version = requireIdentity(connection);
+			return version >= OLDEST_READ_VERSION && version < SCHEMA_VERSION;
+		}
+		catch (SQLException unreadable)
+		{
+			throw new IOException(
+				"the chain database at " + path + " cannot be read: " + unreadable.getMessage(),
+				unreadable);
+		}
 	}
 
 	/**
@@ -296,9 +340,10 @@ final class ChainDatabase
 			try (Statement transaction = connection.createStatement())
 			{
 				transaction.execute("BEGIN IMMEDIATE");
+				int version;
 				try
 				{
-					int version = requireIdentity(connection);
+					version = requireIdentity(connection);
 					if (version == 0)
 					{
 						createTables(connection);
@@ -314,6 +359,10 @@ final class ChainDatabase
 				{
 					transaction.execute("ROLLBACK");
 					throw failed;
+				}
+				if (version >= OLDEST_READ_VERSION && version < SCHEMA_VERSION)
+				{
+					lifted.accept(version);
 				}
 			}
 		}
@@ -401,6 +450,28 @@ final class ChainDatabase
 
 	private static Connection open(final Path database) throws SQLException
 	{
+		Connection connection = connect(database);
+		try (Statement pragma = connection.createStatement())
+		{
+			pragma.execute("PRAGMA journal_mode = WAL");
+			pragma.execute("PRAGMA synchronous = FULL");
+			pragma.execute("PRAGMA fullfsync = ON");
+			pragma.execute("PRAGMA checkpoint_fullfsync = ON");
+		}
+		catch (SQLException refused)
+		{
+			connection.close();
+			throw refused;
+		}
+		return connection;
+	}
+
+	/**
+	 * A connection that waits for another program's write and changes nothing about the database:
+	 * the journal mode and the other settings are {@link #open(Path)}'s, for writing
+	 */
+	private static Connection connect(final Path database) throws SQLException
+	{
 		SqliteNativeLibrary.prepare();
 		// through sqlite-jdbc's own driver, not the registry: DriverManager hands out only drivers
 		// its caller's class loader can see, and a host that loads lethenon in a loader of its own
@@ -410,10 +481,6 @@ final class ChainDatabase
 		try (Statement pragma = connection.createStatement())
 		{
 			pragma.execute("PRAGMA busy_timeout = " + BUSY_TIMEOUT_MILLIS);
-			pragma.execute("PRAGMA journal_mode = WAL");
-			pragma.execute("PRAGMA synchronous = FULL");
-			pragma.execute("PRAGMA fullfsync = ON");
-			pragma.execute("PRAGMA checkpoint_fullfsync = ON");
 		}
 		catch (SQLException refused)
 		{

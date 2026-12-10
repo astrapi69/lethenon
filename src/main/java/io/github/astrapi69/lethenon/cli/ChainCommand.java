@@ -372,6 +372,7 @@ abstract class ChainCommand implements Callable<Integer>
 
 	private ChainFile chainFile()
 	{
-		return new ChainFile(chain, migration -> System.out.println(MigrationLine.of(migration)));
+		return new ChainFile(chain, migration -> System.out.println(MigrationLine.of(migration)),
+			lift -> System.out.println(LiftLine.of(lift)));
 	}
 }

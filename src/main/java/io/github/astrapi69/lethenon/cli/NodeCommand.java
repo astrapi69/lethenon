@@ -183,8 +183,8 @@ class NodeCommand implements Callable<Integer>
 			? ChainCommand.openWallet(wallet, ChainCommand.firstLineOfStandardInput())
 				.spendKey(SignatureSuite.ED25519)
 			: null;
-		ChainFile file = new ChainFile(chain,
-			migration -> out.println(MigrationLine.of(migration)));
+		ChainFile file = new ChainFile(chain, migration -> out.println(MigrationLine.of(migration)),
+			lift -> out.println(LiftLine.of(lift)));
 		List<BlockBody> existing = file.read();
 		List<PeerAddress> addresses = peersToDial(given, noDefaultPeers, proxy != null, existing);
 		String configured = given.isEmpty() && !addresses.isEmpty()

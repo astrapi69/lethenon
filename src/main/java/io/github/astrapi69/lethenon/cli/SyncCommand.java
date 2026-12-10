@@ -91,8 +91,9 @@ class SyncCommand implements Callable<Integer>
 			? Outbound.DIRECT
 			: Outbound.through(PeerAddress.parse(proxy));
 		Sync.Synced synced = Sync.once(
-			new ChainFile(chain, migration -> out.println(MigrationLine.of(migration))), address,
-			Duration.ofSeconds(seconds), outbound);
+			new ChainFile(chain, migration -> out.println(MigrationLine.of(migration)),
+				lift -> out.println(LiftLine.of(lift))),
+			address, Duration.ofSeconds(seconds), outbound);
 		out.println("chain " + synced.chainIdentifier() + " from the node at " + address + ": took "
 			+ synced.taken() + " block(s), now at height " + (synced.blocksAfter() - 1));
 		return 0;
