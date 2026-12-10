@@ -30,6 +30,8 @@ import java.security.KeyPairGenerator;
 import java.security.SecureRandom;
 import java.security.spec.NamedParameterSpec;
 
+import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
+
 /**
  * A key pair made from 32 given bytes rather than from fresh randomness - what lets a wallet's keys
  * come back from its seed.
@@ -44,6 +46,10 @@ import java.security.spec.NamedParameterSpec;
  * The randomness handed over fails closed. It gives its 32 bytes once and refuses every further
  * read, of any length - a future generator that asked for more would otherwise get bytes nobody
  * chose, and keys that look fine and cannot be recovered.
+ * <p>
+ * The 32 bytes are the secret the private key is made from, so they are overwritten once the pair
+ * is made, or refused, through mystic-crypt's {@link SecretCopies}, and the randomness keeps no
+ * copy of its own. The private key keeps what it needs of them.
  */
 final class DeterministicKeys
 {
@@ -56,23 +62,29 @@ final class DeterministicKeys
 	}
 
 	/**
-	 * The key pair a seed stands for
+	 * The key pair a seed stands for. The seed is overwritten with zeros before this returns,
+	 * whether a pair was made or not.
 	 *
 	 * @param algorithm
 	 *            the platform's name of the key type, as crypt-api names it
 	 * @param seed
-	 *            exactly 32 bytes
+	 *            exactly 32 bytes, which this overwrites
 	 * @return the key pair
+	 * @throws IllegalArgumentException
+	 *             for a seed that is not 32 bytes
+	 * @throws IllegalStateException
+	 *             when this Java runtime cannot make a key pair of the type
 	 */
-	static KeyPair from(final String algorithm, final Bytes seed)
+	static KeyPair from(final String algorithm, final byte[] seed)
 	{
-		if (seed.length() != SEED_LENGTH)
+		try (SecretCopies copies = SecretCopies.open())
 		{
-			throw new IllegalArgumentException("a key pair is made from " + SEED_LENGTH
-				+ " bytes, and this seed is " + seed.length() + " bytes");
-		}
-		try
-		{
+			copies.hold(seed);
+			if (seed.length != SEED_LENGTH)
+			{
+				throw new IllegalArgumentException("a key pair is made from " + SEED_LENGTH
+					+ " bytes, and this seed is " + seed.length + " bytes");
+			}
 			KeyPairGenerator generator = KeyPairGenerator.getInstance(algorithm);
 			generator.initialize(new NamedParameterSpec(algorithm), new OneSeed(seed));
 			return generator.generateKeyPair();
@@ -85,7 +97,8 @@ final class DeterministicKeys
 	}
 
 	/**
-	 * Randomness that is 32 chosen bytes, given out once
+	 * Randomness that is 32 chosen bytes, given out once. It reads the caller's array rather than a
+	 * copy, so what the caller overwrites it can no longer give out
 	 */
 	static final class OneSeed extends SecureRandom
 	{
@@ -96,9 +109,9 @@ final class DeterministicKeys
 
 		private boolean spent;
 
-		OneSeed(final Bytes seed)
+		OneSeed(final byte[] seed)
 		{
-			this.seed = seed.toByteArray();
+			this.seed = seed;
 		}
 
 		@Override
