@@ -33,7 +33,6 @@ import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -100,18 +99,16 @@ class AmountTest
 		assertEquals("1984000000.00000000", Amount.ofLeth(1_984_000_000L).toString());
 	}
 
-	@ParameterizedTest(name = "under the format locale {0}, the decimals of 1.23456789 are {1}")
-	@CsvSource({ "en-US, 23456789", "ar-EG, \u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
-			"fa-IR, \u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9" })
-	void text_writesTheDecimalsInTheDigitsOfTheFormatLocale(final String languageTag,
-		final String decimals)
+	@ParameterizedTest(name = "under the format locale {0}, the text is written in the digits 0-9")
+	@ValueSource(strings = { "en-US", "ar-EG", "fa-IR" })
+	void text_isWrittenInTheDigits0To9_whateverTheFormatLocale(final String languageTag)
 	{
 		Locale before = Locale.getDefault(Locale.Category.FORMAT);
 		try
 		{
 			Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag(languageTag));
 
-			assertEquals("1." + decimals, Amount.ofLethe(123_456_789L).toString());
+			assertEquals("1.23456789", Amount.ofLethe(123_456_789L).toString());
 		}
 		finally
 		{

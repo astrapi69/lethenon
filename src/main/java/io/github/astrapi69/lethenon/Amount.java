@@ -24,6 +24,7 @@
  */
 package io.github.astrapi69.lethenon;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -204,6 +205,7 @@ public final class Amount implements Comparable<Amount>
 	@Override
 	public String toString()
 	{
-		return lethe / LETHE_PER_LETH + "." + String.format("%08d", lethe % LETHE_PER_LETH);
+		return lethe / LETHE_PER_LETH + "."
+			+ String.format(Locale.ROOT, "%08d", lethe % LETHE_PER_LETH);
 	}
 }
