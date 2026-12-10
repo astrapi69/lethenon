@@ -26,6 +26,7 @@ package io.github.astrapi69.lethenon;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * An amount of LETH, counted in lethe - the base unit, of which 10^8 make one LETH.
@@ -50,6 +51,13 @@ public final class Amount implements Comparable<Amount>
 	 * How many digits the text form has after the point, which is what makes it sortable as text
 	 */
 	public static final int DECIMALS = 8;
+
+	/**
+	 * What {@link #toString()} writes and {@link #parse(String)} reads: the digits 0-9 without a
+	 * leading zero, a point and exactly {@link #DECIMALS} digits
+	 */
+	private static final Pattern WRITTEN = Pattern
+		.compile("(?:0|[1-9][0-9]*)\\.[0-9]{" + DECIMALS + "}");
 
 	/** Nothing */
 	public static final Amount ZERO = new Amount(0L);
@@ -91,23 +99,38 @@ public final class Amount implements Comparable<Amount>
 	}
 
 	/**
-	 * Reads back what {@link #toString()} wrote
+	 * Reads back what {@link #toString()} wrote, and nothing else
 	 *
 	 * @param text
-	 *            the amount as text, with exactly eight decimals
+	 *            the amount as text: the digits 0-9 without a leading zero, a point and exactly
+	 *            eight decimals
 	 * @return the amount
+	 * @throws IllegalArgumentException
+	 *             for a text {@link #toString()} does not write - a sign, other digits, no whole
+	 *             part, another number of decimals - or one beyond the largest amount, each with
+	 *             the text
 	 */
 	public static Amount parse(final String text)
 	{
-		int point = text.indexOf('.');
-		if (point < 0 || text.length() - point - 1 != DECIMALS)
+		if (!WRITTEN.matcher(text).matches())
 		{
-			throw new IllegalArgumentException("an amount is written with exactly " + DECIMALS
+			throw new IllegalArgumentException("an amount is written as toString writes it, the "
+				+ "digits 0-9 without a leading zero, a point and exactly " + DECIMALS
 				+ " decimals, unlike '" + text + "'");
 		}
-		long whole = Long.parseLong(text.substring(0, point));
-		long fraction = Long.parseLong(text.substring(point + 1));
-		return ofLethe(Math.addExact(Math.multiplyExact(whole, LETHE_PER_LETH), fraction));
+		int point = text.indexOf('.');
+		try
+		{
+			long whole = Long.parseLong(text.substring(0, point));
+			long fraction = Long.parseLong(text.substring(point + 1));
+			return ofLethe(Math.addExact(Math.multiplyExact(whole, LETHE_PER_LETH), fraction));
+		}
+		catch (ArithmeticException | NumberFormatException beyondTheLargest)
+		{
+			throw new IllegalArgumentException(
+				"'" + text + "' is beyond the largest amount, " + ofLethe(Long.MAX_VALUE),
+				beyondTheLargest);
+		}
 	}
 
 	/**
