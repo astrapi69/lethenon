@@ -205,8 +205,8 @@ class NodeCommand implements Callable<Integer>
 			? Outbound.DIRECT
 			: Outbound.through(PeerAddress.parse(proxy));
 		Bytes beneficiary = mine ? beneficiary() : null;
-		ChainFile file = new ChainFile(chain,
-			migration -> out.println(MigrationLine.of(migration)));
+		ChainFile file = new ChainFile(chain, migration -> out.println(MigrationLine.of(migration)),
+			lift -> out.println(LiftLine.of(lift)));
 		List<BlockBody> existing = file.read();
 		List<PeerAddress> addresses = peersToDial(given, noDefaultPeers, proxy != null, existing);
 		String configured = given.isEmpty() && !addresses.isEmpty()

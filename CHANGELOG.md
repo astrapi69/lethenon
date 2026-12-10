@@ -11,6 +11,13 @@ Unreleased
   Every command that opens or makes a wallet closes it once it has what it needs, on success and when
   it refuses; `mine` and `node --mine` close it as soon as they have the account to pay, before they
   mine
+- A command that writes into a chain database of 0.6.0 to 0.9.0 says that it lifted the database's
+  tables from version 1 to version 2, in one line on standard output when it happens, before
+  anything else it prints about the chain: lethenon 0.9.0 and earlier can no longer read the chain
+  afterwards. A read lifts nothing. For programs: `ChainFile.nextWriteLiftsTables()` says
+  beforehand whether the next write lifts them, reading the version and changing no file, and
+  `ChainFile(Path, Consumer<Migration>, Consumer<Lift>)` learns of each `ChainFile.Lift` once the
+  write that made it is committed
 - A wallet overwrites the 32 bytes each of its key pairs is made from once the pair exists, and also
   when the pair is refused; the randomness the platform's generator reads them from keeps no copy of
   its own. Out of reach of this library: the nodes mystic-crypt's `SeedDerivation` makes on the way
