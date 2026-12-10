@@ -39,6 +39,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -80,6 +81,19 @@ class ConsensusRulesTest
 		final long height)
 	{
 		assertTrue(ConsensusRules.LETHENON.admits(chain, scheme, height));
+	}
+
+	@ParameterizedTest(name = "a line from height 10 until 20 admits height {0}: {1}")
+	@CsvSource({ "0, false", "9, false", "10, true", "19, true", "20, false",
+			"9223372036854775807, false" })
+	@DisplayName("a chain admits a scheme only inside the range its line names, not before and not from its end on (#327)")
+	void aLineWithARange_admitsOnlyInsideIt(final long height, final boolean admitted)
+	{
+		ConsensusRules tenUntilTwenty = new ConsensusRules(List.of(
+			SchemeActivation.between(Chain.TEST_IDENTIFIER, AddressScheme.STEALTH_V1, 10L, 20L)));
+
+		assertEquals(admitted,
+			tenUntilTwenty.admits(Chain.TEST_IDENTIFIER, AddressScheme.STEALTH_V1, height));
 	}
 
 	@ParameterizedTest(name = "{0} never admits stealth-v1")

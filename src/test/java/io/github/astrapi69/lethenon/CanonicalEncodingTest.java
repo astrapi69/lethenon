@@ -206,6 +206,26 @@ class CanonicalEncodingTest
 	}
 
 	@Test
+	@DisplayName("a block whose header carries another block version is refused, though the chain file's own version is right (#327)")
+	void aBlockHeaderOfAnotherVersion_isRefused_insideAChainFileOfTheRightVersion()
+	{
+		byte[] file = CanonicalEncoding.encodeChain(List.of(new BlockBody(Chain.IDENTIFIER, 0L,
+			Bytes.of(new byte[32]), Bytes.of(new byte[] { 1 }), List.of(), 0L, 0, "inner")));
+		int header = 1 + Long.BYTES + Integer.BYTES;
+		assertEquals(CanonicalEncoding.BLOCK_VERSION, file[0], "the file's version is right");
+		assertEquals(CanonicalEncoding.BLOCK_VERSION, file[header],
+			"the block's header starts with its own version, after the file's version, the block "
+				+ "count and the header's length");
+		file[header] = (byte)(CanonicalEncoding.BLOCK_VERSION + 1);
+
+		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+			() -> CanonicalEncoding.readChain(file));
+
+		assertEquals("this build reads block encoding version 2 and the bytes carry version 3",
+			refused.getMessage());
+	}
+
+	@Test
 	@DisplayName("a memo keeps its text, umlauts and all")
 	void aMemo_keepsItsText()
 	{
