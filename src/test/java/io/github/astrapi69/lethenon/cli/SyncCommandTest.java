@@ -72,6 +72,41 @@ class SyncCommandTest extends AbstractCliTest
 	}
 
 	@Test
+	@DisplayName("sync onto a fork with more work prints only how much the chain grew, not that a block of the file was replaced")
+	void sync_ontoAForkWithMoreWork_printsOnlyHowMuchTheChainGrew() throws Exception
+	{
+		String password = aPassword();
+		String ownWallet = directory.resolve("own.wallet").toString();
+		String forkWallet = directory.resolve("fork.wallet").toString();
+		Path own = directory.resolve("own.lethenon");
+		Path fork = directory.resolve("fork.lethenon");
+		assertEquals(0, run(password, "wallet", "create", "--wallet", ownWallet), err);
+		assertEquals(0, run(password, "wallet", "create", "--wallet", forkWallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", own.toString(), "--wallet", ownWallet),
+			err);
+		new ChainFile(fork).write(new ChainFile(own).require());
+		assertEquals(0, run(password, "mine", "--chain", own.toString(), "--wallet", ownWallet),
+			err);
+		for (int block = 0; block < 2; block++)
+		{
+			assertEquals(0,
+				run(password, "mine", "--chain", fork.toString(), "--wallet", forkWallet), err);
+		}
+		List<BlockBody> served = new ChainFile(fork).require();
+		try (Node node = Node.on(served))
+		{
+			int port = node.listen(0);
+
+			assertEquals(0,
+				run("", "sync", "--chain", own.toString(), "--peer", "127.0.0.1:" + port), err);
+		}
+
+		assertEquals(served, new ChainFile(own).require(), "the file holds the fork");
+		assertTrue(out.contains("took 1 block(s), now at height 2"), out);
+	}
+
+	@Test
 	@DisplayName("sync with a peer that cannot be reached exits 1, names the peer and writes nothing")
 	void sync_withAnUnreachablePeer_failsAndWritesNothing() throws Exception
 	{
