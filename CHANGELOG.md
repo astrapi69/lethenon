@@ -4,6 +4,19 @@
 Unreleased
 -------------
 
+- `Amount.toString()` writes its decimals in the digits 0-9 whatever the default format locale
+  (#370). Under a locale with digits of its own, such as `ar-EG` or `fa-IR`, the eight decimals came
+  out in that locale's digits, behind a whole part in 0-9. What is signed never changed: a block
+  holds an amount as its lethe, a number, not as text. The text reached what the commands print and
+  what a program shows
+- CHANGED BEHAVIOUR: `Amount.parse` reads only what `toString()` writes (#371): the digits 0-9
+  without a leading zero, a point and exactly eight decimals. It read more, since both parts went to
+  `Long.parseLong`, which takes a sign and any Unicode decimal digit: `1.-0000001` was read as
+  0.99999999 LETH, `0.+0000001` as one lethe, `+1.00000000` and the Arabic-Indic one followed by
+  `.00000000` as one LETH. Every other text is refused with an `IllegalArgumentException` that names
+  it, and so is a text of that form beyond the largest amount, 92233720368.54775807, which was an
+  `ArithmeticException` or a `NumberFormatException` without the text. `Amount.parseLeth`, which the
+  command line reads typed amounts with, is not changed
 - `lethenon sync` writes the chain it ends on also when the peer is on a fork with more work and no
   more blocks than the file held: until now the file kept the lighter chain, while the sync reported
   the height of the fork it had taken. `Sync.once` writes whenever the chain changed; `Synced.taken()`
