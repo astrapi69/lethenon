@@ -104,6 +104,15 @@ class SyncMessagesTest
 		assertEquals(request, BlockRequest.decode(request.encode()));
 	}
 
+	@ParameterizedTest(name = "a locator with a hash count of {0} is taken")
+	@ValueSource(ints = { 1, Locator.LIMIT })
+	void aLocatorOfOneHashUpToTheLimit_isTaken(final int count) throws ProtocolViolation
+	{
+		Locator locator = new Locator(hashes(count));
+
+		assertEquals(locator, Locator.decode(locator.encode()));
+	}
+
 	static Stream<Arguments> payloadsOutOfBounds()
 	{
 		List<Bytes> tooMany = new ArrayList<>(hashes(ChainEntry.LIMIT + 1));

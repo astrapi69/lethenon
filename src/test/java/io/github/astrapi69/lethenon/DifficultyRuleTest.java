@@ -97,6 +97,8 @@ class DifficultyRuleTest
 			"12, 120000, 12", "12, 61000, 12", "12, 239000, 12",
 			// twice and four times as fast: one and two bits more, and never more than two
 			"12, 60000, 13", "12, 30000, 14", "12, 1000, 14",
+			// thirty blocks with one timestamp took no time at all: the fastest there is
+			"12, 0, 14",
 			// twice and four times as slow: one and two bits less, and never more than two
 			"12, 240000, 11", "12, 480000, 10", "12, 5000000, 10",
 			// the floor and the ceiling hold
