@@ -147,6 +147,29 @@ class SweepsTest
 	}
 
 	@Test
+	@DisplayName("a transfer waiting from one destination leaves the other destinations to the sweep")
+	void aTransferWaitingFromOneDestination_leavesTheOthersToTheSweep()
+	{
+		Destination first = OneTimeAddresses.destinationFor(payee.address(),
+			OneTimeAddresses.newEphemeralKeyPair());
+		Destination second = OneTimeAddresses.destinationFor(payee.address(),
+			OneTimeAddresses.newEphemeralKeyPair());
+		List<BlockBody> chain = chainPaying(
+			List.of(payment(first, 0L, Amount.ofLeth(3L)), payment(second, 1L, Amount.ofLeth(5L))));
+		List<SignedTransaction> both = Sweeps.prepare(payee, chain, new ArrayList<>(), Amount.ZERO,
+			"first time");
+		assertEquals(List.of(first.key(), second.key()),
+			both.stream().map(transfer -> transfer.body().sender()).toList());
+
+		List<SignedTransaction> again = Sweeps.prepare(payee, chain, List.of(both.getFirst()),
+			Amount.ZERO, "second time");
+
+		assertEquals(List.of(second.key()),
+			again.stream().map(transfer -> transfer.body().sender()).toList(),
+			"only the first destination's money is on its way already");
+	}
+
+	@Test
 	@DisplayName("what a direct payment put on the account is not what a sweep moves")
 	void aDirectPayment_isNotSwept()
 	{

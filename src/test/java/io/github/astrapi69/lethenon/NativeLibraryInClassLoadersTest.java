@@ -27,6 +27,7 @@ package io.github.astrapi69.lethenon;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,6 +61,9 @@ class NativeLibraryInClassLoadersTest
 	/** A library name of the host's own, for the scenario that sets one */
 	private static final String HOST_NAME = "libsqlitejdbc-of-the-host.so";
 
+	/** Where the host reads the files its JVM mapped */
+	private static final Path MAPS = Path.of("/proc/self/maps");
+
 	@TempDir
 	Path directory;
 
@@ -72,6 +76,22 @@ class NativeLibraryInClassLoadersTest
 		assertEquals(List.of(), failures(said), "sqlite-jdbc logged a failure to load its library");
 		assertWritten("again", said, "first.lethenon", "again.lethenon");
 		assertEquals(1, librariesInTheCache(), "the first lethenon put the library into the cache");
+	}
+
+	@Test
+	@DisplayName("the first lethenon's sqlite-jdbc maps the copy in the cache, and one loaded again a copy of its own (#241)")
+	void theFirstLethenon_mapsTheCopyInTheCache() throws Exception
+	{
+		assumeTrue(Files.isReadable(MAPS),
+			"the mapped files of a process are read from " + MAPS + ", which this system lacks");
+		List<String> said = hosted(List.of(), "again", "mapped");
+
+		Path cache = directory.resolve("cache").toRealPath();
+		List<Path> mapped = said.stream().filter(line -> line.startsWith("mapped "))
+			.map(line -> Path.of(line.substring("mapped ".length()))).toList();
+		assertEquals(1, mapped.stream().filter(file -> file.startsWith(cache)).count(),
+			() -> "one copy mapped from the cache: " + mapped);
+		assertEquals(2, mapped.size(), () -> "and one extracted by the second: " + mapped);
 	}
 
 	@Test
