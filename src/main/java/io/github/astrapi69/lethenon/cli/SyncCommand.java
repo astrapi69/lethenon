@@ -94,8 +94,19 @@ class SyncCommand implements Callable<Integer>
 			new ChainFile(chain, migration -> out.println(MigrationLine.of(migration)),
 				lift -> out.println(LiftLine.of(lift))),
 			address, Duration.ofSeconds(seconds), outbound);
-		out.println("chain " + synced.chainIdentifier() + " from the node at " + address + ": took "
-			+ synced.taken() + " block(s), now at height " + (synced.blocksAfter() - 1));
+		out.println("chain " + synced.chainIdentifier() + " from the node at " + address + ": "
+			+ whatItDid(synced) + ", now at height " + (synced.blocksAfter() - 1));
 		return 0;
+	}
+
+	/** How much the chain grew, or which of the file's blocks a fork with more work replaced */
+	private static String whatItDid(final Sync.Synced synced)
+	{
+		if (synced.replaced() == 0)
+		{
+			return "took " + synced.taken() + " block(s)";
+		}
+		return "switched to a fork with more work: " + synced.replaced()
+			+ " block(s) of the file replaced by " + (synced.replaced() + synced.taken());
 	}
 }

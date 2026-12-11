@@ -4,6 +4,12 @@
 Unreleased
 -------------
 
+- CHANGED BEHAVIOUR: `lethenon sync` says when it switched to a fork with more work, and how many of
+  the file's blocks the fork replaced: "switched to a fork with more work: 1 block(s) of the file
+  replaced by 2, now at height 2" where it printed "took 1 block(s), now at height 2", as if the
+  chain had only grown. `Sync.Synced` has a fourth component, `replaced()`, the file's blocks after
+  the last one the file and the new chain share, 0 when the chain only grew or stayed; the fork
+  brought `replaced() + taken()` blocks. A program that builds a `Synced` itself passes it as well
 - `Amount.toString()` writes its decimals in the digits 0-9 whatever the default format locale
   (#370). Under a locale with digits of its own, such as `ar-EG` or `fa-IR`, the eight decimals came
   out in that locale's digits, behind a whole part in 0-9. What is signed never changed: a block

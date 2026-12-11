@@ -70,14 +70,20 @@ public final class Sync
 	 *            how many blocks the file held before, 0 for an empty one
 	 * @param blocksAfter
 	 *            how many it holds now
+	 * @param replaced
+	 *            how many of the file's blocks a fork with more work replaced: the blocks after the
+	 *            last one the file and the chain the sync ended on share; 0 when the file's chain
+	 *            only grew or stayed as it was. The fork brought {@code replaced + taken()} blocks
 	 */
-	public record Synced(String chainIdentifier, long blocksBefore, long blocksAfter) {
+	public record Synced(String chainIdentifier, long blocksBefore, long blocksAfter,
+		long replaced) {
 
 		/**
 		 * How many blocks the sync took from the peer, counted as how many the chain grew by
 		 *
 		 * @return {@code blocksAfter - blocksBefore}; after a switch to a fork with more work and
-		 *         as many blocks as the file held, or fewer, 0 or less
+		 *         as many blocks as the file held, or fewer, 0 or less, and {@link #replaced()}
+		 *         says how many blocks of the file the switch replaced
 		 */
 		public long taken()
 		{
@@ -153,8 +159,21 @@ public final class Sync
 			{
 				file.write(after);
 			}
-			return new Synced(after.getFirst().chainIdentifier(), before.size(), after.size());
+			return new Synced(after.getFirst().chainIdentifier(), before.size(), after.size(),
+				before.size() - sharedPrefix(before, after));
 		}
+	}
+
+	/** How many blocks from the genesis block on the two chains hold in common */
+	private static int sharedPrefix(final List<BlockBody> before, final List<BlockBody> after)
+	{
+		int shared = 0;
+		while (shared < before.size() && shared < after.size()
+			&& before.get(shared).equals(after.get(shared)))
+		{
+			shared++;
+		}
+		return shared;
 	}
 
 	private static List<BlockBody> genesisFrom(final PeerAddress peer, final Outbound outbound)
