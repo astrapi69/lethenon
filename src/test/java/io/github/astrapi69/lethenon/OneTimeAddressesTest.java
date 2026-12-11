@@ -24,16 +24,24 @@
  */
 package io.github.astrapi69.lethenon;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.KeyPair;
+import java.security.MessageDigest;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import io.github.astrapi69.crypt.api.algorithm.HashAlgorithm;
+import io.github.astrapi69.mystic.crypt.key.X25519KeyExchange;
 
 /**
  * Milestone 3: two payments to the same published address have nothing visibly in common, and the
@@ -130,6 +138,51 @@ class OneTimeAddressesTest
 		}
 		assertTrue(falseTags <= 8, "one byte of tag rules out about 255 of every 256 transactions; "
 			+ falseTags + " of 64 collided, which would be a filter that filters nothing");
+	}
+
+	@Test
+	@DisplayName("the tweak is SHA-512 over the domain tag, the shared secret and the spend key")
+	void theTweak_hashesTheDomainTag_theSharedSecret_andTheSpendKey()
+		throws GeneralSecurityException
+	{
+		KeyPair ephemeral = OneTimeAddresses.newEphemeralKeyPair();
+		ByteArrayOutputStream material = new ByteArrayOutputStream();
+		material.writeBytes("lethenon.stealth.v2".getBytes(StandardCharsets.UTF_8));
+		material.writeBytes(sharedSecret(ephemeral));
+		material.writeBytes(spend.getPublic().getEncoded());
+
+		assertArrayEquals(
+			MessageDigest.getInstance(HashAlgorithm.SHA_512.getAlgorithm()).digest(
+				material.toByteArray()),
+			OneTimeAddresses.tweakFor(address, ephemeral.getPrivate()),
+			"a destination on the chain was derived with this tweak, so a wallet of any later "
+				+ "version has to arrive at the same one to find and spend it");
+	}
+
+	@Test
+	@DisplayName("the view tag is the first byte of SHA-256 over its own domain tag and the shared secret")
+	void theViewTag_hashesItsDomainTag_andTheSharedSecret() throws GeneralSecurityException
+	{
+		KeyPair ephemeral = OneTimeAddresses.newEphemeralKeyPair();
+		ByteArrayOutputStream material = new ByteArrayOutputStream();
+		material.writeBytes("lethenon.stealth.v2.tag".getBytes(StandardCharsets.UTF_8));
+		material.writeBytes(sharedSecret(ephemeral));
+
+		assertEquals(
+			MessageDigest.getInstance(HashAlgorithm.SHA_256.getAlgorithm())
+				.digest(material.toByteArray())[0] & 0xFF,
+			OneTimeAddresses.destinationFor(address, ephemeral).viewTag(),
+			"the tag is written into every stealth transfer, and a scan compares it first");
+	}
+
+	/**
+	 * The secret the sender and the recipient agree on, computed the way both sides do, through
+	 * mystic-crypt's {@link X25519KeyExchange}, which runs the raw X25519 output through HKDF
+	 */
+	private byte[] sharedSecret(final KeyPair ephemeral) throws GeneralSecurityException
+	{
+		return X25519KeyExchange.deriveSharedSecret(ephemeral.getPrivate(), view.getPublic(), 32)
+			.getEncoded();
 	}
 
 	@Test

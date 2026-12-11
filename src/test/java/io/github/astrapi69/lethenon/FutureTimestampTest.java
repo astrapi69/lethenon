@@ -92,7 +92,10 @@ class FutureTimestampTest
 			() -> TestChains.replay(chain, UNANCHORED, now));
 
 		assertTrue(rejected.getMessage().contains("block 1"), rejected.getMessage());
-		assertTrue(rejected.getMessage().contains("in the future"), rejected.getMessage());
+		assertTrue(
+			rejected.getMessage().contains(", " + (TWO_HOURS + tooEarly) + " ms in the future"),
+			"the refusal says how far ahead the block is, which is what a reader compares with "
+				+ "the two hours: " + rejected.getMessage());
 	}
 
 	@ParameterizedTest(name = "{0}")

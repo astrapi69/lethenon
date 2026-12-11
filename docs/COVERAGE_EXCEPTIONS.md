@@ -179,6 +179,125 @@ One stays:
   the block was checked against the HELLO and verified before. Tried: `BootstrapTest` passes with the mutant in
   place.
 
+## transport-R-S-T-W
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 104
+mutations, 82 detected (8 of them by a timeout), 18 survived, 4 without coverage. The lines of `Sync` named here
+are those of the file after #376, three later than in that run. Of the 22 not detected, fourteen were gaps and have
+tests now, one went with #376, and seven stay.
+
+The gaps and their tests:
+
+- `Redials`, line 77, `ConditionalsBoundaryMutator`: `longest.compareTo(first) < 0` becomes `<= 0`, and the
+  constructor would refuse a longest pause equal to the first. `RedialTest.theLongestPause_mayBeTheFirst`.
+- `Redials.tick`, line 110, `NegateConditionalsMutator`:
+  `RedialTest.theLoop_looksAgainAfterTheFirstPause_butAtLeastEverySecond`, with first pauses of 100, 1000 and
+  5000 ms.
+- `Redials.disconnected`, line 172, `MathMutator` (`+` becomes `-`):
+  `RedialTest.aPeerWhoseConnectionEnded_isDueAfterTheFirstPause`, which asserts that the peer is not due one
+  millisecond before the first pause has passed and is due when it has.
+- `Sync.waitForTheTip`, line 205, `NegateConditionalsMutator` (a refused handshake would read as a peer that broke
+  off): `SyncTest.aPeerOnAnotherGenesis_isRefused` now asserts " refused the handshake: ".
+- `Sync.waitForTheTip`, line 210, the removed call to `pause`, and `Sync.pause`, line 245, the removed call to
+  `Thread.sleep`: `SyncTest.anInterruptedSync_ends_andTheThreadStaysInterrupted` waits until the syncing thread
+  sleeps, which a loop without its pause never does.
+- `Sync.pause`, line 249, the removed call to `Thread.interrupt`: the same test asserts that the thread is still
+  interrupted after the sync ended.
+- `Sync.holds`, line 223, `ConditionalsBoundaryMutator` (`>= 0` becomes `> 0`):
+  `SyncTest.aPeerOnAForkWithAsMuchWork_endsTheSyncAtOnce`.
+- `Sync.holds`, line 227, `BooleanFalseReturnValsMutator`, in the method and in its lambda:
+  `SyncTest.aPeerThatAnnouncesATipTheFileHolds_endsTheSyncAtOnce`.
+- `Sync.reached`, line 232, `EmptyObjectReturnValsMutator` and `MathMutator`:
+  `SyncTest.aPeerThatNeverSendsItsTip_failsWhenTheTimeIsUp` now asserts the whole end of the message, with the
+  height the chain reached.
+- `Sync.refusalsOf`, line 238, `EmptyObjectReturnValsMutator` and `NegateConditionalsMutator`:
+  `SyncTest.aSyncThatRunsOutOfTime_namesWhatTheNodeRefused`, where the peer sends a transfer the node refuses
+  without breaking off.
+
+`Sync.once`, line 149 in the run, `ConditionalsBoundaryMutator` (`after.size() > before.size()` becomes `>=`), is
+gone with its condition: since #376 the sync writes the file whenever the chain changed.
+
+These stay:
+
+- `Redials.pauseAfter`, line 100, `ConditionalsBoundaryMutator`: `pause.compareTo(longest) < 0` becomes `<= 0`.
+  Equivalent. The loop then doubles a pause that has reached the longest once more, and line 104 returns the
+  longest for every pause not shorter than it, so the method returns the same `Duration`. Tried: the pauses after
+  1 to 40 failures (`RedialTest.thePause_doublesUpToTheLongest`) are the same with the mutant, and every test of
+  `RedialTest` passes with it.
+- `Redials.pauseAfter`, line 104, `ConditionalsBoundaryMutator`: `pause.compareTo(longest) < 0` becomes `<= 0`.
+  Equivalent: the two differ only for a pause equal to the longest, where either branch returns a `Duration` equal
+  to it. Tried: every test of `RedialTest` passes with the mutant.
+- `Redials.tick`, line 110, `ConditionalsBoundaryMutator`: `first.compareTo(Duration.ofSeconds(1)) < 0` becomes
+  `<= 0`. Equivalent: the two differ only for a first pause of exactly one second, where either branch returns one
+  second. Tried: the case of 1000 ms in `RedialTest.theLoop_looksAgainAfterTheFirstPause_butAtLeastEverySecond`
+  passes with the mutant.
+- `Redials.failed`, line 127, and `Redials.full`, line 143, `NullReturnValsMutator` in the lambda of
+  `computeIfAbsent`, no coverage. Not reachable from `Node`: `dialConfigured` marks the address with `dialling`
+  before it can fail or be refused for room (`Node`, line 364), and `endedDial` returns for an address
+  `isConfigured` does not hold (line 432), so both find the state there. `isItself`, the only call that removes a
+  state, runs on the handshake, after `connect` has returned. Tried: the run lists both without coverage, so no
+  test of the part reaches either lambda; a test that did would have to call `failed` or `full` on an address never
+  dialled, and would pin that it becomes a configured peer, which nothing wants.
+- `Sync.genesisFrom`, line 166, `EmptyObjectReturnValsMutator`, no coverage: `List.of(anchored.get())` becomes an
+  empty list. Not reachable: `ConsensusRules.LETHENON` is built with the constructor of two lists, which passes no
+  anchors (`ConsensusRules`, line 100), so `anchorFor(Chain.TEST_IDENTIFIER)` is empty and the sync takes its
+  genesis block from the peer. Tried: `SyncTest.anEmptyFile_takesThePeersWholeChain` starts from an empty file
+  and passes through `genesisFrom`, past this line. The line is reached once the test chain has a genesis block
+  fixed in the code.
+- `Sync.waitForTheTip`, line 191, `ConditionalsBoundaryMutator`: `System.nanoTime() - deadline < 0` becomes
+  `<= 0`. Equivalent: the two differ only in the one nanosecond at which the clock reads the deadline exactly,
+  where the mutant looks once more before it gives up, and no test can make `nanoTime` return a given value.
+  Tried: every test of `SyncTest` passes with the mutant.
+
+## root-D-to-R
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
+6e978fcb: 171 mutations, 163 detected (1 by timeout), 6 survived, 2 without coverage. Five were gaps and have
+tests now:
+
+- `OneTimeAddressesTest.theTweak_hashesTheDomainTag_theSharedSecret_andTheSpendKey` for `OneTimeAddresses.tweakOf`
+  (lines 211 and 213, the removed calls that write the domain tag and the spend key) and
+  `OneTimeAddressesTest.theViewTag_hashesItsDomainTag_andTheSharedSecret` for `OneTimeAddresses.viewTagOf` (line
+  240, the removed call that writes the tag's own domain). Sender and recipient derive both through the same
+  methods, so a test that only lets the one find what the other made cannot see a part missing from both. The new
+  tests compute the shared secret through mystic-crypt's `X25519KeyExchange`, as both sides do, and the two hashes
+  from their parts.
+- `EmissionTest.aDivisorOfOne_isTheSmallestThatExists_andPaysTheWholePool` for the constructor of
+  `EmissionSchedule` (line 51, `divisor < 1L` becomes `divisor <= 1L`).
+- `FutureTimestampTest.aBlockMoreThanTwoHoursAhead_isRejected` asserts the distance its refusal names now, not
+  only the words "in the future", for `Replay.requireLimits` (line 192, `block.timestamp() - now` becomes
+  `block.timestamp() + now`).
+
+One more was a gap that the first run did not show. In run
+[48642442598](https://github.com/astrapi69/lethenon/actions/runs/48642442598) on 5d7e56e, with the tests above,
+`Replay.verify`, line 132, the removed call to `requireThat` for `block.height() == height`, survived; in the
+first run it counted as detected, and that run's one detection by a timeout is the likely reason, since this
+run had none (not measured: the job `floor` names only what was not detected). With the call removed by hand, every test of the project passed, so nothing else refuses a block
+that names its predecessor and claims a height past its place: `ReplayTest.aBlockClaimingAnotherHeight_isRefused`
+mines such a block and asserts "block 1 claims height 2".
+
+Three stay:
+
+- `DifficultyRule.stepFor`, line 137, `ConditionalsBoundaryMutator`: `actual <= 0` becomes `actual < 0`.
+  Equivalent. The two differ only at `actual == 0`. There the mutant goes on to the loop at line 142, whose
+  condition `actual * (1L << (faster + 1)) <= expected` reads `0 <= expected`; the only caller (line 97) passes
+  `(INTERVAL - 1) * TARGET_BLOCK_MILLIS`, 3,480,000 ms, so the loop runs to `MAXIMUM_STEP` and line 148 returns
+  it, which is what line 139 returns. Tried: `DifficultyRuleTest` has the case of 30 blocks with one timestamp
+  now ("12, 0, 14"), and it passes with the mutant in place as it does without.
+- `Genesis.candidate`, line 124, `NullReturnValsMutator` in the lambda that builds the `IllegalStateException`: no
+  coverage. Cannot be reached. The lambda runs only when `Blocks.mine` finds no pun in `ATTEMPTS`, 10,000,000
+  attempts, at the genesis difficulty, which is `DifficultyRule.MINIMUM`, 8 leading zero bits (line 86 of
+  `DifficultyRule`). An attempt meets 8 bits with a probability of 1 in 256, so all of them fail with a probability
+  of (255/256) to the power of 10,000,000, about 10 to the power of -16998. Tried: `candidate` takes neither the
+  number of attempts nor the difficulty, so a test cannot lower either.
+- `Mining.fitting`, line 151, `EmptyObjectReturnValsMutator` on `return waiting`: no coverage. Cannot be reached.
+  The branch is taken for a chain without block limits (line 149). `fitting` is private, its only caller is
+  `nextBlock` (line 136), which refuses every identifier other than `Chain.IDENTIFIER` and `Chain.TEST_IDENTIFIER`
+  before it gets there (line 112), and `ConsensusRules.LETHENON` gives both of them limits (lines 60 and 62 of
+  `ConsensusRules`). Tried: another identifier is refused before `fitting`, which
+  `ChainIdentifierTest.anUnknownIdentifier_isRefused` shows for five of them; the branch keeps a third chain
+  without limits working, and a test would need that chain to exist.
+
 ## transport-L-M-NoRoom-O
 
 Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
