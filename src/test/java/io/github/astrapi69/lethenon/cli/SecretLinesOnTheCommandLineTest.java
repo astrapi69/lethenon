@@ -35,6 +35,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -138,6 +139,7 @@ class SecretLinesOnTheCommandLineTest extends AbstractCliTest
 
 		assertEquals(original.address(),
 			WalletFile.read(restored, password.toCharArray()).address());
+		assertTrue(out.contains("wallet restored to " + restored), out);
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -152,6 +154,25 @@ class SecretLinesOnTheCommandLineTest extends AbstractCliTest
 
 		assertTrue(err.contains(typed.refusal()), err);
 		assertFalse(Files.exists(restored), "no file is written");
+	}
+
+	static Stream<Named<String>> refusedPasswordLines()
+	{
+		return Stream.of(Named.of("nothing on standard input", ""),
+			Named.of("a blank password line", " \t\n"));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("refusedPasswordLines")
+	@DisplayName("create refuses a missing or blank password line, naming it, and writes no file")
+	void create_refusesAMissingOrBlankPasswordLine_andWritesNoFile(final String stdin)
+	{
+		Path created = directory.resolve("created.lethenon");
+
+		assertEquals(1, run(stdin, "wallet", "create", "--wallet", created.toString()), out);
+
+		assertTrue(err.contains("expected the new wallet's password on standard input"), err);
+		assertFalse(Files.exists(created), "no file is written");
 	}
 
 	@ParameterizedTest(name = "the password line ends with {0}")
@@ -170,6 +191,7 @@ class SecretLinesOnTheCommandLineTest extends AbstractCliTest
 
 		assertEquals(0, run(stdin, "wallet", "create", "--wallet", created.toString()), err);
 
+		assertTrue(out.contains("wallet written to " + created), out);
 		List<String> printed = out.lines().toList();
 		int before = printed
 			.indexOf(printed.stream().filter(line -> line.startsWith("write these 24 words down"))

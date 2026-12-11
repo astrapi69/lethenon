@@ -31,7 +31,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -61,6 +67,9 @@ class NodeStatusLineTest extends AbstractCliTest
 {
 
 	private static final String STATUS = "status: ";
+
+	/** How many refusals a node keeps to name them, the rest it counts (Refusals.KEPT) */
+	private static final int KEPT = 100;
 
 	@TempDir
 	Path directory;
@@ -93,11 +102,15 @@ class NodeStatusLineTest extends AbstractCliTest
 
 		List<String> lines = statusLines();
 		assertTrue(lines.size() >= 2, "one line a second for three seconds: " + out);
+		assertTrue(lines.size() <= 3,
+			"one line a second for three seconds, none before the first second is over: " + out);
 		String first = lines.get(0);
 		assertTrue(first.contains("height 1"), first);
 		assertTrue(first.contains("tip " + tip), first);
 		assertTrue(first.contains("0 peer(s) connected"), first);
 		assertTrue(first.contains("0 transfer(s) waiting"), first);
+		assertFalse(first.contains("anonymity"),
+			"without --tx-proxy there is no anonymity zone to count: " + first);
 	}
 
 	@Test
@@ -110,12 +123,76 @@ class NodeStatusLineTest extends AbstractCliTest
 			"--no-discovery", "--peer", unreachable, "--for", "3", "--status-every", "1"), err);
 
 		List<String> lines = statusLines();
-		assertFalse(lines.isEmpty(), out);
+		assertTrue(lines.size() >= 2, out);
 		assertTrue(lines.get(0).contains("1 refusal(s) since the last line"), lines.get(0));
+		lines.subList(1, lines.size())
+			.forEach(line -> assertTrue(line.contains("0 refusal(s) since the last line"),
+				"the refusal is counted once, on the line after it: " + line));
 		lines.forEach(line -> assertFalse(line.contains(unreachable),
 			"a status line repeated for months is no place for an address: " + line));
 		assertTrue(err.contains(unreachable),
 			"the stop report still names it, once, as before: " + err);
+		assertFalse(err.contains("were not kept"), "the one refusal is kept: " + err);
+	}
+
+	@Test
+	@DisplayName("a node with more refusals than it keeps names the kept ones and counts the rest")
+	void moreRefusalsThanKept_areCounted() throws IOException
+	{
+		List<String> arguments = new ArrayList<>(List.of("node", "--chain", chain.toString(),
+			"--listen", "0", "--no-discovery", "--for", "1", "--status-every", "0"));
+		for (int port : portsNobodyListensOn(KEPT + 1))
+		{
+			arguments.add("--peer");
+			arguments.add("127.0.0.1:" + port);
+		}
+
+		assertEquals(0, run("", arguments.toArray(String[]::new)), err);
+
+		assertEquals(KEPT, err.lines().filter(line -> line.contains("was not connected")).count(),
+			err);
+		assertTrue(err.lines().toList()
+			.contains("1 earlier refusal(s) were not kept, " + (KEPT + 1) + " in all"), err);
+	}
+
+	@Test
+	@DisplayName("a status line is printed when it is due, not when --for ends before it")
+	void forEndingBeforeTheFirstLine_printsNone()
+	{
+		assertEquals(0, run("", "node", "--chain", chain.toString(), "--listen", "0",
+			"--no-discovery", "--for", "1"), err);
+
+		assertTrue(statusLines().isEmpty(), "the first line is due after 60 seconds: " + out);
+		assertTrue(out.contains("stopped at height 1"), out);
+	}
+
+	/**
+	 * Without --for and without status lines nothing but a stop ends the wait. A shutdown hook is
+	 * what stops a node from outside (NodeShutdownTest); here the wait is interrupted, which ends
+	 * it the same way, and the interrupt is left for the caller to see
+	 */
+	@Test
+	@DisplayName("a node without --for waits until it is stopped, and then reports")
+	void withoutFor_theNodeWaitsUntilItIsStopped() throws Exception
+	{
+		AtomicInteger exit = new AtomicInteger(-1);
+		AtomicBoolean interruptKept = new AtomicBoolean();
+		Thread node = Thread.ofPlatform().name("node-without-for").start(() -> {
+			exit.set(run("", "node", "--chain", chain.toString(), "--listen", "0", "--no-discovery",
+				"--status-every", "0"));
+			interruptKept.set(Thread.currentThread().isInterrupted());
+		});
+
+		assertTrue(waitsForAStop(node), "the node reaches its wait for a stop");
+		Thread.sleep(500);
+		assertTrue(node.isAlive() && waitsForAStop(node), "and stays in it");
+		node.interrupt();
+		node.join(Duration.ofSeconds(30));
+
+		assertFalse(node.isAlive(), "the interrupt ends the wait");
+		assertEquals(0, exit.get(), err);
+		assertTrue(out.contains("stopped at height 1"), out);
+		assertTrue(interruptKept.get(), "the interrupt is kept for whoever runs the node");
 	}
 
 	@Test
@@ -158,6 +235,50 @@ class NodeStatusLineTest extends AbstractCliTest
 	private static long at(long now, String fromNow)
 	{
 		return "none".equals(fromNow) ? 0L : now + Long.parseLong(fromNow);
+	}
+
+	/**
+	 * Whether the thread waits for a stop without a limit, for at most 30 seconds until it does
+	 */
+	private static boolean waitsForAStop(final Thread node) throws InterruptedException
+	{
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+		while (node.isAlive() && System.nanoTime() < deadline)
+		{
+			if (Arrays.stream(node.getStackTrace())
+				.anyMatch(frame -> frame.getClassName().equals(NodeCommand.Stop.class.getName())
+					&& frame.getMethodName().equals("await"))
+				&& node.getState() == Thread.State.WAITING)
+			{
+				return true;
+			}
+			Thread.sleep(20);
+		}
+		return false;
+	}
+
+	/**
+	 * Ports that were free a moment ago, all different: each is taken at once, and all are let go
+	 * together
+	 */
+	private static List<Integer> portsNobodyListensOn(final int count) throws IOException
+	{
+		List<ServerSocket> taken = new ArrayList<>();
+		try
+		{
+			for (int index = 0; index < count; index++)
+			{
+				taken.add(new ServerSocket(0));
+			}
+			return taken.stream().map(ServerSocket::getLocalPort).toList();
+		}
+		finally
+		{
+			for (ServerSocket socket : taken)
+			{
+				socket.close();
+			}
+		}
 	}
 
 	private List<String> statusLines()

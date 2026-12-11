@@ -100,6 +100,8 @@ class StealthOnTheCommandLineTest extends AbstractCliTest
 		assertEquals(0,
 			run(payeePassword, "sweep", "--chain", chain.toString(), "--wallet", payeeWallet), err);
 		assertTrue(out.contains("signed 1 transfer sweeping 20.00000000 LETH"), out);
+		assertTrue(out.contains("the chain will show those destinations and this account "
+			+ "together - that is what spending a one-time payment costs"), out);
 		assertEquals(0,
 			run(holderPassword, "mine", "--chain", chain.toString(), "--wallet", holderWallet),
 			err);

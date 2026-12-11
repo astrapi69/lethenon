@@ -102,11 +102,43 @@ class NodeShutdownTest extends AbstractCliTest
 	}
 
 	/**
+	 * A node that stops by --for withdraws its stop hook before its JVM ends, so the JVM ends once
+	 * the node is closed, not after the hook has waited {@link NodeCommand.Stop#REPORT_MILLIS} for
+	 * a report given already. A second less than that wait is allowed from the stop line to the
+	 * end.
+	 */
+	@Test
+	@DisplayName("a node stopped by --for ends its JVM without the stop hook's wait")
+	void aNodeStoppedByFor_endsItsJvmWithoutTheHooksWait() throws Exception
+	{
+		Process node = startANode(LethenonCli.class, "--for", "1");
+		long stopLineSeen;
+		try
+		{
+			stopLineSeen = awaitTheStopLine(node);
+			assertTrue(node.waitFor(60, TimeUnit.SECONDS), "the node ends after --for");
+		}
+		finally
+		{
+			node.destroyForcibly();
+		}
+		long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - stopLineSeen);
+
+		assertEquals(0, node.exitValue(), Files.readString(stderr, StandardCharsets.UTF_8));
+		assertTrue(millis < NodeCommand.Stop.REPORT_MILLIS - 1_000L,
+			"the JVM ended " + millis + " ms after the stop line");
+		assertTheStopIsReported();
+	}
+
+	/**
 	 * Mines a chain of one block on the test network and starts a node on it in a JVM of its own,
 	 * listening on any free port and dialling one port nobody listens on, so that its stop report
 	 * holds a refusal
+	 *
+	 * @param more
+	 *            further options of the node
 	 */
-	private Process startANode(final Class<?> mainClass) throws IOException
+	private Process startANode(final Class<?> mainClass, final String... more) throws IOException
 	{
 		Path chain = directory.resolve("c.lethenon");
 		String password = aPassword();
@@ -121,10 +153,39 @@ class NodeShutdownTest extends AbstractCliTest
 		}
 		stdout = directory.resolve("stdout.txt");
 		stderr = directory.resolve("stderr.txt");
-		return new ProcessBuilder(javaCommand(), "-cp", System.getProperty("java.class.path"),
-			mainClass.getName(), "node", "--chain", chain.toString(), "--listen", "0",
-			"--no-discovery", "--peer", "127.0.0.1:" + nobodyListens)
-				.redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
+		List<String> command = new ArrayList<>(
+			List.of(javaCommand(), "-cp", System.getProperty("java.class.path"),
+				mainClass.getName(), "node", "--chain", chain.toString(), "--listen", "0",
+				"--no-discovery", "--peer", "127.0.0.1:" + nobodyListens));
+		command.addAll(List.of(more));
+		return new ProcessBuilder(command).redirectOutput(stdout.toFile())
+			.redirectError(stderr.toFile()).start();
+	}
+
+	/**
+	 * Waits until the stop line is in the node's standard output, looking every 20 ms
+	 *
+	 * @return System.nanoTime when it was seen
+	 */
+	private long awaitTheStopLine(final Process node) throws IOException, InterruptedException
+	{
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+		while (System.nanoTime() < deadline)
+		{
+			boolean ended = !node.isAlive();
+			if (linesStartingWith(Files.readString(stdout, StandardCharsets.UTF_8),
+				"stopped at height") > 0)
+			{
+				return System.nanoTime();
+			}
+			if (ended)
+			{
+				throw new AssertionError("the node ended without its stop line: exit "
+					+ node.exitValue() + ", " + Files.readString(stderr, StandardCharsets.UTF_8));
+			}
+			Thread.sleep(20);
+		}
+		throw new AssertionError("no stop line within 60 s");
 	}
 
 	private void assertTheStopIsReported() throws IOException

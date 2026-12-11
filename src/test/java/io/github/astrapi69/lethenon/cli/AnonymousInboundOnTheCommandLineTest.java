@@ -79,6 +79,7 @@ class AnonymousInboundOnTheCommandLineTest extends AbstractCliTest
 	@CsvSource(delimiter = '|', value = { "--anonymous-inbound only|tor-less|--tx-proxy",
 			"example.org:18484,127.0.0.1:0|with|onion address",
 			ONION + ":18484,0.0.0.0:18485|with|127.0.0.1",
+			ONION + ":18484,:18485|with|<onion>:<port>,127.0.0.1:<port>",
 			ONION + ":18484|with|<onion>:<port>,127.0.0.1:<port>",
 			ONION + ":18484,127.0.0.1:0,none|with|<onion>:<port>,127.0.0.1:<port>" })
 	@DisplayName("a malformed --anonymous-inbound, or one without --tx-proxy, is refused with the reason")
