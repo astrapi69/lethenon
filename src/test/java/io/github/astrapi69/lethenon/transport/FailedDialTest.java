@@ -64,6 +64,12 @@ class FailedDialTest
 
 	private static final String NOT_CONNECTED = "learnt from a peer, was not connected";
 
+	/**
+	 * How long a test watches for a second dial of an address in its handshake: well inside
+	 * {@link Node#HANDSHAKE_MILLIS}, after which the address fails and waits
+	 */
+	private static final long QUIET_MILLIS = 700L;
+
 	private final Wallet holder = Wallet.create();
 
 	private final List<BlockBody> genesis = testGenesis(holder.spendKey(SignatureSuite.ED25519));
@@ -190,6 +196,51 @@ class FailedDialTest
 						&& newcomer.waitingAddresses().contains(address));
 				assertEquals(Optional.empty(), waitingWhenItLeft,
 					"what was waiting when " + address + " left its handshake");
+			}
+		}
+		finally
+		{
+			for (Socket socket : held)
+			{
+				socket.close();
+			}
+		}
+	}
+
+	/**
+	 * A learnt address counts as busy while its handshake is open: its dial has left
+	 * {@code dialing} and it is not a peer yet, and without it the fill that follows the dial takes
+	 * it again, once for every free slot. The far end here accepts and never says HELLO, so the
+	 * handshake stays open for the whole of the test, which looks at it again before it ends
+	 */
+	@Test
+	@DisplayName("an address in its handshake is not dialled a second time")
+	void anAddressInItsHandshake_isNotDialledASecondTime() throws Exception
+	{
+		List<Socket> held = new CopyOnWriteArrayList<>();
+		try (Node hub = Node.on(genesis).discoverPeers(false).keepingLocalAddresses();
+			Node newcomer = Node.on(genesis).keepingLocalAddresses();
+			ServerSocket silent = silent(held))
+		{
+			int hubPort = hub.listen(0);
+			PeerAddress address = new PeerAddress("127.0.0.1", silent.getLocalPort());
+			try (Socket announcing = announcedAtTheHub(genesis, hubPort, address.port()))
+			{
+				await("the address confirmed at the hub", () -> hub.peers().size() == 1);
+				newcomer.connect("127.0.0.1", hubPort);
+				await(
+					() -> "the newcomer in its handshake with " + address + "; refusals "
+						+ newcomer.refusals(),
+					() -> !held.isEmpty() && newcomer.handshakingAddresses().contains(address));
+
+				Thread.sleep(QUIET_MILLIS);
+
+				assertEquals(1, held.size(),
+					() -> "connections the silent address accepted; "
+						+ newcomer.outgoingConnections() + " outgoing, refusals "
+						+ newcomer.refusals());
+				assertTrue(newcomer.handshakingAddresses().contains(address),
+					() -> "no longer in its handshake; refusals " + newcomer.refusals());
 			}
 		}
 		finally
