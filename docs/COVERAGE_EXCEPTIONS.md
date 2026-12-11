@@ -471,6 +471,94 @@ Eleven stay:
   for a user other than root, and a test of it would pin an error reported after both renames, not that they are
   durable. Tried: each of the three in turn, the tests of the migration pass.
 
+## transport-Node-returns
+
+Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs/48683164996) (attempt 2) on
+b4065fc: 56 mutations, 49 detected (23 of them by a timeout), 7 survived, 0 without coverage. Four were gaps and
+have tests now:
+
+- `Node.incomingConnections`, line 480, 0 returned: `LimitsTest.atMostSixteenIncomingConnections` reads the count
+  the node command's status line shows, sixteen after the seventeenth connection was refused.
+- `Node.admit`, line 675, `true` returned for a refused second connection, which then stayed open outside the peers
+  and held a slot at both ends: `DuplicateConnectionTest.aSecondConnectionThatIsNotKept_isClosedAtBothEnds`.
+  `theConnectionBothKeep_isTheOneTheSmallerIdentityDialled` detected it only when the node that dialled first had
+  the smaller identity, which is drawn anew in every run; the new test dials the same node twice, a connection both
+  ends refuse whichever identity is the smaller.
+- `Node$1.outgoing`, line 173, 0 returned, so that discovery took addresses while the node was full:
+  `PeerExchangeTest.aNodeKeepsAtMostTwelveOutgoing_howeverManyItLearnsOf` checks that no learnt address was refused
+  for the node's own limit. Its assertion before held for any refusal.
+- `Node$1.handshaking`, line 185, an empty set returned, so that the fill after a dial took the address again while
+  its handshake was open: `FailedDialTest.anAddressInItsHandshake_isNotDialledASecondTime`.
+
+Three stay:
+
+- `Node.admit`, line 669, `BooleanTrueReturnValsMutator`; line 675, `BooleanFalseReturnValsMutator`; line 682,
+  `BooleanTrueReturnValsMutator`. Equivalent. Each line returns the constant the mutator writes in its place:
+  `return true` on lines 669 and 682, `return false` on line 675, so the mutated method returns what the method
+  returns, in every case. Nothing to try: there is no behaviour a test could tell apart.
+
+## transport-P
+
+Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs/48683164996) (attempt 2) on
+b4065fc: 164 mutations, 139 detected (31 of them by a timeout), 20 survived, 5 without coverage, in `Peer`,
+`PeerAddress`, `PeerBook` and `PeerList`, which a573bd8 carries unchanged. Nineteen were gaps and have tests now:
+
+- `Peer.address`, line 176, and its lambda, line 177, "" returned: `PeerTest.aReason_namesThePeer` reads the reason a
+  full queue gives, which names the peer by the address it listens on where that is known and by the remote end of
+  its socket otherwise.
+- `PeerAddress`, line 62, a bound of the port moved: `PeerAddressTest` takes ports 1 and 65535 and refuses 0 and 65536
+  with the message, so either bound moved fails it. Line 70, the count in the refusal of an onion name, the
+  subtraction becoming an addition: `OnionAddressTest.aNameThatIsNotAV3OnionAddress_isRefused` compares the whole
+  message now, with the count of each case; before it looked for "56" only. Line 86, `colon <= 0` becoming
+  `colon < 0`, which let ":18484" through to the constructor's "a peer needs a host":
+  `PeerAddressTest.aTextThatIsNotHostAndPort_isRefused_andNamed`. Line 136, each of the two conditions on the
+  brackets negated: `LocalAddressesTest` gains `[fe80::1%eth0]`, which is local only when the brackets come off
+  before the scope is cut; `InetAddress.ofLiteral` takes brackets itself, so `[::1]` did not tell the difference.
+- `PeerBook.confirmed`, line 209, and `PeerBook.heard`, line 225, the call to `trim` removed, and `PeerBook.trim`,
+  line 442 (the boundary, and a condition negated without coverage), line 445 (the removal, no coverage) and line
+  446 (both conditions negated, no coverage): `PeerBookTest.confirmedAddresses_areHeldUpToTheirLimit`,
+  `addressesHeardOf_areHeldUpToTheirLimit` and `anAddressPushedOutByTheLimit_stopsWaiting_andComesBackFresh`. The
+  last one is for line 446: an address the limit pushes out takes its attempts with it, so it does not wait and its
+  next failure is a first one.
+- `PeerBook.droppable`, line 421, `failures >= MAXIMUM_FAILURES` becoming `>`, and line 422, the day's comparison
+  becoming `>= 0`: `PeerBookTest.theTenthCountedFailure_dropsAnAddress_onlyPastADay`, with the tenth failure exactly a
+  day after the last success and a second later. The test before counted an eleventh failure after the day.
+- `PeerBook$Failure.describe`, line 130, "" returned for a dropped address, no coverage:
+  `PeerBookTest.aFailure_isDescribedForTheRefusalLog`, for the three forms of the description.
+- `PeerList.decode`, line 70, either bound of the count, and line 90, the call to `requireEnd` removed: `PeerListTest`,
+  which reads 0, 1 and 250 addresses, refuses -1 and 251 with the message, and refuses a byte after the last address.
+
+Six stay:
+
+- `Peer.awaitAnswersFor`, line 245, `VoidMethodCallMutator`: the close after a failed `setSoTimeout` removed.
+  Equivalent in effect. `setSoTimeout` fails only on a socket that is closed already (measured on JDK 25.0.5.1: it
+  takes the value after the far end reset the connection, after a read saw the reset and after `shutdownInput`, and
+  throws "Socket is closed" after `close`). A closed socket ends the peer's reader at its next read, and the end of
+  the reader closes the peer, its writer included (`Node.serve`, line 592, and `Node.serveAnonymously`, line 1158).
+  The call only closes earlier what is closed in any case. Tried: the call removed, the 23 tests of `PeerTest`,
+  `PeerWriterTest`, `LimitsTest` and `SyncTest` pass.
+- `Peer.write`, line 273, `VoidMethodCallMutator`: the interrupt not restored after an `InterruptedException`.
+  Equivalent: `write` is the whole task of a virtual thread of its own (`startWriting` submits it to the node's
+  executor, which starts a thread per task), and it returns right after the catch. The thread ends with it, and
+  nothing reads its interrupt status afterwards. Tried: the call removed, the 11 tests of `PeerTest`,
+  `PeerWriterTest`, `ClosedNodeTest` and `LimitsTest` pass.
+- `PeerAddress.parse`, line 86, `MathMutator`: `text.length() - 1` becoming `+ 1`. Equivalent: the condition
+  refuses a text that ends in its colon, and with the mutant such a text goes on to `Integer.parseInt("")`, whose
+  `NumberFormatException` the method turns into the same refusal, with the same message. Tried: the mutant,
+  `PeerAddressTest`'s case "no port after the colon" passes.
+- `PeerAddress.literal`, line 142, `ConditionalsBoundaryMutator`: `scope < 0` becoming `scope <= 0`. Equivalent: the
+  two differ only for a host that starts with `%`, for which the method asks `InetAddress.ofLiteral` for "" and the
+  mutant for the whole host. Both are refused (measured: `ofLiteral("")` and `ofLiteral("%eth0")` throw
+  `IllegalArgumentException` on JDK 25.0.5.1), so the host is a name either way. Tried: the mutant,
+  `LocalAddressesTest` passes.
+- `PeerBook.pause`, line 396, `ConditionalsBoundaryMutator`: `pause.compareTo(LONGEST_PAUSE) < 0` becoming `<= 0`,
+  and line 400, `> 0` becoming `>= 0`. Equivalent: each differs from the method only for a pause equal to
+  `LONGEST_PAUSE`, an hour, and the doubling never reaches one: 60 s doubled six times is 3,840 s, after 1,920 s. On
+  line 400 the mutant returns `LONGEST_PAUSE` for a pause equal to it, the same value; on line 396 it would double
+  such a pause once more, which line 400 cuts back to an hour. Tried: both, the 31 tests of `PeerBookTest` pass; the
+  other boundary of line 396, `counted <= failures`, fails 15 of them, so the run's survivor on that line is the
+  comparison.
+
 ## transport-Node-calls-and-arithmetic
 
 Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs/48683164996) (attempt 2) on

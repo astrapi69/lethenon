@@ -89,8 +89,10 @@ final class StopAtTheStartLine
 	}
 
 	/**
-	 * Whether the JVM has begun to run its shutdown hooks: from then on it takes no new one, which
-	 * is the only sign of it that {@link Runtime} gives
+	 * Whether the JVM has begun to run its shutdown hooks: from then on it neither takes a new one
+	 * nor gives one back, which is the only sign of it that {@link Runtime} gives. The shutdown can
+	 * begin between taking the probe and giving it back; the refusal to give it back says so as
+	 * well, and the probe then runs as an empty hook.
 	 */
 	private static boolean shutdownIsUnderWay()
 	{
@@ -99,12 +101,12 @@ final class StopAtTheStartLine
 		try
 		{
 			Runtime.getRuntime().addShutdownHook(probe);
+			Runtime.getRuntime().removeShutdownHook(probe);
+			return false;
 		}
 		catch (IllegalStateException underWay)
 		{
 			return true;
 		}
-		Runtime.getRuntime().removeShutdownHook(probe);
-		return false;
 	}
 }
