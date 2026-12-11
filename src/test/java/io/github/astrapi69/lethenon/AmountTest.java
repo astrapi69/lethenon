@@ -80,6 +80,7 @@ class AmountTest
 		assertThrows(IllegalArgumentException.class, () -> Amount.ofLethe(-1));
 	}
 
+	@SuppressWarnings("deprecation")
 	@ParameterizedTest(name = "{0} lethe reads back as itself")
 	@ValueSource(longs = { 0L, 1L, 99_999_999L, 100_000_000L, 198_400_000_000_000_000L,
 			Long.MAX_VALUE })
@@ -91,6 +92,18 @@ class AmountTest
 			"what is printed is what parses back; a format that loses a lethe loses money");
 	}
 
+	@ParameterizedTest(name = "{0} lethe, written by toString, is read back by parseLeth")
+	@ValueSource(longs = { 0L, 1L, 99_999_999L, 100_000_000L, 198_400_000_000_000_000L,
+			Long.MAX_VALUE })
+	void parseLeth_readsBackWhatToStringWrites(final long lethe)
+	{
+		Amount amount = Amount.ofLethe(lethe);
+
+		assertEquals(amount, Amount.parseLeth(amount.toString()),
+			"parseLeth is the reader that stays once the deprecated parse goes");
+	}
+
+	@SuppressWarnings("deprecation")
 	@ParameterizedTest(name = "{0} is refused with the text: toString never writes it")
 	@ValueSource(strings = { "1.-0000001", "0.+0000001", "+1.00000000", "-1.00000000",
 			"\u0661.00000000", ".00000001", "01.00000000", "1.", "1.0000000", "1.000000000", "1",
@@ -106,6 +119,7 @@ class AmountTest
 			refused.getMessage());
 	}
 
+	@SuppressWarnings("deprecation")
 	@ParameterizedTest(name = "{0} is refused as beyond the largest amount")
 	@ValueSource(strings = { "92233720368.54775808", "92233720369.00000000",
 			"99999999999999999999.00000000" })
