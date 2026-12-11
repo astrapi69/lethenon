@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -126,6 +127,23 @@ class ConsensusRulesTest
 		{
 			assertEquals(BuildingBlock.AMOUNT, scheme.block(), scheme.identifier());
 		}
+	}
+
+	@Test
+	@DisplayName("all schemes are every scheme of every building block, each once, and every building block has one")
+	void all_isEverySchemeOfEveryBuildingBlock_once()
+	{
+		List<Scheme> known = new ArrayList<>();
+		known.addAll(List.of(SignatureSuite.values()));
+		known.addAll(List.of(AddressScheme.values()));
+		known.addAll(List.of(AmountScheme.values()));
+
+		List<Scheme> all = Scheme.all();
+
+		assertEquals(Set.copyOf(known), Set.copyOf(all));
+		assertEquals(known.size(), all.size(), "each once");
+		assertEquals(Set.of(BuildingBlock.values()),
+			all.stream().map(Scheme::block).collect(Collectors.toSet()));
 	}
 
 	@Test

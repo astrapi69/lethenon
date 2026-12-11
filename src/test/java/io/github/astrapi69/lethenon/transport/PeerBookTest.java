@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -326,6 +327,118 @@ class PeerBookTest
 		assertEquals(new PeerBook.Failure(false, 0, false, Duration.ZERO), book.failed(FAILING));
 		assertEquals(List.of(), book.waiting());
 		assertEquals(List.of(), book.heardOf());
+	}
+
+	static Stream<Arguments> tenthFailures()
+	{
+		return Stream.of(
+			Arguments.of("exactly a day after the last success, it is kept", Duration.ZERO, false),
+			Arguments.of("a second later, it is dropped", Duration.ofSeconds(1), true));
+	}
+
+	/**
+	 * The boundary of the day: ten counted failures drop an address whose last success is more than
+	 * {@link PeerBook#FAILURE_WINDOW} old, and the tenth is enough
+	 */
+	@ParameterizedTest(name = "the tenth counted failure {0}")
+	@MethodSource("tenthFailures")
+	void theTenthCountedFailure_dropsAnAddress_onlyPastADay(final String why, final Duration past,
+		final boolean dropped)
+	{
+		book.confirmed(FAILING);
+		Instant success = clock.instant();
+		for (int failure = 1; failure < PeerBook.MAXIMUM_FAILURES; failure++)
+		{
+			assertFalse(failCounted().dropped(), "failure " + failure);
+		}
+		Instant tenth = success.plus(PeerBook.FAILURE_WINDOW).plus(past);
+		clock.advance(Duration.between(clock.instant(), tenth).minusSeconds(1));
+		book.confirmed(OTHER);
+		clock.advance(Duration.ofSeconds(1));
+
+		PeerBook.Failure failure = book.failed(FAILING);
+
+		assertEquals(tenth, clock.instant());
+		assertTrue(failure.counted(), failure.toString());
+		assertEquals(PeerBook.MAXIMUM_FAILURES, failure.failures());
+		assertEquals(dropped, failure.dropped(), failure.toString());
+	}
+
+	/** Addresses that no test elsewhere in this class uses, one port each */
+	private static List<PeerAddress> others(final int count)
+	{
+		return IntStream.rangeClosed(1, count)
+			.mapToObj(port -> new PeerAddress("198.51.100.9", port)).toList();
+	}
+
+	@Test
+	@DisplayName("the book holds at most its limit of confirmed addresses, and the oldest goes first")
+	void confirmedAddresses_areHeldUpToTheirLimit()
+	{
+		List<PeerAddress> confirmed = others(PeerBook.CONFIRMED_LIMIT + 1);
+
+		confirmed.forEach(book::confirmed);
+
+		assertEquals(Optional.of(confirmed.get(1)), book.candidate(Set.of()),
+			"the second confirmed is the oldest held");
+		assertEquals(Optional.empty(),
+			book.candidate(Set.copyOf(confirmed.subList(1, confirmed.size()))),
+			"no other address held");
+	}
+
+	@Test
+	@DisplayName("the book holds at most its limit of addresses heard of, and the oldest goes first")
+	void addressesHeardOf_areHeldUpToTheirLimit()
+	{
+		List<PeerAddress> heard = others(PeerBook.HEARD_LIMIT + 1);
+
+		book.heard(heard);
+
+		assertEquals(heard.subList(1, heard.size()), book.heardOf());
+	}
+
+	/**
+	 * An address the limit pushes out of the book takes what is known of its attempts with it:
+	 * nothing waits that the book no longer holds, and a peer that names it again brings it back
+	 * fresh
+	 */
+	@Test
+	@DisplayName("an address pushed out by the limit stops waiting, and comes back fresh")
+	void anAddressPushedOutByTheLimit_stopsWaiting_andComesBackFresh()
+	{
+		book.heard(List.of(FAILING));
+		assertTrue(book.failed(FAILING).counted());
+		assertEquals(List.of(FAILING), book.waiting());
+
+		book.heard(others(PeerBook.HEARD_LIMIT));
+
+		assertFalse(book.heardOf().contains(FAILING), "pushed out");
+		assertEquals(List.of(), book.waiting());
+		book.heard(List.of(FAILING));
+		assertTrue(book.heardOf().contains(FAILING), "named again");
+		assertEquals(List.of(), book.waiting());
+		assertEquals(new PeerBook.Failure(true, 1, false, PeerBook.FIRST_PAUSE),
+			book.failed(FAILING), "its first failure again");
+	}
+
+	static Stream<Arguments> failures()
+	{
+		return Stream.of(
+			Arguments.of(new PeerBook.Failure(true, 1, false, Duration.ofSeconds(60)),
+				"it waits 60 s before the next attempt (1 counted failure)"),
+			Arguments.of(new PeerBook.Failure(false, 2, false, Duration.ofSeconds(120)),
+				"it waits 120 s before the next attempt (2 counted failures, this one not counted: "
+					+ "no connection succeeded since the last)"),
+			Arguments.of(new PeerBook.Failure(true, 3, true, Duration.ZERO),
+				"it is dropped from the book (3 counted failures)"));
+	}
+
+	@ParameterizedTest(name = "{1}")
+	@MethodSource("failures")
+	void aFailure_isDescribedForTheRefusalLog(final PeerBook.Failure failure,
+		final String described)
+	{
+		assertEquals(described, failure.describe());
 	}
 
 	/**

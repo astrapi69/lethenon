@@ -114,6 +114,8 @@ class TypedPhraseTest
 			new Typed("a comma in front of the first word", phrase -> "," + phrase),
 			new Typed("numbered 1. in front of the first word, without a space",
 				phrase -> "1." + phrase),
+			new Typed("a number alone behind the last word, ending the phrase",
+				phrase -> phrase + " 25"),
 			new Typed("the first word in capitals", phrase -> "INCH" + phrase.substring(4)),
 			new Typed("the Kelvin sign in place of the k of the second word",
 				phrase -> phrase.replaceFirst("kite", "Kite")));
