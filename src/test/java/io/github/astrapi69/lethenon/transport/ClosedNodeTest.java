@@ -26,6 +26,7 @@ package io.github.astrapi69.lethenon.transport;
 
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.net.ConnectException;
@@ -54,6 +55,8 @@ class ClosedNodeTest
 {
 
 	private static final int DIALS = 40;
+
+	private static final int CLOSES = 10;
 
 	private static final PeerAddress ONION = PeerAddress
 		.parse("cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.onion:18484");
@@ -107,6 +110,52 @@ class ClosedNodeTest
 			}
 		}
 		assertEquals(0, taken, "dials of " + DIALS + " taken right after close()");
+	}
+
+	/**
+	 * A listener closes within the time close() gives it, so an ordinary close records nothing: the
+	 * refusal that a listener was still accepting is for one that has not ended after
+	 * {@code LISTENER_CLOSE_MILLIS}, not for one that has not ended yet when close() starts waiting
+	 */
+	@ParameterizedTest(name = "{0} closes without a refusal")
+	@MethodSource("ports")
+	void aPortThatCloses_leavesNoRefusal(final Port port) throws IOException, InterruptedException
+	{
+		for (int closing = 0; closing < CLOSES; closing++)
+		{
+			Node node = Node.on(genesis);
+			port.listener().listen(node);
+			// the accepting thread reaches accept(), as a node's that has been running has
+			Thread.sleep(5);
+			node.close();
+			assertEquals(List.of(), node.refusals(), "close " + closing);
+		}
+	}
+
+	/**
+	 * A caller interrupted while close() waits for the listeners keeps its interrupt: close() stops
+	 * waiting and returns, and the caller still sees that it was interrupted
+	 */
+	@ParameterizedTest(name = "a caller interrupted while {0} closes keeps its interrupt")
+	@MethodSource("ports")
+	void aCallerInterruptedWhileClosing_keepsItsInterrupt(final Port port)
+		throws IOException, InterruptedException
+	{
+		for (int closing = 0; closing < CLOSES; closing++)
+		{
+			Node node = Node.on(genesis);
+			port.listener().listen(node);
+			Thread.sleep(5);
+			try
+			{
+				Thread.currentThread().interrupt();
+				node.close();
+			}
+			finally
+			{
+				assertTrue(Thread.interrupted(), "interrupted after close " + closing);
+			}
+		}
 	}
 
 	/**

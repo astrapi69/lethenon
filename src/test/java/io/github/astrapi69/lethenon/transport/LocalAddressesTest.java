@@ -67,6 +67,8 @@ class LocalAddressesTest
 			new Host("[::1], IPv6 loopback in brackets", "[::1]"),
 			new Host("::, IPv6 unspecified", "::"), new Host("fe80::1, IPv6 link-local", "fe80::1"),
 			new Host("fe80::1%1, IPv6 link-local with a scope", "fe80::1%1"),
+			new Host("[fe80::1%eth0], IPv6 link-local with a named scope, in brackets",
+				"[fe80::1%eth0]"),
 			new Host("fd12:3456::1, IPv6 unique local fc00::/7", "fd12:3456::1"),
 			new Host("fc00::1, first of fc00::/7", "fc00::1"),
 			new Host("::ffff:10.0.0.1, a private IPv4 address mapped into IPv6", "::ffff:10.0.0.1"),

@@ -278,4 +278,24 @@ class HandshakeTest
 			assertEquals(List.of(), node.peers());
 		}
 	}
+
+	@Test
+	@DisplayName("a peer whose first frame is not HELLO is disconnected, and the reason names the frame")
+	void aFirstFrameOtherThanHello_isRefused_andNamed() throws IOException
+	{
+		try (Node node = Node.on(chain); Socket socket = new Socket("127.0.0.1", node.listen(0)))
+		{
+			socket.setSoTimeout(10_000);
+			DataInputStream in = new DataInputStream(socket.getInputStream());
+			assertEquals(MessageType.HELLO, Frames.read(in, Frames.MAXIMUM_FRAME).type());
+
+			Frames.write(new DataOutputStream(socket.getOutputStream()),
+				new Frame(MessageType.GET_PEERS, new byte[0]));
+
+			assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME));
+			await(() -> "the reason, among " + node.refusals(), () -> node.refusals().stream()
+				.anyMatch(reason -> reason.endsWith(" sent GET_PEERS before HELLO")));
+			assertEquals(List.of(), node.peers());
+		}
+	}
 }

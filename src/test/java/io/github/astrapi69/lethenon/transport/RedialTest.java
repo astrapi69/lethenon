@@ -72,10 +72,81 @@ class RedialTest
 	 */
 	private static Socket aHeldPort() throws IOException
 	{
+		return aHeldPort(0);
+	}
+
+	/** The given port held the same way, or any free one for 0 */
+	private static Socket aHeldPort(final int port) throws IOException
+	{
 		Socket held = new Socket();
 		held.setReuseAddress(true);
-		held.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+		held.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
 		return held;
+	}
+
+	/** The refusals that record a failed dial of the configured address */
+	private static long notConnected(final Node node, final PeerAddress address)
+	{
+		return node.refusals().stream()
+			.filter(refusal -> refusal.startsWith(address + " was not connected: ")).count();
+	}
+
+	/**
+	 * A connection starts the count of a configured peer's failures afresh: after it ends, the
+	 * first failure is the first again and is recorded, as the first one before the connection was
+	 */
+	@Test
+	@DisplayName("a configured peer that was connected records its next failure again")
+	void aConfiguredPeerThatWasConnected_recordsItsNextFailureAgain() throws IOException
+	{
+		Socket held = aHeldPort();
+		int port = held.getLocalPort();
+		PeerAddress address = new PeerAddress("127.0.0.1", port);
+		try (Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST))
+		{
+			node.connectAll(List.of(address));
+			assertEquals(1, notConnected(node, address), node.refusals().toString());
+			try (Node peer = Node.on(genesis))
+			{
+				assertEquals(port, peer.listen(port));
+				held.close();
+				await("the configured peer, connected", () -> node.peers().size() == 1);
+			}
+			held = aHeldPort(port);
+
+			await(() -> "the failure after the connection, recorded; " + node.refusals(),
+				() -> notConnected(node, address) == 2);
+		}
+		finally
+		{
+			held.close();
+		}
+	}
+
+	/** The same for a configured onion address, connected through the anonymity zone */
+	@Test
+	@DisplayName("a configured onion address that was connected records its next failure again")
+	void aConfiguredOnionAddressThatWasConnected_recordsItsNextFailureAgain() throws IOException
+	{
+		PeerAddress onion = PeerAddress
+			.parse("dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.onion:18484");
+		try (Socks5Server socks = Socks5Server.start();
+			Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST)
+				.anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			node.connectAll(List.of(onion));
+			assertEquals(1, notConnected(node, onion),
+				"the proxy has no route to it yet: " + node.refusals());
+			try (Node peer = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
+			{
+				socks.route(onion.host(), onion.port(), peer.listenAnonymously(onion, 0, 16));
+				await("the configured onion address, connected",
+					() -> node.anonymousPeers().size() == 1);
+			}
+
+			await(() -> "the failure after the connection, recorded; " + node.refusals(),
+				() -> notConnected(node, onion) == 2);
+		}
 	}
 
 	@Test

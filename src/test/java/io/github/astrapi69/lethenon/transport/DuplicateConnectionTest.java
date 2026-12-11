@@ -27,9 +27,13 @@ package io.github.astrapi69.lethenon.transport;
 import static io.github.astrapi69.lethenon.transport.Networks.await;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.DataInputStream;
 import java.io.IOException;
+import java.net.Socket;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,6 +99,92 @@ class DuplicateConnectionTest
 				() -> smaller.outgoingConnections() == 1 && larger.outgoingConnections() == 0);
 			assertEquals(1, a.peers().size(), "a: " + a.refusals());
 			assertEquals(1, b.peers().size(), "b: " + b.refusals());
+		}
+	}
+
+	/**
+	 * A second connection that is not kept is closed at both ends, not only left out of the peers:
+	 * open, it would hold an outgoing slot on the node that dialled it and an incoming one on the
+	 * other for as long as it lasted. Dialled by the same node as the first, it is exactly as
+	 * preferred as the first, so both ends keep the older one whichever identity is the smaller
+	 */
+	@Test
+	@DisplayName("a second connection that is not kept is closed at both ends")
+	void aSecondConnectionThatIsNotKept_isClosedAtBothEnds() throws Exception
+	{
+		try (Node a = Node.on(genesis).discoverPeers(false);
+			Node b = Node.on(genesis).discoverPeers(false))
+		{
+			int portOfB = b.listen(0);
+			a.connect("127.0.0.1", portOfB);
+			await("a and b connected", () -> a.peers().size() == 1 && b.peers().size() == 1);
+
+			a.connect("127.0.0.1", portOfB);
+
+			await(
+				() -> "the second connection closed at both ends; a: " + a.outgoingConnections()
+					+ " outgoing " + a.refusals() + ", b: " + b.incomingConnections() + " incoming "
+					+ b.refusals(),
+				() -> a.outgoingConnections() == 1 && b.incomingConnections() == 1);
+			assertTrue(
+				a.refusals().stream().anyMatch(
+					reason -> reason.contains("is already a peer over another connection")),
+				"a: " + a.refusals());
+			assertEquals(1, a.peers().size(), "a: " + a.refusals());
+			assertEquals(1, b.peers().size(), "b: " + b.refusals());
+		}
+	}
+
+	/**
+	 * The replacement, made certain: the node with the larger identity dials first, so the first
+	 * connection is the one neither end keeps, and the node with the smaller identity dials back.
+	 * Whichever end admits the second connection first finds the first one there, closes it and
+	 * records it; the other end may find it already gone. The identities are read beforehand from
+	 * the HELLO each node sends first on a connection
+	 */
+	@Test
+	@DisplayName("a second connection the smaller identity dials replaces the first, which is closed and recorded")
+	void aSecondConnectionTheSmallerIdentityDials_replacesTheFirst() throws Exception
+	{
+		try (Node a = Node.on(genesis).discoverPeers(false);
+			Node b = Node.on(genesis).discoverPeers(false))
+		{
+			int portOfA = a.listen(0);
+			int portOfB = b.listen(0);
+			boolean aIsLarger = identityOf(portOfA) > identityOf(portOfB);
+			Node larger = aIsLarger ? a : b;
+			Node smaller = aIsLarger ? b : a;
+			larger.connect("127.0.0.1", aIsLarger ? portOfB : portOfA);
+			await("the larger identity's connection",
+				() -> a.peers().size() == 1 && b.peers().size() == 1);
+
+			smaller.connect("127.0.0.1", aIsLarger ? portOfA : portOfB);
+
+			await(() -> "the first connection closed at the end that dialled it; larger: "
+				+ larger.outgoingConnections() + " outgoing " + larger.refusals() + ", smaller: "
+				+ smaller.outgoingConnections() + " outgoing " + smaller.refusals(),
+				() -> larger.outgoingConnections() == 0 && smaller.outgoingConnections() == 1);
+			assertTrue(Stream.concat(a.refusals().stream(), b.refusals().stream())
+				.anyMatch(reason -> reason.contains(
+					"is a peer over another connection, which both ends keep; this one is closed")),
+				"a: " + a.refusals() + ", b: " + b.refusals());
+			assertEquals(1, a.peers().size(), "a: " + a.refusals());
+			assertEquals(1, b.peers().size(), "b: " + b.refusals());
+		}
+	}
+
+	/**
+	 * The identity a node names in the HELLO it sends first on a connection; the connection closes
+	 * without a HELLO of its own
+	 */
+	private static long identityOf(final int port) throws IOException
+	{
+		try (Socket socket = new Socket("127.0.0.1", port))
+		{
+			socket.setSoTimeout(10_000);
+			return Hello.decode(Frames
+				.read(new DataInputStream(socket.getInputStream()), Frames.MAXIMUM_FRAME).payload())
+				.nodeId();
 		}
 	}
 
