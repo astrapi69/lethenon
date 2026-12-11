@@ -33,10 +33,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -114,6 +118,71 @@ class MinerTest
 			assertEquals(1, miner.threads());
 			assertEquals(1, miner.triedByThread().length);
 		}
+	}
+
+	@Test
+	@DisplayName("a miner counts the blocks it found that the node adopted")
+	void aMiner_countsTheBlocksTheNodeAdopted() throws IOException
+	{
+		try (Node mining = Node.on(genesis))
+		{
+			Miner miner = Miner.start(mining, MINER, "a pun");
+			try (miner)
+			{
+				await("two blocks", () -> mining.chain().size() >= genesis.size() + 2);
+			}
+
+			assertEquals(mining.chain().size() - genesis.size(), miner.minedBlocks());
+		}
+	}
+
+	@Test
+	@DisplayName("closing a miner on an interrupted thread keeps the interrupt")
+	void closingOnAnInterruptedThread_keepsTheInterrupt() throws IOException
+	{
+		try (Node mining = Node.on(genesis))
+		{
+			Miner miner = Miner.start(mining, MINER, "a pun");
+			Thread.currentThread().interrupt();
+			miner.close();
+
+			assertTrue(Thread.interrupted(), "the interrupt is still set, and cleared here");
+			miner.close();
+		}
+	}
+
+	@Test
+	@DisplayName("a closed miner leaves none of its mining threads running")
+	void aClosedMiner_leavesNoMiningThreadRunning() throws IOException, InterruptedException
+	{
+		Set<Thread> before = miningThreads();
+		Set<Thread> its;
+		try (Node mining = Node.on(genesis))
+		{
+			try (Miner miner = Miner.start(mining, MINER, "a pun"))
+			{
+				await("a block", () -> mining.chain().size() > genesis.size());
+				its = miningThreads();
+				its.removeAll(before);
+			}
+		}
+
+		assertEquals(1, its.size(), "the premise: one mining thread was started, " + its);
+		for (Thread thread : its)
+		{
+			thread.join(Duration.ofSeconds(10));
+			assertFalse(thread.isAlive(), thread + " still runs");
+		}
+	}
+
+	/**
+	 * The platform threads that compute for a miner; its own thread is virtual and not among them
+	 */
+	private static Set<Thread> miningThreads()
+	{
+		return Thread.getAllStackTraces().keySet().stream()
+			.filter(thread -> thread.getName().startsWith("lethenon-miner-"))
+			.collect(Collectors.toCollection(HashSet::new));
 	}
 
 	@Test
@@ -221,6 +290,25 @@ class MinerTest
 		assertEquals(Optional.of(expected),
 			Miner.minePart(block, last, part.threads(), () -> false, attempts -> {
 			}));
+	}
+
+	@Test
+	@DisplayName("the second of two threads takes its counters 1, 3, 5 and on look after look, and is told every look up to the one that finds the block (#201)")
+	void aThread_takesItsCountersLookAfterLook()
+	{
+		BlockBody block = aBlockOfDifficulty(10);
+		BlockBody expected = Blocks.mine(block, Miner.ATTEMPTS_PER_ROUND, 1L, 2).orElseThrow();
+		long counter = Long
+			.parseLong(expected.pun().substring(expected.pun().lastIndexOf('#') + 1));
+		long index = (counter - 1L) / 2L;
+		assertTrue(index >= Miner.ATTEMPTS_PER_LOOK,
+			"the premise: the first counter that mines it is beyond the first look, " + counter);
+		AtomicLong looked = new AtomicLong();
+
+		assertEquals(Optional.of(expected),
+			Miner.minePart(block, 1, 2, () -> false, looked::addAndGet));
+		assertEquals((index / Miner.ATTEMPTS_PER_LOOK + 1L) * Miner.ATTEMPTS_PER_LOOK,
+			looked.get());
 	}
 
 	@Test

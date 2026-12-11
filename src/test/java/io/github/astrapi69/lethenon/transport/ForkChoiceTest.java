@@ -230,8 +230,13 @@ class ForkChoiceTest
 		{
 			light.connect("127.0.0.1", heavy.listen(0));
 
-			await("the record", () -> light.refusals().stream()
-				.anyMatch(reason -> reason.contains("not followed")));
+			// the locator does not name block 1, so the answer starts after the genesis block, and
+			// block 1, which both chains share, takes one of its hashes
+			await(() -> "the record, among " + light.refusals(),
+				() -> light.refusals().stream()
+					.anyMatch(reason -> reason.endsWith(
+						"'s fork from height 2 was not followed: " + (ChainEntry.LIMIT - 1)
+							+ " blocks carry no more work within one CHAIN answer")));
 			assertEquals(ours, light.chain());
 		}
 	}

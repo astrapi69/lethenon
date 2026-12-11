@@ -31,15 +31,29 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import io.github.astrapi69.lethenon.Amount;
 import io.github.astrapi69.lethenon.BlockBody;
+import io.github.astrapi69.lethenon.BlockLimits;
 import io.github.astrapi69.lethenon.Blocks;
 import io.github.astrapi69.lethenon.Bytes;
+import io.github.astrapi69.lethenon.CanonicalEncoding;
+import io.github.astrapi69.lethenon.Chain;
+import io.github.astrapi69.lethenon.Destination;
 import io.github.astrapi69.lethenon.Replay;
+import io.github.astrapi69.lethenon.SignatureSuite;
+import io.github.astrapi69.lethenon.SignedTransaction;
+import io.github.astrapi69.lethenon.TransactionBody;
+import io.github.astrapi69.lethenon.Wallet;
 
 /**
  * What a peer's chain means for a node's own, decided without a socket
@@ -48,6 +62,9 @@ class LocalChainTest
 {
 
 	private static final Bytes MINER = Bytes.of(new byte[] { 9 });
+
+	/** What a BLOCKS frame holds besides its blocks: its type byte, the version and the count */
+	private static final int FRAME_OVERHEAD = 1 + 1 + Long.BYTES;
 
 	/** Block 0 alone: nothing here spends, so the holder's block 1 would only shift the heights */
 	private final List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 })).subList(0, 1);
@@ -104,7 +121,11 @@ class LocalChainTest
 	@DisplayName("an answer sharing a height this chain does not have is a protocol violation")
 	void anAnswerBeyondTheTip_isAViolation()
 	{
-		assertThrows(ProtocolViolation.class, () -> on(two).plan(new ChainEntry(3L, List.of())));
+		ProtocolViolation violation = assertThrows(ProtocolViolation.class,
+			() -> on(two).plan(new ChainEntry(3L, List.of())));
+
+		assertEquals("a CHAIN answer sharing height 3 of a locator whose newest block is at 2",
+			violation.getMessage());
 	}
 
 	@Test
@@ -145,6 +166,8 @@ class LocalChainTest
 			outcome);
 		assertTrue(local.knows(theirs.getLast()));
 		assertFalse(local.knows(two.getLast()), "the dropped blocks are forgotten");
+		assertEquals(Locator.of(hashesOf(theirs)), local.locator(),
+			"the locator names the new chain and nothing of the dropped one");
 	}
 
 	@Test
@@ -169,6 +192,8 @@ class LocalChainTest
 		assertEquals(new LocalChain.Outcome.Stale(),
 			on(two).consider(fetchOn(theirs, four.subList(3, 5))));
 		assertEquals(new LocalChain.Outcome.Stale(), on(two).consider(fetchOn(four, List.of())));
+		assertEquals(new LocalChain.Outcome.Stale(),
+			on(two).consider(fetchOn(four.subList(0, 4), List.of())), "a base one above the tip");
 	}
 
 	@Test
@@ -180,6 +205,97 @@ class LocalChainTest
 
 		assertThrows(ProtocolViolation.class, () -> local.consider(fetchOn(genesis, broken)));
 		assertEquals(two, local.blocks());
+	}
+
+	@Test
+	@DisplayName("a locator answered from a long chain gets the full limit of hashes after the block it shares")
+	void aLocatorAnsweredFromALongChain_getsTheFullLimit() throws ProtocolViolation
+	{
+		List<BlockBody> chain = genesis;
+		while (chain.size() < ChainEntry.LIMIT + 2)
+		{
+			chain = extended(chain, MINER, List.of());
+		}
+
+		ChainEntry answer = on(chain).answer(new Locator(hashesOf(genesis)));
+
+		assertEquals(new ChainEntry(0L, hashesOf(chain.subList(1, ChainEntry.LIMIT + 1))), answer);
+	}
+
+	@Test
+	@DisplayName("blocks that fill a BLOCKS frame to the byte go in one frame, and the frame is within the limit")
+	void blocksThatFillAFrameToTheByte_goInOneFrame() throws IOException
+	{
+		List<BlockBody> chain = blocksOfExactly(Frames.MAXIMUM_FRAME - FRAME_OVERHEAD);
+		List<BlockBody> filling = chain.subList(1, chain.size() - 1);
+		assertEquals(Frames.MAXIMUM_FRAME - FRAME_OVERHEAD,
+			filling.stream().mapToLong(CanonicalEncoding::blockSize).sum(),
+			"the premise: the blocks fill the frame to the byte");
+		LocalChain local = new LocalChain(chain, Replay.verify(genesis));
+
+		List<BlockBody> sent = local.blocksFor(new BlockRequest(1L, chain.size() - 1));
+
+		assertEquals(heightsOf(filling), heightsOf(sent),
+			"every block that fits, and the one after them waits for the next request");
+		ByteArrayOutputStream wire = new ByteArrayOutputStream();
+		Frames.write(new DataOutputStream(wire),
+			new Frame(MessageType.BLOCKS, CanonicalEncoding.encodeChain(sent)));
+		assertEquals(Integer.BYTES + Frames.MAXIMUM_FRAME, wire.size(),
+			"the frame is as long as the limit allows");
+	}
+
+	private static List<Long> heightsOf(final List<BlockBody> blocks)
+	{
+		return blocks.stream().map(BlockBody::height).toList();
+	}
+
+	/**
+	 * The genesis block, then blocks that are together exactly the given number of bytes, then one
+	 * block more. They are built, not mined: answering GET_BLOCKS counts the bytes of blocks that
+	 * were verified when they came, and verifies nothing itself
+	 */
+	private List<BlockBody> blocksOfExactly(final long bytes)
+	{
+		Wallet sender = Wallet.create();
+		SignedTransaction full = transferWithMemo(sender, TransactionBody.MEMO_LIMIT);
+		List<BlockBody> chain = new ArrayList<>(genesis);
+		int perBlock = (BlockLimits.MAXIMUM_BLOCK_BYTES
+			- CanonicalEncoding.blockSize(next(chain, List.of(), "")))
+			/ CanonicalEncoding.sizeInBlock(full);
+		List<SignedTransaction> fullBlock = Collections.nCopies(perBlock, full);
+		long fullBlockSize = CanonicalEncoding.blockSize(next(chain, fullBlock, ""));
+		long remaining = bytes;
+		while (remaining > fullBlockSize)
+		{
+			chain.add(next(chain, fullBlock, ""));
+			remaining -= fullBlockSize;
+		}
+		long free = remaining
+			- CanonicalEncoding.blockSize(next(chain, List.of(transferWithMemo(sender, 0)), ""));
+		List<SignedTransaction> last = new ArrayList<>(
+			Collections.nCopies((int)(free / CanonicalEncoding.sizeInBlock(full)), full));
+		int rest = (int)(free % CanonicalEncoding.sizeInBlock(full));
+		int punLength = Math.min(rest, BlockBody.PUN_LIMIT);
+		last.add(transferWithMemo(sender, rest - punLength));
+		chain.add(next(chain, last, "p".repeat(punLength)));
+		chain.add(next(chain, List.of(), "one more"));
+		return chain;
+	}
+
+	private static BlockBody next(final List<BlockBody> chain,
+		final List<SignedTransaction> transfers, final String pun)
+	{
+		BlockBody tip = chain.getLast();
+		return new BlockBody(Chain.TEST_IDENTIFIER, chain.size(), Blocks.hashOf(tip), MINER,
+			transfers, tip.timestamp() + 1L, tip.difficulty(), pun);
+	}
+
+	private static SignedTransaction transferWithMemo(final Wallet sender, final int memoLength)
+	{
+		Bytes account = sender.spendKey(SignatureSuite.ED25519);
+		return sender.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L, account,
+			Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L), Amount.ZERO,
+			"m".repeat(memoLength)), SignatureSuite.ED25519);
 	}
 
 	private static Fetch assertInstanceOfFetching(final LocalChain.Plan plan)

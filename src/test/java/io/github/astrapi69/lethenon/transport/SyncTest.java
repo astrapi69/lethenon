@@ -24,6 +24,7 @@
  */
 package io.github.astrapi69.lethenon.transport;
 
+import static io.github.astrapi69.lethenon.transport.Networks.await;
 import static io.github.astrapi69.lethenon.transport.Networks.extended;
 import static io.github.astrapi69.lethenon.transport.Networks.genesis;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,14 +56,21 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.astrapi69.lethenon.Amount;
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
 import io.github.astrapi69.lethenon.Bytes;
+import io.github.astrapi69.lethenon.CanonicalEncoding;
 import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.ChainWork;
+import io.github.astrapi69.lethenon.Destination;
 import io.github.astrapi69.lethenon.DifficultyRule;
 import io.github.astrapi69.lethenon.Mining;
+import io.github.astrapi69.lethenon.SignatureSuite;
+import io.github.astrapi69.lethenon.SignedTransaction;
+import io.github.astrapi69.lethenon.TransactionBody;
+import io.github.astrapi69.lethenon.Wallet;
 
 /**
  * A one-shot sync brings a chain file up to a node's tip and stops (#107): every block verified by
@@ -74,6 +83,8 @@ class SyncTest
 	private static final Bytes MINER = Bytes.of(new byte[] { 9 });
 
 	private static final Bytes FAST_MINER = Bytes.of(new byte[] { 8 });
+
+	private static final Bytes OTHER_MINER = Bytes.of(new byte[] { 7 });
 
 	private static final Duration WITHIN = Duration.ofSeconds(20);
 
@@ -199,6 +210,8 @@ class SyncTest
 				() -> Sync.once(file, address, WITHIN));
 
 			assertTrue(refused.getMessage().contains(address.toString()), refused.getMessage());
+			assertTrue(refused.getMessage().contains(" refused the handshake: "),
+				refused.getMessage());
 			assertArrayEquals(before, Files.readAllBytes(path));
 		}
 	}
@@ -225,21 +238,132 @@ class SyncTest
 		Path path = fileWith(genesis);
 		ChainFile file = new ChainFile(path);
 		byte[] before = Files.readAllBytes(path);
-		Hello ours = Hello.of(genesis);
-		Hello boasting = new Hello(ours.protocolVersion(), ours.chainIdentifier(),
-			ours.genesisHash(), 1_000L, Bytes.of(new byte[32]), BigInteger.TWO.pow(200));
 		ExecutorService threads = Executors.newSingleThreadExecutor();
 		try (ServerSocket server = new ServerSocket(0))
 		{
-			threads.submit(() -> silentPeer(server, boasting));
+			threads.submit(() -> silentPeer(server, boasting()));
 
 			IOException refused = assertThrows(IOException.class,
 				() -> Sync.once(file, local(server.getLocalPort()), Duration.ofMillis(1_500)));
 
 			String message = refused.getMessage();
-			assertTrue(message.contains("height 1000"), message);
-			assertTrue(message.contains("height " + (genesis.size() - 1)), message);
+			assertTrue(message.endsWith(" announced height 1000, and this chain reached height "
+				+ (genesis.size() - 1) + " within 1500 ms"), message);
 			assertArrayEquals(before, Files.readAllBytes(path));
+		}
+		finally
+		{
+			threads.shutdownNow();
+			threads.awaitTermination(5, TimeUnit.SECONDS);
+		}
+	}
+
+	@Test
+	@DisplayName("a sync that runs out of time names what the node refused meanwhile")
+	void aSyncThatRunsOutOfTime_namesWhatTheNodeRefused() throws Exception
+	{
+		ChainFile file = new ChainFile(fileWith(genesis));
+		Frame unfunded = new Frame(MessageType.TRANSFER,
+			CanonicalEncoding.encode(aTransferFromAnEmptyAccount()));
+		ExecutorService threads = Executors.newSingleThreadExecutor();
+		try (ServerSocket server = new ServerSocket(0))
+		{
+			threads.submit(() -> silentPeer(server, boasting(), unfunded));
+
+			IOException refused = assertThrows(IOException.class,
+				() -> Sync.once(file, local(server.getLocalPort()), Duration.ofMillis(1_500)));
+
+			String message = refused.getMessage();
+			assertTrue(message.contains(" within 1500 ms: "), message);
+			assertTrue(message.contains(" sent a transfer that was refused: "), message);
+		}
+		finally
+		{
+			threads.shutdownNow();
+			threads.awaitTermination(5, TimeUnit.SECONDS);
+		}
+	}
+
+	@Test
+	@DisplayName("a peer on a fork with as much work ends the sync at once, and the file stays as it was")
+	void aPeerOnAForkWithAsMuchWork_endsTheSyncAtOnce() throws IOException
+	{
+		List<BlockBody> ours = chainOf(5);
+		List<BlockBody> theirs = genesis;
+		while (theirs.size() < ours.size())
+		{
+			theirs = extended(theirs, OTHER_MINER, List.of());
+		}
+		assertEquals(ChainWork.of(ours), ChainWork.of(theirs), "as much work");
+		assertFalse(theirs.contains(ours.getLast()), "another tip");
+		Path path = fileWith(ours);
+		byte[] before = Files.readAllBytes(path);
+		try (Node peer = Node.on(theirs))
+		{
+			Sync.Synced synced = Sync.once(new ChainFile(path), local(peer.listen(0)), WITHIN);
+
+			assertEquals(0L, synced.taken());
+			assertArrayEquals(before, Files.readAllBytes(path));
+		}
+	}
+
+	@Test
+	@DisplayName("a peer that announces a tip the file holds ends the sync at once, whatever work it claims")
+	void aPeerThatAnnouncesATipTheFileHolds_endsTheSyncAtOnce() throws Exception
+	{
+		List<BlockBody> held = chainOf(5);
+		Path path = fileWith(held);
+		byte[] before = Files.readAllBytes(path);
+		Hello ours = Hello.of(held);
+		Hello claiming = new Hello(ours.protocolVersion(), ours.chainIdentifier(),
+			ours.genesisHash(), ours.bestHeight(), ours.bestHash(), BigInteger.TWO.pow(200));
+		ExecutorService threads = Executors.newSingleThreadExecutor();
+		try (ServerSocket server = new ServerSocket(0))
+		{
+			threads.submit(() -> silentPeer(server, claiming));
+
+			Sync.Synced synced = Sync.once(new ChainFile(path), local(server.getLocalPort()),
+				WITHIN);
+
+			assertEquals(0L, synced.taken());
+			assertArrayEquals(before, Files.readAllBytes(path));
+		}
+		finally
+		{
+			threads.shutdownNow();
+			threads.awaitTermination(5, TimeUnit.SECONDS);
+		}
+	}
+
+	@Test
+	@DisplayName("a sync whose thread is interrupted while it waits ends, and the thread stays interrupted")
+	void anInterruptedSync_ends_andTheThreadStaysInterrupted() throws Exception
+	{
+		ChainFile file = new ChainFile(fileWith(genesis));
+		ExecutorService threads = Executors.newSingleThreadExecutor();
+		AtomicReference<String> ended = new AtomicReference<>("not ended");
+		try (ServerSocket server = new ServerSocket(0))
+		{
+			threads.submit(() -> silentPeer(server, boasting()));
+			Thread syncing = Thread.ofPlatform().start(() -> {
+				try
+				{
+					Sync.once(file, local(server.getLocalPort()), WITHIN);
+					ended.set("ended without the interrupt");
+				}
+				catch (IOException interrupted)
+				{
+					ended.set(interrupted.getMessage() + ", interrupted afterwards: "
+						+ Thread.currentThread().isInterrupted());
+				}
+			});
+			await("the sync waiting for the tip",
+				() -> syncing.getState() == Thread.State.TIMED_WAITING);
+
+			syncing.interrupt();
+			syncing.join(WITHIN.toMillis());
+
+			assertEquals("the sync was interrupted, interrupted afterwards: true", ended.get());
 		}
 		finally
 		{
@@ -311,14 +435,43 @@ class SyncTest
 	}
 
 	/**
-	 * Accepts one connection, shakes hands with the given HELLO and then answers nothing
+	 * A HELLO on the genesis chain that announces a tip at height 1000 and far more work than any
+	 * chain here carries
 	 */
-	private static Void silentPeer(final ServerSocket server, final Hello hello) throws IOException
+	private Hello boasting()
+	{
+		Hello ours = Hello.of(genesis);
+		return new Hello(ours.protocolVersion(), ours.chainIdentifier(), ours.genesisHash(), 1_000L,
+			Bytes.of(new byte[32]), BigInteger.TWO.pow(200));
+	}
+
+	/**
+	 * A transfer of one LETH from an account that holds nothing, which a pool refuses
+	 */
+	private static SignedTransaction aTransferFromAnEmptyAccount()
+	{
+		Wallet empty = Wallet.create();
+		return empty.sign(
+			new TransactionBody(Chain.TEST_IDENTIFIER, 0L, empty.spendKey(SignatureSuite.ED25519),
+				Destination.direct(MINER), Amount.ofLeth(1), Amount.ZERO, "from nothing"),
+			SignatureSuite.ED25519);
+	}
+
+	/**
+	 * Accepts one connection, shakes hands with the given HELLO, sends the given frames and then
+	 * answers nothing
+	 */
+	private static Void silentPeer(final ServerSocket server, final Hello hello,
+		final Frame... after) throws IOException
 	{
 		try (Socket socket = server.accept())
 		{
-			Frames.write(new DataOutputStream(socket.getOutputStream()),
-				new Frame(MessageType.HELLO, hello.encode()));
+			DataOutputStream out = new DataOutputStream(socket.getOutputStream());
+			Frames.write(out, new Frame(MessageType.HELLO, hello.encode()));
+			for (Frame frame : after)
+			{
+				Frames.write(out, frame);
+			}
 			DataInputStream in = new DataInputStream(socket.getInputStream());
 			while (true)
 			{
