@@ -470,3 +470,60 @@ Eleven stay:
   deletions, no renames. A directory that cannot be opened for reading would make `syncDirectory` fail, but only
   for a user other than root, and a test of it would pin an error reported after both renames, not that they are
   durable. Tried: each of the three in turn, the tests of the migration pass.
+
+## root-S
+
+Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs/48683164996) (attempt 2) on
+b4065fc: 229 mutations, 202 detected (12 of them by a timeout), 16 survived, 11 without coverage. 23 of the 27 are in
+`SqliteNativeLibrary`, whose tests ran in JVMs of their own (`NativeLibraryInClassLoadersTest`), which PIT does not
+see: a child JVM loads the classes as they were built, not the mutant. Three of its methods were reachable only
+through `prepare`, two of them because they worked on what they read from the JVM itself, and are reachable now in
+the test's own JVM (51937e9): `cacheHome` takes `XDG_CACHE_HOME` and the home directory, `awaitTheClaimant` the
+property that says the claimant is done and the longest wait, and `placed` is package-private. The line numbers
+below are the code's after that change; it moved only the lines of `awaitTheClaimant` and later. Fourteen were gaps
+and have tests now:
+
+- `SqliteNativeLibrary.awaitTheClaimant`: the deadline in the past, the subtraction in its comparison becoming an
+  addition, that comparison negated, the condition on the interrupt negated (all without coverage before but the
+  first): `SqliteNativeLibraryTest.aLethenon_waitsUntilItsClaimantIsDone` and
+  `aClaimantThatNeverFinishes_isWaitedForTheWholeTime_withoutSpinning`, which waits on a property of its own; the
+  park removed (no coverage): the same test, which reads the thread's CPU time. Without the change the wait used at
+  most 32 per mille of its time, measured ten times each with no load and with eight spinning threads on four cores;
+  with the park removed it used 0.496 s in 0.500 s. The test allows a quarter.
+- `SqliteNativeLibrary.cacheHome`: either of the conditions on `XDG_CACHE_HOME` negated and null returned (no
+  coverage): `SqliteNativeLibraryTest.theCache_isXdgCacheHomeWhenAbsolute_elseInTheHomeDirectory`, over an absolute
+  path, none, an empty one, a blank one and a relative one.
+- `SqliteNativeLibrary.placed`: each of its three conditions negated (two without coverage):
+  `SqliteNativeLibraryTest.aLibraryNotYetThere_isWritten_andNothingElseIsLeft`,
+  `aLibraryWithTheSameBytes_isKeptAsItIs`, which reads the file's time of change, and
+  `aFileThatIsNotTheLibrary_isReplaced`.
+- `Scheme.all`, line 69, an empty list returned: `ConsensusRulesTest.all_isEverySchemeOfEveryBuildingBlock_once`; the
+  test that iterated over it passed with an empty list.
+- `SeedPhrase$TypedWords.afterTheNumber`, line 615, `digits < to` becoming `<=`, which reads past the end of a phrase
+  that ends in a number: `TypedPhraseTest` reads "a number alone behind the last word, ending the phrase".
+- `Sweeps.isAlreadyOnItsWay`, its lambda, line 119, true returned:
+  `SweepsTest.aTransferWaitingFromOneDestination_leavesTheOthersToTheSweep`.
+
+Thirteen stay:
+
+- `SqliteNativeLibrary.prepare`, line 114, `if (prepared)` negated; line 119, `!= null` negated; line 120, `== null`
+  negated (no coverage); line 129, `!= null` negated; line 131, the call to `awaitTheClaimant` removed; line 136, the
+  call to `cachedAndLoaded` removed. `SqliteNativeLibrary.cachedAndLoaded`, line 150, `library == null` negated; line
+  154, the call to `placed` removed; line 162, the call to `loadedFrom` removed. `SqliteNativeLibrary.loadedFrom`,
+  line 173, `!= null` negated, and line 191, `hostName == null` negated. Detected outside PIT's sight, by
+  `NativeLibraryInClassLoadersTest`, whose scenarios run in JVMs of their own. They have to: `prepare` acts once per
+  class loader, sets JVM-wide properties, and has sqlite-jdbc load its native library, which the JDK binds to one
+  class loader for the life of the JVM. In the JVM PIT runs a mutant in, `prepare` acts once at most, and what the
+  eleven change is where sqlite-jdbc takes its library from and what a later class loader finds; a chain opens
+  either way, which is all a test in that JVM sees. Tried: each of the eleven in turn, written into the code and
+  built, and `NativeLibraryInClassLoadersTest` run: each fails one test of it or more. Line 120 fails only the
+  scenario of a host that set `org.sqlite.lib.path`, line 131 only the claim nobody finishes, and line 162 only
+  `NativeLibraryInClassLoadersTest.theFirstLethenon_mapsTheCopyInTheCache` and the scenario with a library name of
+  the host's own.
+- `SqliteNativeLibrary.awaitTheClaimant`, line 217, `ConditionalsBoundaryMutator`: `System.nanoTime() - giveUp < 0`
+  becoming `<= 0`. Equivalent: the two differ only in the one nanosecond at which the difference is zero, where the
+  mutant parks once more, a millisecond, before it gives up. Tried: the mutant, the 14 tests of
+  `SqliteNativeLibraryTest` pass.
+- `SeedPhrase$TypedWords.indexInTheList`, line 580, `ConditionalsBoundaryMutator`: `order < 0` becoming `order <= 0`.
+  Equivalent: the condition before it returns at `order == 0`, so the two never see a zero. Tried: the mutant, the
+  225 tests of `SeedPhraseTest` and `TypedPhraseTest` pass.
