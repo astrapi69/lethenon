@@ -95,6 +95,90 @@ One stays:
   the files of 0.1.0, declares no `GeneralSecurityException` at all. Tried: taking the provider away in a test would
   take it from every other test in the same JVM.
 
+## root-A-B
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
+6e978fcb: 157 mutations, 144 detected, 12 survived, 1 without coverage. Ten were gaps and have tests now:
+
+- `AddressTextTest.theForm_isCheckedPartByPart` refuses a text of one part and one of two parts whose first part
+  is no network, for the lambda in `AddressText.readOldForm` (line 277, `true` returned for every part): until
+  now only a text of four parts reached that refusal, and the number of parts alone refuses it there.
+- `AddressTextTest.theTwoOldForms_areNotTakenForEachOther` for `AddressText.readOldForm` (line 287, the condition
+  that picks the message negated): the old key of an account read as a published address, and an old address
+  read as an account, each with its own message.
+- `AddressTextTest.keysThatAreNoKeys_areRefused` refuses an address whose spend key is no Ed25519 key, naming
+  part 3, for `AddressText.Written.publishedAddress` (line 426, the removed call to `requireDecodes`, and
+  `firstKeyPart + 1` becoming `firstKeyPart - 1`).
+- `AmountTest.theHashCode_followsTheAmount` and the new `BytesTest.theHashCode_followsTheContent` for the two
+  `hashCode` methods (`Amount`, line 197, and `Bytes`, line 107, 0 returned). Both keep the contract of
+  `hashCode` with the mutant; what they lose is the spread. `Bytes` is the key of the balances and nonces of
+  `ChainState` and the senders of `TransactionPool`, all in hash maps, and is not comparable, so a map whose keys
+  all collide finds a key by walking every entry.
+- `BlocksTest.aPunOfExactlyTheLimit_isTaken` for the constructor of `BlockBody` (line 82, `pun.length() >
+  PUN_LIMIT` becomes `>=`): until now only a pun one character beyond the limit was built, which both refuse.
+- The new `BlockLimitsTest` for the constructor of `BlockLimits` (line 59, `futureMillis < 0L` becoming
+  `<= 0L`, and line 64, `maximumBytes < 1` becoming `<= 1`): no time in the future and one byte are taken, one
+  below each is refused with its message.
+- `BlocksTest.aCounterThatReachesTheLimitExactly_isStillMined` for `Blocks.mine` (line 177, `pun.length() >
+  BlockBody.PUN_LIMIT` becomes `>=`): the pun a counter brings exactly to the limit is mined, one character more
+  is not.
+
+Two are not in this part any more, each removed by a pull request of its own:
+
+- `Amount.parse`, line 102, `ConditionalsBoundaryMutator`: `point < 0` became `point <= 0`. The two differed for
+  a text that starts with the point, which both refused, by a `NumberFormatException` that did not name the
+  text. Looking at it showed that `parse` took texts `toString` never writes, such as "1.-0000001" for
+  0.99999999 LETH; #371 made it refuse them, with the text, and `parse` now checks the whole text against what
+  `toString` writes before it looks for the point.
+- `Blocks.utf8`, line 195, `NullReturnValsMutator`: no coverage, because nothing called the method. #369
+  removed it.
+
+One stays:
+
+- `AddressText.normalised`, line 219, `ConditionalsBoundaryMutator`: `codePoint < 0x80` becomes
+  `codePoint <= 0x80`. Equivalent. The two differ only at U+0080, a C1 control character, for which
+  `Character.isLetterOrDigit` is false, so `asciiLetterOrDigit` is false either way and line 220 refuses the
+  character with its position and code point. Tried:
+  `AddressTextTest.anInvisibleCharacter_isRefusedWithItsPositionAndCodePoint` has the case U+0080 now, and it
+  passes with the mutant in place as it does without.
+
+## transport-A-B-C
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
+6e978fcb: 72 mutations, 62 detected (17 by timeout), 9 survived, 1 without coverage. Nine were gaps and have
+tests now:
+
+- `AnonymityZoneTest.aTransferHandedOverThroughTheOnionService_isRelayedInTheClear` for `AnonymityZone.isMember`
+  (line 86, `false` returned): a command connected through the onion service is a zone peer without a node
+  identity, and its transfer came from the zone, so it is relayed in the clear rather than taken for the node's own.
+- `AnonymousInboundTest.aFullZone_doesNotDialWhatItLearns` for `AnonymityZone.outgoing` (line 116, `0` returned): a
+  zone of one connection that has it leaves an onion address it learns in the book, rather than dialling it only to
+  be refused for its own limit.
+- `AnonymityZoneTest.anOwnTransfer_goesOnlyToTheZone` asserts now that nothing says the transfer waits, for
+  `AnonymityZone.send` (line 151, `false` returned after the transfer went out).
+- `AnonymityZoneTest.aWaitingTransfer_goesOutOnce` for `AnonymityZone.joined` (line 161, the removed call that
+  empties the waiting transfers).
+- `SyncMessagesTest.aPayloadWithAByteAfterItsEnd_isRefused` for `BlockRequest.decode` (line 56) and
+  `ChainEntry.decode` (line 79), the removed calls to `Wire.requireEnd`. The same test covers `Locator.decode`
+  (line 104) of the part transport-L-M-NoRoom-O.
+- `ClientTest.aNodeThatNeverSaysHello_isGivenUp_andTheConnectionClosed` for `Client.open` (line 74, the removed
+  handshake time, and line 88, the removed `close` when the HELLO does not come) and
+  `ClientTest.aClosedClient_closesItsConnection` for `Client.close` (line 131).
+
+One stays:
+
+- `Bootstrap.genesisFrom`, line 107, `VoidMethodCallMutator`: the call to `Client.closeInOrder` removed. Equivalent
+  for every peer that keeps the protocol. `closeInOrder` closes the client's direction and reads until the peer
+  closes the other (lines 112 to 125 of `Client`), so that a node has handled everything that was sent. Here the one
+  request the bootstrap sends (line 105) has been answered and the answer checked (line 106) before line 107, and
+  without the call the `try` with resources (line 92) closes the socket at once. A node records nothing when the
+  connection of a peer past its handshake ends with an `IOException` that is neither a `ProtocolViolation` nor a
+  timeout (`Node.recordTheEnd`, lines 629 to 645). The two differ only for a peer that, after its answer, sends a
+  frame `Frames.read` refuses (a length outside 1 to the maximum, line 89) or never closes its side: with the call,
+  `genesisFrom` refuses a block it has checked already; without it, the block is taken. No test pins that refusal, since it is not what the bootstrap is for:
+  the block was checked against the HELLO and verified before. Tried: `BootstrapTest` passes with the mutant in
+  place.
+
 ## transport-R-S-T-W
 
 Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 104

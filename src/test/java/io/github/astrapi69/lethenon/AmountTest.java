@@ -171,4 +171,16 @@ class AmountTest
 		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
 			() -> Amount.parseLeth(typed));
 	}
+
+	@Test
+	@DisplayName("equal amounts share a hash code, and 256 different ones have 256")
+	void theHashCode_followsTheAmount()
+	{
+		java.util.Set<Integer> hashCodes = java.util.stream.LongStream.range(0L, 256L)
+			.mapToObj(lethe -> Amount.ofLethe(lethe).hashCode())
+			.collect(java.util.stream.Collectors.toSet());
+
+		assertEquals(Amount.ofLeth(7L).hashCode(), Amount.ofLethe(700_000_000L).hashCode());
+		assertEquals(256, hashCodes.size());
+	}
 }
