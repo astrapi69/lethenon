@@ -31,3 +31,27 @@ pitest {
     // needs, and the version LethenonCliTest reads
     jvmArgs = ['--enable-native-access=ALL-UNNAMED', '-Dlethenon.projectVersion=' + version]
 }
+
+/*
+ * Everything the task pitest reads before PIT starts - PIT itself, its JUnit 5 plugin and the
+ * classpath of the tests - fetched once, without running PIT. The job "dependencies of PIT" in
+ * mutation.yml runs it and writes the Gradle cache the parts read, so that the parts do not each
+ * ask Maven Central for the same jars: sixteen at once were answered 429, Too Many Requests.
+ *
+ * The files are the task pitest's own collections, so this fetches exactly what it reads. They are
+ * read from the configured task, never through tasks.named('pitest').map { ... }: a provider mapped
+ * from a task provider carries that task as its producer, and declared as an input it schedules
+ * pitest itself, which is the one thing this task must not do.
+ */
+tasks.register('pitestDependencies') {
+    group = 'verification'
+    description = 'Fetches what the task pitest reads - PIT, its JUnit 5 plugin, the classpath of the tests - without running PIT'
+    def pitestTask = tasks.named('pitest').get()
+    def launchClasspath = pitestTask.launchClasspath
+    def additionalClasspath = pitestTask.additionalClasspath
+    inputs.files(launchClasspath, additionalClasspath)
+    doLast {
+        println "pitestDependencies: ${launchClasspath.files.size()} files for PIT, " +
+            "${additionalClasspath.files.size()} on the classpath of the tests"
+    }
+}
