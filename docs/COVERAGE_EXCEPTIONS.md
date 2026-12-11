@@ -355,3 +355,51 @@ Seven stay:
   true after a direct connect that is refused, a SOCKS proxy that refuses, and a SOCKS proxy that does not answer
   within the timeout. The socket does not leave `open` on that path, so no test can see it. The call stays, since it
   costs nothing on a closed socket and keeps the promise on a runtime that does not close it.
+
+## transport-G-H
+
+Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) (attempt 2) on
+6e978fcb: 130 mutations, 115 detected (56 by timeout), 10 survived, 5 without coverage. Fourteen were gaps and
+have tests now. The tests of `Gossip` talk to a node through `RawPeer`, a peer that speaks the protocol frame by
+frame, so that the frame the node sends next, or its disconnect, is what they read. While a synchronisation runs
+a CHAIN answer is taken; once it has ended, the next one is a CHAIN answer nobody asked for and disconnects the
+peer, which is how most of them see that it ended:
+
+- `SyncEndTest.blocksWithoutABlock_endTheSynchronisation` for `Gossip.onBlocks` (line 298, the removed
+  `endSynchronising` after BLOCKS without a block, which no test sent).
+- `SyncEndTest.blocksWithABlockThePeerDidNotAnnounce_areRefusedAtItsHeight` for `Gossip.onBlocks` (line 307, the
+  negated loop condition that skips the check of the hashes, and line 311, `asked.first() + index` becoming a
+  subtraction): the second block is not the one announced, so the refusal names height 3, where the mutant of
+  line 311 names height 1.
+- `SyncEndTest.blocksForAForkPointTheChainLeft_endTheSynchronisation` for `Gossip.onBlocks` (line 318, the removed
+  `endSynchronising` after a stale fetch): a second peer moves the chain away from the first peer's fork point
+  while the first peer's blocks are on their way.
+- `SyncEndTest.aForkWithNoMoreWork_isRecordedAndEndsTheSynchronisation` for `Gossip.continueFetching` (line 341,
+  `rest.base() + 1` becoming a subtraction; line 343, the negated `rest.more()` that adds "within one CHAIN
+  answer"; line 344, the removed `endSynchronising`). `ForkChoiceTest.aForkDeeperThanOneChainAnswer_isRecordedAndNotFollowed`
+  asserts the whole record now as well, with the remark.
+- `SyncEndTest.aForkTakenWhole_endsTheSynchronisation` and
+  `SyncEndTest.afterAFullChainAnswer_blocksBeforeTheNextAnswerWereNotAskedFor` for `Gossip.continueFetching`
+  (line 346, the negated `rest.more()`, one test for each direction), the second also for line 348 (the removed
+  `peer.fetch(null)`, after which BLOCKS that come before the next CHAIN answer are read against the fetch that
+  ended).
+- `ServedChainFileTest.aServedFileThatCannotBeWritten_isNamedInARefusal` for `Gossip.write` (line 429, the negated
+  `withChain` in the refusal and the removed `refusals.add`): a directory takes the place of the served file, and
+  the chain and the pool each name what could not be written.
+- `ServedChainFileTest.aDoubleSpendWrittenIntoAServedFile_isNotSentOn` for `Gossip.takeIn` (line 450, `true`
+  returned for a transfer the pool refused, which then went to the peers as the node's own).
+- `HandshakeTest.aListeningPortFrom0To65535_isTaken` and `HandshakeTest.aListeningPortOutside0To65535_isRefused`
+  for the constructor of `Hello` (line 87, `listenPort > 65_535` becoming `>=`).
+- `HandshakeTest.aHelloThatEndsEarly_isRefusedForWhatItLacks` for `Hello.decode` (line 220, `payload.length <
+  MAGIC_BYTES.length` becoming `<=`): the magic alone is refused where the version should begin, the magic
+  without its last byte for the missing magic.
+
+One stays:
+
+- `Gossip.write`, line 414, `VoidMethodCallMutator`: the removed `takenIn.clear()` at the start of the function
+  given to `ChainFile.writeMerging`. Equivalent. `takenIn` is a new list in each call of `write` (line 407), and
+  the function runs once per call: `ChainDatabase.changeMerging` applies it once, inside one transaction that
+  `inTransaction` opens once and does not repeat (lines 222 to 235 and 336 to 375 of `ChainDatabase`). The list is
+  empty whenever the clear runs; the clear keeps the function right for a transaction that is tried again, which
+  no write does. Tried: no write in the tests or the main code runs the function twice, so no test can see a list
+  that was not cleared.

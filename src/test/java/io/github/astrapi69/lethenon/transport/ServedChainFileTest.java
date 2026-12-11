@@ -27,11 +27,13 @@ package io.github.astrapi69.lethenon.transport;
 import static io.github.astrapi69.lethenon.transport.Networks.await;
 import static io.github.astrapi69.lethenon.transport.Networks.extended;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -44,6 +46,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.astrapi69.lethenon.Amount;
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
+import io.github.astrapi69.lethenon.CanonicalEncoding;
 import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.Destination;
@@ -51,6 +54,7 @@ import io.github.astrapi69.lethenon.ServingNode;
 import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.TransactionBody;
+import io.github.astrapi69.lethenon.TransactionPool.Outcome;
 import io.github.astrapi69.lethenon.Wallet;
 
 /**
@@ -133,6 +137,50 @@ class ServedChainFileTest
 			assertTrue(refusal.contains("another program wrote into the served chain file"),
 				refusal);
 			assertTrue(refusal.contains("double spend"), refusal);
+		}
+	}
+
+	@Test
+	@DisplayName("a double spend another program writes into a served file is not sent on to the node's peers")
+	void aDoubleSpendWrittenIntoAServedFile_isNotSentOn() throws IOException
+	{
+		SignedTransaction first = transfer(0L, 3L);
+		SignedTransaction again = transfer(0L, 5L);
+		ChainFile file = servedFile(List.of(first));
+		BlockBody next = extended(genesis, MINER, List.of()).getLast();
+		try (Node node = Node.serving(file);
+			RawPeer peer = new RawPeer(node.listen(0), Hello.of(genesis)))
+		{
+			await("the handshake", () -> node.peers().size() == 1);
+			anotherProgramsView().writePending(List.of(first, again));
+
+			assertTrue(node.submitBlock(next));
+
+			assertArrayEquals(CanonicalEncoding.encodeChain(List.of(next)),
+				peer.expect(MessageType.BLOCK).payload());
+		}
+	}
+
+	@Test
+	@DisplayName("a served file that can no longer be written is named in a refusal, for the chain and for the pool")
+	void aServedFileThatCannotBeWritten_isNamedInARefusal() throws IOException
+	{
+		ChainFile file = servedFile(List.of());
+		try (Node node = Node.serving(file))
+		{
+			Path served = directory.resolve("chain.lethenon");
+			Files.delete(served);
+			Files.createDirectory(served);
+
+			assertTrue(node.submitBlock(extended(genesis, MINER, List.of()).getLast()));
+			assertEquals(Outcome.ADMITTED, node.submitTransfer(transfer(0L, 3L)).outcome());
+
+			List<String> refusals = node.refusals();
+			assertEquals(2, refusals.size(), refusals.toString());
+			assertTrue(refusals.get(0).startsWith("the chain could not be written: "),
+				refusals.get(0));
+			assertTrue(refusals.get(1).startsWith("the pool could not be written: "),
+				refusals.get(1));
 		}
 	}
 
