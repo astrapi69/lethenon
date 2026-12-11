@@ -10,6 +10,10 @@ Unreleased
   chain had only grown. `Sync.Synced` has a fourth component, `replaced()`, the file's blocks after
   the last one the file and the new chain share, 0 when the chain only grew or stayed; the fork
   brought `replaced() + taken()` blocks. A program that builds a `Synced` itself passes it as well
+- `Amount.parse` is deprecated and goes in a later version. Nothing calls it, neither this library
+  nor mystic-crypt-ui's plugin: a program that keeps an amount keeps its lethe (`Amount.lethe()`,
+  `Amount.ofLethe`), and `Amount.parseLeth` reads a typed amount and also what `toString()` writes,
+  which a test holds now. Until it goes, `parse` reads as #371 made it read
 - `Amount.toString()` writes its decimals in the digits 0-9 whatever the default format locale
   (#370). Under a locale with digits of its own, such as `ar-EG` or `fa-IR`, the eight decimals came
   out in that locale's digits, behind a whole part in 0-9. What is signed never changed: a block

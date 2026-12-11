@@ -109,7 +109,12 @@ public final class Amount implements Comparable<Amount>
 	 *             for a text {@link #toString()} does not write - a sign, other digits, no whole
 	 *             part, another number of decimals - or one beyond the largest amount, each with
 	 *             the text
+	 * @deprecated nothing calls it, neither this library nor the desktop plugin, and it goes in a
+	 *             later version: a program that keeps an amount keeps its lethe ({@link #lethe()},
+	 *             {@link #ofLethe(long)}), and {@link #parseLeth(String)} reads a typed amount and
+	 *             also what {@link #toString()} writes
 	 */
+	@Deprecated(since = "0.10.0")
 	public static Amount parse(final String text)
 	{
 		if (!WRITTEN.matcher(text).matches())
@@ -134,9 +139,10 @@ public final class Amount implements Comparable<Amount>
 	}
 
 	/**
-	 * An amount as a person types it - "12.5", "1984", "0.00000001" - turned into lethe exactly.
-	 * {@link #parse(String)} stays the strict form with all eight decimals; this is the forgiving
-	 * one for people, and it still never rounds (lethenon#32)
+	 * An amount as a person types it - "12.5", "1984", "0.00000001" - turned into lethe exactly. It
+	 * also reads what {@link #toString()} writes, which is why {@link #parse(String)}, the strict
+	 * form with all eight decimals, is deprecated; this is the forgiving one for people, and it
+	 * still never rounds (lethenon#32)
 	 *
 	 * @param text
 	 *            the amount in LETH
