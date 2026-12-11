@@ -471,6 +471,32 @@ Eleven stay:
   for a user other than root, and a test of it would pin an error reported after both renames, not that they are
   durable. Tried: each of the three in turn, the tests of the migration pass.
 
+## transport-Node-returns
+
+Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs/48683164996) (attempt 2) on
+b4065fc: 56 mutations, 49 detected (23 of them by a timeout), 7 survived, 0 without coverage. Four were gaps and
+have tests now:
+
+- `Node.incomingConnections`, line 480, 0 returned: `LimitsTest.atMostSixteenIncomingConnections` reads the count
+  the node command's status line shows, sixteen after the seventeenth connection was refused.
+- `Node.admit`, line 675, `true` returned for a refused second connection, which then stayed open outside the peers
+  and held a slot at both ends: `DuplicateConnectionTest.aSecondConnectionThatIsNotKept_isClosedAtBothEnds`.
+  `theConnectionBothKeep_isTheOneTheSmallerIdentityDialled` detected it only when the node that dialled first had
+  the smaller identity, which is drawn anew in every run; the new test dials the same node twice, a connection both
+  ends refuse whichever identity is the smaller.
+- `Node$1.outgoing`, line 173, 0 returned, so that discovery took addresses while the node was full:
+  `PeerExchangeTest.aNodeKeepsAtMostTwelveOutgoing_howeverManyItLearnsOf` checks that no learnt address was refused
+  for the node's own limit. Its assertion before held for any refusal.
+- `Node$1.handshaking`, line 185, an empty set returned, so that the fill after a dial took the address again while
+  its handshake was open: `FailedDialTest.anAddressInItsHandshake_isNotDialledASecondTime`.
+
+Three stay:
+
+- `Node.admit`, line 669, `BooleanTrueReturnValsMutator`; line 675, `BooleanFalseReturnValsMutator`; line 682,
+  `BooleanTrueReturnValsMutator`. Equivalent. Each line returns the constant the mutator writes in its place:
+  `return true` on lines 669 and 682, `return false` on line 675, so the mutated method returns what the method
+  returns, in every case. Nothing to try: there is no behaviour a test could tell apart.
+
 ## transport-P
 
 Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs/48683164996) (attempt 2) on

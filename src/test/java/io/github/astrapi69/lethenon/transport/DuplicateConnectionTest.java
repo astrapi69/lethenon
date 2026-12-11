@@ -27,6 +27,7 @@ package io.github.astrapi69.lethenon.transport;
 import static io.github.astrapi69.lethenon.transport.Networks.await;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.List;
@@ -93,6 +94,39 @@ class DuplicateConnectionTest
 
 			await("the smaller identity's own connection kept, the other one closed",
 				() -> smaller.outgoingConnections() == 1 && larger.outgoingConnections() == 0);
+			assertEquals(1, a.peers().size(), "a: " + a.refusals());
+			assertEquals(1, b.peers().size(), "b: " + b.refusals());
+		}
+	}
+
+	/**
+	 * A second connection that is not kept is closed at both ends, not only left out of the peers:
+	 * open, it would hold an outgoing slot on the node that dialled it and an incoming one on the
+	 * other for as long as it lasted. Dialled by the same node as the first, it is exactly as
+	 * preferred as the first, so both ends keep the older one whichever identity is the smaller
+	 */
+	@Test
+	@DisplayName("a second connection that is not kept is closed at both ends")
+	void aSecondConnectionThatIsNotKept_isClosedAtBothEnds() throws Exception
+	{
+		try (Node a = Node.on(genesis).discoverPeers(false);
+			Node b = Node.on(genesis).discoverPeers(false))
+		{
+			int portOfB = b.listen(0);
+			a.connect("127.0.0.1", portOfB);
+			await("a and b connected", () -> a.peers().size() == 1 && b.peers().size() == 1);
+
+			a.connect("127.0.0.1", portOfB);
+
+			await(
+				() -> "the second connection closed at both ends; a: " + a.outgoingConnections()
+					+ " outgoing " + a.refusals() + ", b: " + b.incomingConnections() + " incoming "
+					+ b.refusals(),
+				() -> a.outgoingConnections() == 1 && b.incomingConnections() == 1);
+			assertTrue(
+				a.refusals().stream().anyMatch(
+					reason -> reason.contains("is already a peer over another connection")),
+				"a: " + a.refusals());
 			assertEquals(1, a.peers().size(), "a: " + a.refusals());
 			assertEquals(1, b.peers().size(), "b: " + b.refusals());
 		}
