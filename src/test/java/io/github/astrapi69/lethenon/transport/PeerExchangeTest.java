@@ -220,6 +220,12 @@ class PeerExchangeTest
 			assertTrue(!newcomer.refusals().isEmpty() || newcomer.heardOf().size() == NOT_DIALLED,
 				() -> "with no dial failed, the addresses beyond the twelve are not all heard of; "
 					+ stateOf(newcomer));
+			// discovery counts the outgoing connections before it takes an address, so it never
+			// dials one this node has no room for: no refusal for the node's own limit
+			assertTrue(
+				newcomer.refusals().stream()
+					.noneMatch(refusal -> refusal.contains("learnt from a peer, was not dialled")),
+				() -> "an address taken while the node was full; " + stateOf(newcomer));
 		}
 		finally
 		{

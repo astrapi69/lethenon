@@ -121,6 +121,9 @@ class LimitsTest
 					.anyMatch(reason -> reason.contains(Node.MAXIMUM_INCOMING + " incoming")),
 				node.refusals().toString());
 			assertEquals(Node.MAXIMUM_INCOMING, node.peers().size());
+			// the count the node command's status line reads: the sixteen, not the seventeenth
+			assertEquals(Node.MAXIMUM_INCOMING, node.incomingConnections(),
+				"incoming connections held against the limit");
 		}
 		finally
 		{
