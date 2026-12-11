@@ -330,7 +330,10 @@ class NodeCommand implements Callable<Integer>
 
 		private final CountDownLatch done = new CountDownLatch(1);
 
-		private final Thread hook = new Thread(this::stopAndWaitForTheReport, "lethenon-node-stop");
+		/**
+		 * The shutdown hook. Package-visible so that a test can see it registered and withdrawn
+		 */
+		final Thread hook = new Thread(this::stopAndWaitForTheReport, "lethenon-node-stop");
 
 		private Stop()
 		{
@@ -343,7 +346,11 @@ class NodeCommand implements Callable<Integer>
 			return stop;
 		}
 
-		private void stopAndWaitForTheReport()
+		/**
+		 * What the hook does: ends the wait, then waits for the report. Package-visible so that a
+		 * test can run it on a thread of its own, since a shutdown hook runs only when the JVM ends
+		 */
+		void stopAndWaitForTheReport()
 		{
 			requested.countDown();
 			try

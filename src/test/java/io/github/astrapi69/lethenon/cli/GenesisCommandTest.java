@@ -79,6 +79,8 @@ class GenesisCommandTest extends AbstractCliTest
 		assertEquals(Genesis.NOBODY, genesis.beneficiary());
 		assertTrue(genesis.pun().startsWith("a headline of the day"), genesis.pun());
 		assertTrue(out.contains("chain " + chain), out);
+		assertTrue(out.contains("words \"" + genesis.pun() + "\""), out);
+		assertTrue(out.contains("reward to the burn account " + Genesis.NOBODY), out);
 		ConsensusRules anchored = new ConsensusRules(ConsensusRules.LETHENON.activations(),
 			List.of(), List.of(new GenesisAnchor(chain, hex)));
 		assertEquals(genesis, anchored.anchorFor(chain).orElseThrow());

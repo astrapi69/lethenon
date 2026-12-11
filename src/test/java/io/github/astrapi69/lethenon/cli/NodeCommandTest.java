@@ -31,7 +31,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -77,8 +81,10 @@ class NodeCommandTest extends AbstractCliTest
 
 	@Test
 	@DisplayName("node --mine --no-default-peers on an empty file starts a test chain and mines on it")
-	void mineOnAnEmptyFile_startsATestChainAndMines() throws IOException
+	void mineOnAnEmptyFile_startsATestChainAndMines() throws Exception
 	{
+		Set<Thread> minersBefore = minerThreads();
+
 		assertEquals(0, run(password, "node", "--chain", chain.toString(), "--listen", "0",
 			"--no-default-peers", "--mine", "--wallet", wallet, "--for", "2"), err);
 
@@ -86,8 +92,43 @@ class NodeCommandTest extends AbstractCliTest
 		assertEquals(Chain.TEST_IDENTIFIER, blocks.getFirst().chainIdentifier());
 		assertTrue(blocks.size() >= 2, blocks.size() + " blocks");
 		Replay.verify(blocks);
+		assertTrue(out.contains("mined the genesis block of " + Chain.TEST_IDENTIFIER), out);
 		assertTrue(out.contains("listening on 0.0.0.0 port"), out);
-		assertTrue(out.contains("height " + (blocks.size() - 1)), out);
+		assertTrue(
+			out.contains("stopped at height " + (blocks.size() - 1) + ", mined "
+				+ (blocks.size() - 1) + " block(s)"),
+			"every block after the genesis block is the miner's: " + out);
+		assertTrue(minerThreadsEnd(minersBefore), "the miner stops with the node");
+	}
+
+	/**
+	 * The threads a miner mines on, by the names Miner gives them; virtual ones are not listed, its
+	 * workers are
+	 */
+	private static Set<Thread> minerThreads()
+	{
+		return Thread.getAllStackTraces().keySet().stream()
+			.filter(thread -> thread.getName().startsWith("lethenon-miner"))
+			.collect(Collectors.toSet());
+	}
+
+	/**
+	 * Whether the miner threads started since the given ones have ended, within 10 seconds
+	 */
+	private static boolean minerThreadsEnd(final Set<Thread> before) throws InterruptedException
+	{
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		while (System.nanoTime() < deadline)
+		{
+			Set<Thread> started = new HashSet<>(minerThreads());
+			started.removeAll(before);
+			if (started.isEmpty())
+			{
+				return true;
+			}
+			Thread.sleep(50);
+		}
+		return false;
 	}
 
 	@Test
