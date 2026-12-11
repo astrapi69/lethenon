@@ -28,6 +28,7 @@ import static io.github.astrapi69.lethenon.transport.Networks.addressBookOf;
 import static io.github.astrapi69.lethenon.transport.Networks.await;
 import static io.github.astrapi69.lethenon.transport.Networks.leftItsHandshakeWhileTheBookWasHeld;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
+import static io.github.astrapi69.lethenon.transport.Networks.writersRunning;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -457,7 +458,8 @@ class AnonymousInboundTest
 			Node a = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10);
 			Node c = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
-			socks.route(ONION_B.host(), ONION_B.port(), b.listenAnonymously(ONION_B, 0, 1));
+			int port = b.listenAnonymously(ONION_B, 0, 1);
+			socks.route(ONION_B.host(), ONION_B.port(), port);
 
 			a.connectAll(List.of(ONION_B));
 			await("the first zone peer", () -> b.anonymousPeers().size() == 1);
@@ -467,6 +469,87 @@ class AnonymousInboundTest
 				.anyMatch(reason -> reason.contains("it has 1 connections, its limit")));
 			assertEquals(1, b.anonymousPeers().size(), "zone peers of the service");
 			assertEquals(List.of(), c.anonymousPeers(), "zone peers of the second node");
+			// a refused connection is closed at once, without a HELLO, not left to time out
+			try (Socket another = new Socket(b.anonymouslyListeningOn(), port))
+			{
+				another.setSoTimeout(10_000);
+				DataInputStream in = new DataInputStream(another.getInputStream());
+
+				assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME),
+					"closed without a HELLO");
+			}
+		}
+	}
+
+	@Test
+	@DisplayName("an onion address the route cannot reach gives its zone slot back")
+	void anOnionAddressTheRouteCannotReach_givesItsZoneSlotBack() throws IOException
+	{
+		PeerAddress unrouted = PeerAddress
+			.parse("uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.onion:18484");
+		try (Socks5Server socks = Socks5Server.start();
+			Node b = onionNode(socks, ONION_B);
+			Node a = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 1))
+		{
+			assertThrows(IOException.class, () -> a.connect(unrouted.host(), unrouted.port()),
+				"the proxy has no route to it");
+
+			a.connect(ONION_B.host(), ONION_B.port());
+
+			await(() -> "a at b through the zone's one slot; " + a.refusals(),
+				() -> a.anonymousPeers().size() == 1);
+		}
+	}
+
+	/**
+	 * A zone peer that disconnects leaves the zone's peers, and the node stops its writer with it,
+	 * as for a clearnet peer; a writer left behind would hold its thread and its peer until the
+	 * node closes
+	 */
+	@Test
+	@DisplayName("a zone peer that disconnects leaves the zone's peers, and its writer ends")
+	void aZonePeerThatDisconnects_leavesTheZone_andItsWriterEnds() throws IOException
+	{
+		try (Socks5Server socks = Socks5Server.start(); Node b = onionNode(socks, ONION_B))
+		{
+			long before = writersRunning();
+			try (Node a = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
+			{
+				a.connectAll(List.of(ONION_B));
+				await("zone peers on both ends",
+					() -> a.anonymousPeers().size() == 1 && b.anonymousPeers().size() == 1);
+			}
+
+			await(() -> "a gone from b's zone; " + b.refusals(),
+				() -> b.anonymousPeers().isEmpty());
+			await(
+				() -> "the writers ended; " + writersRunning() + " writers, " + before + " before",
+				() -> writersRunning() == before);
+		}
+	}
+
+	@Test
+	@DisplayName("a connection through the onion service whose HELLO is refused is closed")
+	void aZoneConnectionWhoseHelloIsRefused_isClosed() throws IOException
+	{
+		try (Socks5Server socks = Socks5Server.start();
+			Node b = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			int port = b.listenAnonymously(ONION_B, 0, 16);
+			try (Socket socket = new Socket(b.anonymouslyListeningOn(), port))
+			{
+				socket.setSoTimeout(10_000);
+				DataInputStream in = new DataInputStream(socket.getInputStream());
+				assertEquals(MessageType.HELLO, Frames.read(in, Frames.MAXIMUM_FRAME).type());
+
+				Frames.write(new DataOutputStream(socket.getOutputStream()), new Frame(
+					MessageType.HELLO, Hello.of(testGenesis(Bytes.of(new byte[] { 2 }))).encode()));
+
+				assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME),
+					"closed after the refusal");
+			}
+			await(() -> "the reason, among " + b.refusals(), () -> b.refusals().stream()
+				.anyMatch(reason -> reason.contains("the peer's genesis block is")));
 		}
 	}
 

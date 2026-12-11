@@ -558,3 +558,80 @@ Six stay:
   such a pause once more, which line 400 cuts back to an hour. Tried: both, the 31 tests of `PeerBookTest` pass; the
   other boundary of line 396, `counted <= failures`, fails 15 of them, so the run's survivor on that line is the
   comparison.
+
+## transport-Node-calls-and-arithmetic
+
+Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs/48683164996) (attempt 2) on
+b4065fc: 94 mutations, 70 detected (52 of them by a timeout), 20 survived, 4 without coverage, all of them in
+`Node`, which a573bd8 carries unchanged. Eighteen were gaps and have tests now:
+
+- `Node.serve`, line 561, and `Node.serveAnonymously`, line 1140, the call that ends a configured peer's failures
+  once it is connected removed: `RedialTest.aConfiguredPeerThatWasConnected_recordsItsNextFailureAgain` and
+  `aConfiguredOnionAddressThatWasConnected_recordsItsNextFailureAgain`; without the call the first failure after
+  the connection counts as a second one and is not recorded.
+- `Node.serve`, line 592, the close of a peer that disconnected removed, which left its writer waiting for the next
+  frame until the node closed: `PeerWriterTest.theWriterOfAPeerThatDisconnects_endsWithTheConnection`, which counts
+  the threads in `Peer.write` from a thread dump; the writers run on virtual threads, which
+  `Thread.getAllStackTraces()` leaves out.
+- `Node.admit`, line 678, the close of the connection a second one replaces removed, and line 680, the refusal that
+  records it removed: `DuplicateConnectionTest.aSecondConnectionTheSmallerIdentityDials_replacesTheFirst`. It reads
+  both identities first, from the HELLO a node sends on a connection, so that the first connection is always the
+  one neither end keeps.
+- `Node.shakeHands`, line 723, the refusal that names a first frame other than HELLO removed, no coverage:
+  `HandshakeTest.aFirstFrameOtherThanHello_isRefused_andNamed`. Line 731, the call that forgets a learnt address
+  which is this node removed: `PeerExchangeTest.aLearntAddressThatIsThisNode_isForgotten`. Line 747, the time limit
+  of the handshake not lifted after it: `LimitsTest.aQuietPeer_staysConnected` waited one second, now past
+  `HANDSHAKE_MILLIS`.
+- `Node.markTheFile`, line 857, and `Node.unmarkTheFile`, line 880, the refusal for a chain file that cannot be
+  marked or unmarked removed, no coverage: `ServedChainFileTest.aNodeWhoseFileCannotBeMarked_listensAllTheSame` and
+  `aNodeWhoseMarkCannotBeRemoved_saysSo`, with a directory in the place of the file, as the test of an unwritable
+  served file has it.
+- `Node.acceptAnonymously`, line 1053, the close of a connection above the onion service's limit removed, which left
+  it open without a HELLO: the test of a limit of one in `AnonymousInboundTest` now dials a third time and reads the
+  end of the stream. `Node.connectAnonymously`, line 1096, the zone slot of a dial that failed not given back:
+  `anOnionAddressTheRouteCannotReach_givesItsZoneSlotBack`. `Node.serveAnonymously`, lines 1157 and 1158, a zone
+  peer that disconnects not leaving the zone, and not closed:
+  `aZonePeerThatDisconnects_leavesTheZone_andItsWriterEnds`. Line 1161, the close of a zone connection whose HELLO
+  was refused removed: `aZoneConnectionWhoseHelloIsRefused_isClosed`.
+- `Node.discoverPeers`, line 1222, the call that switches discovery's dialling removed:
+  `PeerExchangeTest.aNodeThatStaysWithItsPeers_learnsAnAddress_andDoesNotDialIt`.
+- `Node.awaitTheAcceptingThreads`, line 1420, the deadline in the past:
+  `ClosedNodeTest.aPortThatCloses_leavesNoRefusal`, ten closes of each port, none of which records a listener still
+  accepting. Line 1439, the interrupt of the caller not restored, no coverage:
+  `ClosedNodeTest.aCallerInterruptedWhileClosing_keepsItsInterrupt`.
+
+One more is detected by a test of the part transport-Node-returns: `Node.admit`, line 673, the refusal of a second
+connection that is not kept removed, which
+`DuplicateConnectionTest.aSecondConnectionThatIsNotKept_isClosedAtBothEnds` reads.
+
+Five stay:
+
+- `Node.redial`, line 396, `VoidMethodCallMutator`: the `Thread.sleep` between two looks at the configured peers
+  removed. Equivalent in what the node does: `Redials.due` decides which peer is due, by the time it is given, and
+  the sleep only spaces the looks (`Redials.tick`, at most a second). Without it the loop asks without a pause, at
+  the cost of a core, and dials a due peer less than a tick earlier; a test that told the two apart would measure a
+  busy thread or a moment, not a behaviour. Tried: nothing beyond the run, in which every test that reaches the line
+  passed.
+- `Node.listen`, line 826, `VoidMethodCallMutator`: `setReuseAddress(true)` removed. Equivalent on Linux, where the
+  tests and the mutation runs take place: the JDK opens a server socket with SO_REUSEADDR set already (measured:
+  `new ServerSocket().getReuseAddress()` returns true on JDK 25.0.5.1, Linux). The call is for a system whose
+  default differs. `ListenAgainTest` checks what it is for, a node that listens again on its port while the last
+  connections of the port wait in TIME_WAIT (#247), and passes with the mutant on Linux for the same reason.
+- `Node.close`, line 1406, `VoidMethodCallMutator`: the call to `awaitTheAcceptingThreads` removed. Detected by
+  chance only: `ClosedNodeTest.aPortRefusesADial_rightAfterTheNodeClosed` sees it when one of its dials comes before
+  the accepting thread has run. Measured locally with the call removed: 0 of 40 dials taken on the clearnet port and
+  7 of 40 on the onion port in one run, 3 and 6 of 40 in another; in run 48683164996, none. Tried: a thread dump
+  right after close() that counts the threads in `Node.accept`. It sees the accepting thread while the node listens,
+  but with the call removed the thread has ended by the time the dump is written, so the test passed with the
+  mutant as without and was not kept.
+- `Node.close`, line 1409, `VoidMethodCallMutator`: the close of the open connections removed. Equivalent in effect:
+  every socket in `open` belongs to a connection a thread of the node's executor serves, blocked on that socket or
+  about to be, and `threads.shutdownNow()` two lines on interrupts those threads; a virtual thread interrupted in a
+  blocking operation on a socket closes the socket (JEP 444). The connections then close a moment after close()
+  returns instead of before it. Tried: the call removed, the 36 tests of `ClosedNodeTest`, `PeerWriterTest`,
+  `DuplicateConnectionTest`, `AnonymousInboundTest` and `LimitsTest` pass.
+- `Node.awaitTheAcceptingThreads`, line 1433, `VoidMethodCallMutator`: the refusal for a listener still accepting
+  after `LISTENER_CLOSE_MILLIS` removed. Not reachable: a listener ends within milliseconds of its close (the test
+  of line 1420 closes twenty listeners without that refusal), and the five seconds are a bound for a machine that
+  stalls. Tried: nothing; no test can make a JDK listener outlive its close by five seconds without changing the
+  code.
