@@ -5,6 +5,9 @@
 name: Java CI with Gradle
 
 on:
+  # throwaway: the red run of sync naming the switch to a fork with more work (RL-001),
+  # started by hand on its own branch, no pull request
+  workflow_dispatch:
   # consensus/**: an integration branch that collects one consensus break before it reaches develop
   # (#138); it is protected like develop, so its required checks have to run on it too
   push:
@@ -30,7 +33,7 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
       - name: Build
-        run: ./gradlew build
+        run: ./gradlew test --tests 'io.github.astrapi69.lethenon.cli.SyncCommandTest'
       # what the tests said, kept: the XML holds each test's standard output, which the log does not
       # show, and a rerun replaces it (#237). Always, not only on failure: a green run whose results
       # are thrown away with the job cannot be checked afterwards, and how many tests ran then has no
