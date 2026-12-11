@@ -72,8 +72,8 @@ class SyncCommandTest extends AbstractCliTest
 	}
 
 	@Test
-	@DisplayName("sync onto a fork with more work prints only how much the chain grew, not that a block of the file was replaced")
-	void sync_ontoAForkWithMoreWork_printsOnlyHowMuchTheChainGrew() throws Exception
+	@DisplayName("sync onto a fork with more work says how many of the file's blocks the fork replaced")
+	void sync_ontoAForkWithMoreWork_saysHowManyBlocksOfTheFileItReplaced() throws Exception
 	{
 		String password = aPassword();
 		String ownWallet = directory.resolve("own.wallet").toString();
@@ -103,7 +103,8 @@ class SyncCommandTest extends AbstractCliTest
 		}
 
 		assertEquals(served, new ChainFile(own).require(), "the file holds the fork");
-		assertTrue(out.contains("took 1 block(s), now at height 2"), out);
+		assertTrue(out.contains("switched to a fork with more work: 1 block(s) of the file "
+			+ "replaced by 2, now at height 2"), out);
 	}
 
 	@Test
