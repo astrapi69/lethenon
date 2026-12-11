@@ -166,9 +166,11 @@ class LimitsTest
 			int port = node.listen(0);
 			try (Socket socket = handshake(port, Hello.of(genesis)))
 			{
-				Thread.sleep(1_000);
+				// past the answer time and past the time limit of the handshake, which ends with it
+				Thread.sleep(Node.HANDSHAKE_MILLIS + 1_000L);
 
-				assertEquals(1, node.peers().size(), "still connected after three timeouts");
+				assertEquals(1, node.peers().size(),
+					"still connected after the answer time and the handshake's time");
 				node.submitBlock(longer.getLast());
 				DataInputStream in = new DataInputStream(socket.getInputStream());
 				assertEquals(MessageType.BLOCK, Frames.read(in, Frames.MAXIMUM_FRAME).type());

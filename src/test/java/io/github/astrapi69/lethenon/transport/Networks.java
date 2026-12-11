@@ -25,6 +25,10 @@
 package io.github.astrapi69.lethenon.transport;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +36,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+
+import com.sun.management.HotSpotDiagnosticMXBean;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
@@ -298,6 +304,45 @@ final class Networks
 				Thread.currentThread().interrupt();
 				throw new AssertionError("interrupted while waiting for " + what.get());
 			}
+		}
+	}
+
+	/**
+	 * How many peers' writers run in this JVM: the threads whose stack is in {@code Peer.write},
+	 * read from a thread dump. A node runs its connections on virtual threads, which
+	 * {@link Thread#getAllStackTraces()} leaves out and the dump includes. The tests of a class run
+	 * one after the other, so a test compares the count with the one it read before
+	 *
+	 * @return the number of writers
+	 */
+	static long writersRunning()
+	{
+		try
+		{
+			Path dump = Files.createTempFile("threads", ".json");
+			Files.delete(dump);
+			try
+			{
+				ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class)
+					.dumpThreads(dump.toString(), HotSpotDiagnosticMXBean.ThreadDumpFormat.JSON);
+				String threads = Files.readString(dump);
+				String writer = Peer.class.getName() + ".write(";
+				long count = 0;
+				for (int at = threads.indexOf(writer); at >= 0; at = threads.indexOf(writer,
+					at + writer.length()))
+				{
+					count++;
+				}
+				return count;
+			}
+			finally
+			{
+				Files.deleteIfExists(dump);
+			}
+		}
+		catch (IOException unreadable)
+		{
+			throw new UncheckedIOException(unreadable);
 		}
 	}
 

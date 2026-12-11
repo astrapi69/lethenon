@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -254,6 +256,56 @@ class ServedChainFileTest
 			assertTrue(mark.isRunning());
 		}
 		assertEquals(Optional.empty(), file.servedBy());
+	}
+
+	/**
+	 * A mark that cannot be written is a refusal and no more: the node listens all the same (#299)
+	 */
+	@Test
+	@DisplayName("a node whose file cannot be marked listens all the same, and the refusal says why")
+	void aNodeWhoseFileCannotBeMarked_listensAllTheSame() throws IOException
+	{
+		ChainFile file = servedFile(List.of());
+		try (Node node = Node.serving(file))
+		{
+			Path served = directory.resolve("chain.lethenon");
+			Files.delete(served);
+			Files.createDirectory(served);
+
+			int port = node.listen(0);
+
+			assertEquals(1, node.refusals().size(), node.refusals().toString());
+			assertTrue(
+				node.refusals().getFirst()
+					.startsWith("the chain file could not be marked as served by this node: "),
+				node.refusals().getFirst());
+			try (Socket dial = new Socket(InetAddress.getLoopbackAddress(), port))
+			{
+				assertTrue(dial.isConnected(), "the port takes a dial");
+			}
+		}
+	}
+
+	@Test
+	@DisplayName("a node whose mark cannot be removed when it closes says so in a refusal")
+	void aNodeWhoseMarkCannotBeRemoved_saysSo() throws IOException
+	{
+		ChainFile file = servedFile(List.of());
+		Node node = Node.serving(file);
+		try (node)
+		{
+			node.listen(0);
+			assertTrue(file.servedBy().isPresent(), "marked once it listens");
+			Path served = directory.resolve("chain.lethenon");
+			Files.delete(served);
+			Files.createDirectory(served);
+		}
+
+		assertEquals(1, node.refusals().size(), node.refusals().toString());
+		assertTrue(
+			node.refusals().getFirst()
+				.startsWith("the mark of this node could not be removed from the chain file: "),
+			node.refusals().getFirst());
 	}
 
 	@Test
