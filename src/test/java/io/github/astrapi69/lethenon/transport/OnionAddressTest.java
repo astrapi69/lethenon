@@ -58,20 +58,26 @@ class OnionAddressTest
 		assertFalse(PeerAddress.parse("onion.example.org:18480").isOnion());
 	}
 
+	/**
+	 * The refusal names the 56 characters a v3 address has and counts the ones the name has before
+	 * the suffix
+	 */
 	@ParameterizedTest(name = "{1}")
-	@CsvSource({ "lethenonlethenon.onion, a v2 address of 16 characters",
-			"lethenonlethenonlethenonlethenonlethenonlethenonlethenn.onion, 55 characters",
-			"lethenonlethenonlethenonlethenonlethenonlethenonlethenonl.onion, 57 characters",
-			"lethenonlethenonlethenonlethenonlethenonlethenonlethen01.onion, digits outside base32",
-			"lethenon-ethenonlethenonlethenonlethenonlethenonlethenon.onion, a hyphen",
-			".onion, nothing before the suffix" })
+	@CsvSource({ "lethenonlethenon.onion, a v2 address of 16 characters, 16",
+			"lethenonlethenonlethenonlethenonlethenonlethenonlethenn.onion, 55 characters, 55",
+			"lethenonlethenonlethenonlethenonlethenonlethenonlethenonl.onion, 57 characters, 57",
+			"lethenonlethenonlethenonlethenonlethenonlethenonlethen01.onion, digits outside base32, 56",
+			"lethenon-ethenonlethenonlethenonlethenonlethenonlethenon.onion, a hyphen, 56",
+			".onion, nothing before the suffix, 0" })
 	@DisplayName("a name that ends in .onion and is not a v3 address is refused")
-	void aNameThatIsNotAV3OnionAddress_isRefused(final String host, final String why)
+	void aNameThatIsNotAV3OnionAddress_isRefused(final String host, final String why,
+		final int characters)
 	{
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 			() -> new PeerAddress(host, 18480));
 
-		assertTrue(refused.getMessage().contains("56"), refused.getMessage());
+		assertEquals("an onion address has 56 base32 characters before '.onion' (Tor's version 3), "
+			+ "and '" + host + "' has " + characters, refused.getMessage());
 	}
 
 	@Test
