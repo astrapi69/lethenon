@@ -481,13 +481,13 @@ b4065fc: 164 mutations, 139 detected (31 of them by a timeout), 20 survived, 5 w
   full queue gives, which names the peer by the address it listens on where that is known and by the remote end of
   its socket otherwise.
 - `PeerAddress`, line 62, a bound of the port moved: `PeerAddressTest` takes ports 1 and 65535 and refuses 0 and 65536
-  with the message, so either bound moved fails it. Line 70, the count in the refusal of an onion name, the subtraction becoming an addition:
-  `OnionAddressTest.aNameThatIsNotAV3OnionAddress_isRefused` compares the whole message now, with the count of each
-  case; before it looked for "56" only. Line 86, `colon <= 0` becoming `colon < 0`, which let ":18484" through to
-  the constructor's "a peer needs a host": `PeerAddressTest.aTextThatIsNotHostAndPort_isRefused_andNamed`. Line 136,
-  each of the two conditions on the brackets negated: `LocalAddressesTest` gains `[fe80::1%eth0]`, which is local
-  only when the brackets come off before the scope is cut; `InetAddress.ofLiteral` takes brackets itself, so
-  `[::1]` did not tell the difference.
+  with the message, so either bound moved fails it. Line 70, the count in the refusal of an onion name, the
+  subtraction becoming an addition: `OnionAddressTest.aNameThatIsNotAV3OnionAddress_isRefused` compares the whole
+  message now, with the count of each case; before it looked for "56" only. Line 86, `colon <= 0` becoming
+  `colon < 0`, which let ":18484" through to the constructor's "a peer needs a host":
+  `PeerAddressTest.aTextThatIsNotHostAndPort_isRefused_andNamed`. Line 136, each of the two conditions on the
+  brackets negated: `LocalAddressesTest` gains `[fe80::1%eth0]`, which is local only when the brackets come off
+  before the scope is cut; `InetAddress.ofLiteral` takes brackets itself, so `[::1]` did not tell the difference.
 - `PeerBook.confirmed`, line 209, and `PeerBook.heard`, line 225, the call to `trim` removed, and `PeerBook.trim`,
   line 442 (the boundary, and a condition negated without coverage), line 445 (the removal, no coverage) and line
   446 (both conditions negated, no coverage): `PeerBookTest.confirmedAddresses_areHeldUpToTheirLimit`,
