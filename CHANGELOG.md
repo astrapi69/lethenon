@@ -4,6 +4,12 @@
 Unreleased
 -------------
 
+- CHANGED BEHAVIOUR: `lethenon sync` says when it switched to a fork with more work, and how many of
+  the file's blocks the fork replaced: "switched to a fork with more work: 1 block(s) of the file
+  replaced by 2, now at height 2" where it printed "took 1 block(s), now at height 2", as if the
+  chain had only grown. `Sync.Synced` has a fourth component, `replaced()`, the file's blocks after
+  the last one the file and the new chain share, 0 when the chain only grew or stayed; the fork
+  brought `replaced() + taken()` blocks. A program that builds a `Synced` itself passes it as well
 - `Amount.parse` is deprecated and goes in a later version. Nothing calls it, neither this library
   nor mystic-crypt-ui's plugin: a program that keeps an amount keeps its lethe (`Amount.lethe()`,
   `Amount.ofLethe`), and `Amount.parseLeth` reads a typed amount and also what `toString()` writes,

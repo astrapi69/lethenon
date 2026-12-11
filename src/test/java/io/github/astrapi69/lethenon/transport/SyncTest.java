@@ -135,6 +135,7 @@ class SyncTest
 			assertEquals(ahead, file.require());
 			assertEquals(0L, synced.blocksBefore());
 			assertEquals(ahead.size(), synced.blocksAfter());
+			assertEquals(0L, synced.replaced(), "an empty file has no block to replace");
 			assertEquals(Chain.TEST_IDENTIFIER, synced.chainIdentifier());
 		}
 	}
@@ -152,6 +153,7 @@ class SyncTest
 			assertEquals(ahead, file.require());
 			assertEquals(genesis.size(), synced.blocksBefore());
 			assertEquals(ahead.size(), synced.blocksAfter());
+			assertEquals(0L, synced.replaced(), "the file's chain only grew");
 		}
 	}
 
@@ -168,6 +170,7 @@ class SyncTest
 
 			assertArrayEquals(before, Files.readAllBytes(path));
 			assertEquals(synced.blocksBefore(), synced.blocksAfter());
+			assertEquals(0L, synced.replaced(), "the file's chain stayed as it was");
 		}
 	}
 
@@ -191,6 +194,8 @@ class SyncTest
 			assertEquals(fast, file.require(), "the file holds the fork the sync ended on");
 			assertEquals(slow.size(), synced.blocksBefore());
 			assertEquals(fast.size(), synced.blocksAfter(), "the sync ended on the fork");
+			assertEquals(slow.size() - genesis.size(), synced.replaced(),
+				"the fork replaced every block of the file after the two it shares with it");
 		}
 	}
 
