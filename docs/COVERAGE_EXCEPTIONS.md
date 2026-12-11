@@ -165,19 +165,18 @@ tests now:
   handshake time, and line 88, the removed `close` when the HELLO does not come) and
   `ClientTest.aClosedClient_closesItsConnection` for `Client.close` (line 131).
 
-One stays:
+The tenth stayed in that run and has a test since, by the maintainer's decision of 2026-12-11 that a call of a
+method with callers is pinned by a test rather than listed:
 
-- `Bootstrap.genesisFrom`, line 107, `VoidMethodCallMutator`: the call to `Client.closeInOrder` removed. Equivalent
-  for every peer that keeps the protocol. `closeInOrder` closes the client's direction and reads until the peer
-  closes the other (lines 112 to 125 of `Client`), so that a node has handled everything that was sent. Here the one
-  request the bootstrap sends (line 105) has been answered and the answer checked (line 106) before line 107, and
-  without the call the `try` with resources (line 92) closes the socket at once. A node records nothing when the
-  connection of a peer past its handshake ends with an `IOException` that is neither a `ProtocolViolation` nor a
-  timeout (`Node.recordTheEnd`, lines 629 to 645). The two differ only for a peer that, after its answer, sends a
-  frame `Frames.read` refuses (a length outside 1 to the maximum, line 89) or never closes its side: with the call,
-  `genesisFrom` refuses a block it has checked already; without it, the block is taken. No test pins that refusal, since it is not what the bootstrap is for:
-  the block was checked against the HELLO and verified before. Tried: `BootstrapTest` passes with the mutant in
-  place.
+- `Bootstrap.genesisFrom`, line 107, `VoidMethodCallMutator`: the call to `Client.closeInOrder` removed.
+  `closeInOrder` closes the client's direction and reads until the peer closes the other (lines 112 to 125 of
+  `Client`). Without the call the `try` with resources (line 92) closes the socket once the answer is checked, and
+  what the peer sends after that fails. `BootstrapTest.theBootstrap_readsWhatAPeerStillSends_andEndsOnceThePeerHasClosed`
+  takes a peer that relays a block after it has seen the bootstrap's direction end, and asserts that the block goes
+  out and that `genesisFrom` returns only once the peer is closing its side. The entry here called the mutant
+  equivalent, because what `genesisFrom` returns is the same either way; what the peer sees is not. Tried: the call
+  removed, the test fails in three runs out of three, the peer's relayed block with `java.net.SocketException:
+  Broken pipe`.
 
 ## transport-R-S-T-W
 
