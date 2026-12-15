@@ -14,12 +14,25 @@
 # file, the PIT settings, the parts or the script that adds them up), so that such a change shows
 # the floor on its own head. A pull request that changes sources or tests does not start it.
 #
-# A red run on develop is fixed before anything else: a part that is red, a part without a report
-# and a score below the floor all turn the job "floor" red.
+# The last job also writes the reports of the parts as one mutations.xml, and the mutation ratchet
+# (astrapi69/mutation-ratchet) holds that file to mutation-baseline.txt: every mutant that file lists
+# as detected has to stay detected (strictness lenient: a mutant that is gone or new fails nothing,
+# it is only said). The accepted state is a pull request's diff of the file. To write it, or to
+# accept a new one, start this workflow by hand with ratchet-mode update and take the file from the
+# artifact mutation-baseline of that run; so does a run whose check found a difference.
+#
+# A red run on develop is fixed before anything else: a part that is red, a part without a report,
+# a score below the floor and a mutant that is no longer detected all turn the job "floor" red.
 name: Mutation testing
 
 on:
   workflow_dispatch:
+    inputs:
+      ratchet-mode:
+        description: 'check compares the detected mutants with mutation-baseline.txt; update writes the file, to the artifact mutation-baseline'
+        type: choice
+        options: [ check, update ]
+        default: check
   schedule:
     - cron: '41 2 * * 1'
   pull_request:
@@ -166,7 +179,18 @@ jobs:
         run: |
           mkdir -p reports
           code=0
-          python3 -I scripts/pit_floor.py floor gradle/mutation-parts.json reports > floor.txt || code=$?
+          python3 -I scripts/pit_floor.py floor gradle/mutation-parts.json reports merged/mutations.xml > floor.txt || code=$?
           cat floor.txt
           { echo '```'; cat floor.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
+      # Only when the parts were added up without a problem: the file is then complete. A run of the
+      # schedule or of a pull request has no input, so it checks.
+      - name: The mutation ratchet on the merged report
+        if: ${{ !cancelled() && hashFiles('merged/mutations.xml') != '' }}
+        uses: astrapi69/mutation-ratchet@3268438a9fc32d1a34a9ac7cbfd99b8d57f298d6 # v1.2.1
+        with:
+          report: merged/mutations.xml
+          baseline: mutation-baseline.txt
+          mode: ${{ inputs.ratchet-mode || 'check' }}
+          strictness: lenient
+          artifact-name: mutation-baseline
