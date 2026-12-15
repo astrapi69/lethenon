@@ -10,13 +10,17 @@ mutators, the parts and the floor, and this script is what reads that file:
     pit_floor.py parts <parts file> <main sources>
         checks that every class is mutated by every mutator exactly once: it is named by one part,
         or by parts that name the same classes and split the mutators between them
-    pit_floor.py floor <parts file> <reports>
+    pit_floor.py floor <parts file> <reports> [<merged mutations.xml>]
         adds up the mutations.xml under <reports>/pit-<part> of every part, lists every mutation
-        that was not detected, by part, class and line, and holds the sum to the floor
+        that was not detected, by part, class and line, and holds the sum to the floor; with the
+        third argument it also writes the mutation elements of every part, in the order of the
+        parts and unchanged, as one mutations.xml, for the mutation ratchet
 
 A check that cannot check is red: a part without a report, a report without a mutation, a class
 no part names and a parts file that cannot be read end with exit code 1, as a score below the
-floor does. The script only reads; it writes no file.
+floor does. The script writes one file and only when it is asked to: the merged mutations.xml, and
+only when no part has a problem, since a file without a part would read to the ratchet as that
+part's deleted mutants.
 """
 
 import fnmatch
@@ -150,7 +154,9 @@ def count_report(part, report):
     foreign = set()
     unsaid = 0
     missed = []
+    elements = []
     for mutation in ET.parse(report).getroot().iter("mutation"):
+        elements.append(mutation)
         status = mutation.get("status")
         if mutation.get("detected") == "false":
             missed.append(not_detected(part, mutation))
@@ -168,15 +174,30 @@ def count_report(part, report):
         problems.append(f"{part['name']}: {unsaid} mutations do not say whether they were detected")
     if counts["mutations"] == 0:
         problems.append(f"{part['name']}: its report holds no mutation")
-    return counts, problems, [text for _, _, text in sorted(missed)]
+    return counts, problems, [text for _, _, text in sorted(missed)], elements
 
 
-def floor(parts_file, reports):
+def write_merged(path, mutations, parts):
+    """The mutation elements of every part, in the order of the parts, as one mutations.xml: what
+    the mutation ratchet reads (it takes the mutation elements and their children, nothing else)"""
+    root = ET.Element("mutations")
+    root.text = "\n"
+    for mutation in mutations:
+        mutation.tail = "\n"
+        root.append(mutation)
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(root).write(target, encoding="UTF-8", xml_declaration=True)
+    print(f"merged: {len(mutations)} mutations of {parts} parts written to {path}")
+
+
+def floor(parts_file, reports, merged=None):
     wanted, _, parts = read_parts(parts_file)
     total = {"mutations": 0, "detected": 0, "survived": 0, "no coverage": 0, "timed out": 0}
     problems = []
     notes = []
     missed = []
+    merged_mutations = []
     print(f"{'part':<40}{'mutations':>10}{'detected':>10}{'survived':>10}{'no coverage':>13}{'timed out':>11}")
     for part in parts:
         directory = Path(reports) / ("pit-" + part["name"])
@@ -186,12 +207,13 @@ def floor(parts_file, reports):
                             f"{'mutations.xml' if not found else 'files mutations.xml'} under {directory}")
             continue
         try:
-            counts, wrong, not_detected_here = count_report(part, found[0])
+            counts, wrong, not_detected_here, elements = count_report(part, found[0])
         except ET.ParseError as broken:
             problems.append(f"{part['name']}: {found[0]} cannot be read: {broken}")
             continue
         problems.extend(wrong)
         missed.extend(not_detected_here)
+        merged_mutations.extend(elements)
         for second_try in sorted(directory.rglob("second-try.txt")):
             tests = ", ".join(second_try.read_text(encoding="utf-8").split())
             notes.append(f"{part['name']}: second try, the run before any mutation was red in {tests}")
@@ -208,6 +230,8 @@ def floor(parts_file, reports):
         print(line)
     for line in notes + problems:
         print(line)
+    if merged and not problems:
+        write_merged(merged, merged_mutations, len(parts))
     ending, met = last_line(total, wanted, len(problems))
     print(ending)
     return 0 if met else 1
@@ -235,8 +259,9 @@ def last_line(total, wanted, problems):
 
 
 def main(arguments):
-    commands = {"matrix": (matrix, 1), "parts": (check_parts, 2), "floor": (floor, 2)}
-    if not arguments or arguments[0] not in commands or len(arguments) - 1 != commands[arguments[0]][1]:
+    commands = {"matrix": (matrix, 1, 1), "parts": (check_parts, 2, 2), "floor": (floor, 2, 3)}
+    if (not arguments or arguments[0] not in commands
+            or not commands[arguments[0]][1] <= len(arguments) - 1 <= commands[arguments[0]][2]):
         print(USAGE, file=sys.stderr)
         return 2
     try:
