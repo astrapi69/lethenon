@@ -10,6 +10,25 @@ not detected, by part, class and line, in its log and its summary (#355). The pa
 `gradle/mutation-parts.json`. They are worked through one pull request each, the part with the fewest mutants not
 detected first (#327, step 4); a part that has no section here is not worked through yet.
 
+## The mutation ratchet
+
+The floor says how many mutants are detected, not which. The ratchet of
+[mutation-ratchet](https://github.com/astrapi69/mutation-ratchet) (the action, pinned to the commit of v1.2.1 in
+`.github/workflows/mutation.yml`) keeps the detected mutants themselves in `mutation-baseline.txt` at the root of the
+repository, one line per mutant, one file for all parts. The job `floor` writes the `mutations.xml` of every part
+merged into one file (`pit_floor.py floor <parts> <reports> merged/mutations.xml`, only when no part has a problem),
+and the ratchet checks that file after the floor. The floor of 85 % stays as it is; the ratchet is a second check.
+
+The strictness is lenient (decided by the maintainer on 2026-12-15): the job turns red only when a mutant the file
+lists as detected is no longer detected. A mutant that is gone from the report (its code was deleted or renamed) or
+that is new and detected is printed as information and fails nothing, so the file can be behind the code.
+
+To accept a state (the first file, a deleted test class, new code with tests): start the workflow by hand with the
+input `ratchet-mode` set to `update` (on the branch of the change), download the artifact `mutation-baseline` of that
+run into a new empty directory, and commit the file as `mutation-baseline.txt`. The new lines stand in the pull
+request's diff, so every accepted change is reviewed. A run whose check found a regression uploads the same file as
+the run would write it, which accepts the regression: do that only on purpose. Nobody runs PIT on a machine for it.
+
 ## root-Ca-Co
 
 Measured in run [48528828850](https://github.com/astrapi69/lethenon/actions/runs/48528828850) on 849e6fc6: 89

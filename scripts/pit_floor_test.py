@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "pit_floor.py"
@@ -349,6 +350,90 @@ class PartsTest(Workspace):
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn("upper: p.Q* names no class", result.stdout)
         self.assertNotIn("more than one part", result.stdout)
+
+
+class MergeTest(Workspace):
+    """The reports of the parts written as one mutations.xml, which the mutation ratchet reads (the
+    floor keeps its own counts: the file is a second result of the same pass over the reports)"""
+
+    def merged_file(self):
+        return self.root / "merged" / "mutations.xml"
+
+    def mutations_of(self, path):
+        return [ET.tostring(element, encoding="unicode") for element in ET.parse(path).getroot().iter("mutation")]
+
+    def test_every_mutation_of_every_part_is_in_the_file_once_and_unchanged(self):
+        self.two_parts()
+        alpha = [mutation("p.Alpha", "KILLED", line=3), mutation("p.Alpha", "SURVIVED", line=4, method="other"),
+                 mutation("p.Alpha$Inner", "TIMED_OUT", line=9, description="a &lt;b&gt; &amp; c")]
+        beta = [mutation("p.Beta", "NO_COVERAGE", line=1), mutation("p.Beta", "KILLED", line=1, method="other")]
+        self.write_mutations("alpha", alpha)
+        self.write_mutations("beta", beta)
+
+        result = run("floor", self.parts_file, self.reports, self.merged_file())
+
+        self.assertEqual(1, result.returncode, "the sum is 3 of 5, below the floor: " + result.stdout)
+        expected = (self.mutations_of(self.reports / "pit-alpha" / "mutations.xml")
+                    + self.mutations_of(self.reports / "pit-beta" / "mutations.xml"))
+        self.assertEqual(5, len(expected))
+        self.assertEqual(expected, self.mutations_of(self.merged_file()),
+                         "the elements of the parts in the order of the parts, every attribute and child as it was")
+        self.assertEqual("mutations", ET.parse(self.merged_file()).getroot().tag)
+
+    def test_parts_of_the_same_classes_with_other_mutators_are_all_kept(self):
+        self.write_parts([{"name": "node-math", "targets": ["p.Node*"], "mutators": ["MATH"]},
+                          {"name": "node-calls", "targets": ["p.Node*"], "mutators": ["VOID_METHOD_CALLS"]}])
+        calls = "org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator"
+        self.write_mutations("node-math", [mutation("p.Node", "KILLED", line=5)])
+        self.write_mutations("node-calls", [mutation("p.Node", "KILLED", line=5, mutator=calls)])
+
+        result = run("floor", self.parts_file, self.reports, self.merged_file())
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        merged = self.mutations_of(self.merged_file())
+        self.assertEqual(2, len(merged))
+        self.assertEqual(1, sum("MathMutator" in text for text in merged))
+        self.assertEqual(1, sum("VoidMethodCallMutator" in text for text in merged))
+
+    def test_a_part_without_a_report_is_still_red_and_no_file_is_written(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+
+        result = run("floor", self.parts_file, self.reports, self.merged_file())
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("beta: no mutations.xml", result.stdout)
+        self.assertFalse(self.merged_file().exists(), "a file without a part would read as deleted mutants")
+
+    def test_a_report_with_a_problem_leaves_no_file(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Alpha")
+
+        result = run("floor", self.parts_file, self.reports, self.merged_file())
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertFalse(self.merged_file().exists())
+
+    def test_without_a_third_argument_no_file_is_written(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Beta")
+
+        result = run("floor", self.parts_file, self.reports)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertFalse(self.merged_file().exists())
+
+    def test_the_file_says_where_it_went(self):
+        self.two_parts()
+        self.write_report("alpha", ["KILLED"] * 10)
+        self.write_report("beta", ["KILLED"] * 10, mutated_class="p.Beta")
+
+        result = run("floor", self.parts_file, self.reports, self.merged_file())
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn(f"merged: 20 mutations of 2 parts written to {self.merged_file()}", result.stdout)
 
 
 class MatrixTest(Workspace):
