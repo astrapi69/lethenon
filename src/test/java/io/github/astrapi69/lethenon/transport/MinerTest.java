@@ -154,11 +154,13 @@ class MinerTest
 	/**
 	 * The miner thread is held at its first look at the chain, by the monitor of the node's chain
 	 * that this test owns, so it is alive and blocked when close() starts joining it: the join
-	 * throws at once, and close() has to put the interrupt back. The test above leaves it to the
-	 * scheduler whether the miner thread has ended by then, and Thread.join(Duration) of a thread
-	 * that has ended does not throw (JDK 25, java.lang.Thread#join(Duration): it returns when the
-	 * thread is not alive), so the interrupt was never taken there and the mutant that removes the
-	 * re-interrupt survived in some runs (#384)
+	 * throws at once, and close() has to put the interrupt back. The test waits until the thread is
+	 * BLOCKED, since one closed before it had run its first look passed with the mutant in it
+	 * (measured on a hand-made mutant, run 50059236757 against 50060845441). The test above leaves
+	 * it to the scheduler whether the miner thread has ended by then, and Thread.join(Duration) of
+	 * a thread that has ended does not throw (JDK 25, java.lang.Thread#join(Duration): it returns
+	 * when the thread is not alive), so the interrupt was never taken there and the mutant that
+	 * removes the re-interrupt survived in some runs (#384)
 	 */
 	@Test
 	@DisplayName("closing a miner that is still running, on an interrupted thread, keeps the interrupt")
@@ -170,6 +172,7 @@ class MinerTest
 			synchronized (chainOf(mining))
 			{
 				miner = Miner.start(mining, MINER, "a pun");
+				awaitBlocked(minerThreadOf(miner));
 				Thread.currentThread().interrupt();
 				miner.close();
 
@@ -177,6 +180,20 @@ class MinerTest
 			}
 			miner.close();
 		}
+	}
+
+	private static Thread minerThreadOf(final Miner miner) throws ReflectiveOperationException
+	{
+		java.lang.reflect.Field thread = Miner.class.getDeclaredField("thread");
+		thread.setAccessible(true);
+		return (Thread)thread.get(miner);
+	}
+
+	/** Waits until the thread waits for a monitor, which is where the test holds the miner */
+	private static void awaitBlocked(final Thread thread)
+	{
+		await("the miner thread blocked on the chain",
+			() -> thread.getState() == Thread.State.BLOCKED);
 	}
 
 	/** The monitor that the node's chain methods take, which holds a thread that reads the chain */
