@@ -29,16 +29,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import com.sun.management.HotSpotDiagnosticMXBean;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
@@ -57,6 +64,16 @@ class ClosedNodeTest
 	private static final int DIALS = 40;
 
 	private static final int CLOSES = 10;
+
+	private static final long PARKED_WITHIN_MILLIS = 20_000L;
+
+	/**
+	 * An accepting thread of a node that is blocked in accept(), as the JSON thread dump shows it:
+	 * a stack with the JDK's accept above Node.accept or Node.acceptAnonymously
+	 */
+	private static final Pattern PARKED_IN_ACCEPT = Pattern
+		.compile("\"stack\"\\s*:\\s*\\[[^\\]]*NioSocketImpl\\.accept[^\\]]*"
+			+ "transport\\.Node\\.accept(?:Anonymously)?\\(");
 
 	private static final PeerAddress ONION = PeerAddress
 		.parse("cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.onion:18484");
@@ -89,11 +106,15 @@ class ClosedNodeTest
 	/**
 	 * Of {@value #DIALS} nodes closed one after the other, no dial right after close() reaches the
 	 * port: close() waits until the accepting threads have ended. Before, at least one did; on
-	 * develop ed2ac66, 139 of 200 without load and 64 of 200 with every core busy
+	 * develop ed2ac66, 139 of 200 without load and 64 of 200 with every core busy. The accepting
+	 * thread is blocked in accept() when close() starts, which the test waits for in a thread dump
+	 * and no longer for a few milliseconds: a thread that had not reached accept() yet leaves
+	 * nothing for ServerSocket.close() to finish on it, and a run of the mutation test in which
+	 * that happened for every node did not see the missing wait (#384)
 	 */
 	@ParameterizedTest(name = "{0} refuses a dial right after the node closed")
 	@MethodSource("ports")
-	void aPortRefusesADial_rightAfterTheNodeClosed(final Port port)
+	void aPortRefusesADial_rightAfterTheNodeClosed(final Port port, @TempDir final Path dumps)
 		throws IOException, InterruptedException
 	{
 		int taken = 0;
@@ -101,8 +122,7 @@ class ClosedNodeTest
 		{
 			Node node = Node.on(genesis);
 			int listening = port.listener().listen(node);
-			// the accepting thread reaches accept(), as a node's that has been running has
-			Thread.sleep(5);
+			awaitAcceptBlocked(dumps.resolve("dump-" + dial + ".json"));
 			node.close();
 			if (taken(listening))
 			{
@@ -156,6 +176,32 @@ class ClosedNodeTest
 				assertTrue(Thread.interrupted(), "interrupted after close " + closing);
 			}
 		}
+	}
+
+	/**
+	 * Waits until a thread of this JVM is blocked in accept() on a node's listener, read from the
+	 * thread dump in JSON format that HotSpotDiagnosticMXBean.dumpThreads writes (JDK 21 and later,
+	 * module jdk.management), which lists virtual threads with their stacks, unlike
+	 * Thread.getAllStackTraces()
+	 */
+	private static void awaitAcceptBlocked(final Path dump) throws IOException, InterruptedException
+	{
+		HotSpotDiagnosticMXBean diagnostics = ManagementFactory
+			.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
+		long deadline = System.nanoTime() + PARKED_WITHIN_MILLIS * 1_000_000L;
+		do
+		{
+			Files.deleteIfExists(dump);
+			diagnostics.dumpThreads(dump.toString(), HotSpotDiagnosticMXBean.ThreadDumpFormat.JSON);
+			if (PARKED_IN_ACCEPT.matcher(Files.readString(dump)).find())
+			{
+				return;
+			}
+			Thread.sleep(2);
+		}
+		while (System.nanoTime() < deadline);
+		throw new AssertionError(
+			"no thread of a node blocked in accept() within " + PARKED_WITHIN_MILLIS + " ms");
 	}
 
 	/**
