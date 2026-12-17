@@ -151,6 +151,42 @@ class MinerTest
 		}
 	}
 
+	/**
+	 * The miner thread is held at its first look at the chain, by the monitor of the node's chain
+	 * that this test owns, so it is alive and blocked when close() starts joining it: the join
+	 * throws at once, and close() has to put the interrupt back. The test above leaves it to the
+	 * scheduler whether the miner thread has ended by then, and Thread.join(Duration) of a thread
+	 * that has ended does not throw (JDK 25, java.lang.Thread#join(Duration): it returns when the
+	 * thread is not alive), so the interrupt was never taken there and the mutant that removes the
+	 * re-interrupt survived in some runs (#384)
+	 */
+	@Test
+	@DisplayName("closing a miner that is still running, on an interrupted thread, keeps the interrupt")
+	void closingARunningMiner_onAnInterruptedThread_keepsTheInterrupt() throws Exception
+	{
+		try (Node mining = Node.on(genesis))
+		{
+			Miner miner;
+			synchronized (chainOf(mining))
+			{
+				miner = Miner.start(mining, MINER, "a pun");
+				Thread.currentThread().interrupt();
+				miner.close();
+
+				assertTrue(Thread.interrupted(), "the interrupt is still set, and cleared here");
+			}
+			miner.close();
+		}
+	}
+
+	/** The monitor that the node's chain methods take, which holds a thread that reads the chain */
+	private static Object chainOf(final Node node) throws ReflectiveOperationException
+	{
+		java.lang.reflect.Field local = Node.class.getDeclaredField("local");
+		local.setAccessible(true);
+		return local.get(node);
+	}
+
 	@Test
 	@DisplayName("a closed miner leaves none of its mining threads running")
 	void aClosedMiner_leavesNoMiningThreadRunning() throws IOException, InterruptedException
