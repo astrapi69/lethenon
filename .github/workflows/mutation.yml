@@ -187,7 +187,7 @@ jobs:
       # schedule or of a pull request has no input, so it checks.
       - name: The mutation ratchet on the merged report
         if: ${{ !cancelled() && hashFiles('merged/mutations.xml') != '' }}
-        uses: astrapi69/mutation-ratchet@3268438a9fc32d1a34a9ac7cbfd99b8d57f298d6 # v1.2.1
+        uses: astrapi69/mutation-ratchet@73b13e8e7999ef593ebf4256f7496010f63b0521 # v1.3.0
         with:
           report: merged/mutations.xml
           baseline: mutation-baseline.txt
