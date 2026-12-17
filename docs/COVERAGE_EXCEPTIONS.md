@@ -13,7 +13,7 @@ detected first (#327, step 4); a part that has no section here is not worked thr
 ## The mutation ratchet
 
 The floor says how many mutants are detected, not which. The ratchet of
-[mutation-ratchet](https://github.com/astrapi69/mutation-ratchet) (the action, pinned to the commit of v1.2.1 in
+[mutation-ratchet](https://github.com/astrapi69/mutation-ratchet) (the action, pinned to the commit of v1.3.0 in
 `.github/workflows/mutation.yml`) keeps the detected mutants themselves in `mutation-baseline.txt` at the root of the
 repository, one line per mutant, one file for all parts. The job `floor` writes the `mutations.xml` of every part
 merged into one file (`pit_floor.py floor <parts> <reports> merged/mutations.xml`, only when no part has a problem),
