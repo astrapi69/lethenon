@@ -26,6 +26,7 @@ package io.github.astrapi69.lethenon.transport;
 
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -37,7 +38,11 @@ import java.net.Socket;
 import java.net.SocketException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -49,6 +54,7 @@ import com.sun.management.HotSpotDiagnosticMXBean;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
+import jdk.management.VirtualThreadSchedulerMXBean;
 
 /**
  * What a node's ports do once {@link Node#close()} has returned (#325). A listener whose accept
@@ -66,6 +72,9 @@ class ClosedNodeTest
 	private static final int CLOSES = 10;
 
 	private static final long PARKED_WITHIN_MILLIS = 20_000L;
+
+	/** Long for a close() that does not wait, and well below the five seconds close() waits */
+	private static final long RETURNS_WITHIN_MILLIS = 1_000L;
 
 	/**
 	 * An accepting thread of a node that is blocked in accept(), as the JSON thread dump shows it:
@@ -130,6 +139,40 @@ class ClosedNodeTest
 			}
 		}
 		assertEquals(0, taken, "dials of " + DIALS + " taken right after close()");
+	}
+
+	/**
+	 * close() does not return while an accepting thread still has to end, whatever the scheduler
+	 * does: the test holds every carrier thread of the virtual threads, so the accepting thread
+	 * cannot end before the test lets go of them. The dial of the test above only sees a missing
+	 * wait when it comes before the accepting thread has ended, and a run of the mutation test in
+	 * which no dial did saw nothing (#384)
+	 */
+	@ParameterizedTest(name = "closing {0} waits for its accepting thread")
+	@MethodSource("ports")
+	void closeDoesNotReturn_whileAnAcceptingThreadCannotEnd(final Port port,
+		@TempDir final Path dumps) throws IOException, InterruptedException
+	{
+		Node node = Node.on(genesis);
+		int listening = port.listener().listen(node);
+		awaitAcceptBlocked(dumps.resolve("dump.json"));
+		AtomicBoolean released = new AtomicBoolean();
+		Thread closing = Thread.ofPlatform().unstarted(node::close);
+		boolean returned;
+		try
+		{
+			holdEveryCarrier(released);
+			closing.start();
+			returned = closing.join(Duration.ofMillis(RETURNS_WITHIN_MILLIS));
+		}
+		finally
+		{
+			released.set(true);
+		}
+		closing.join();
+		assertFalse(returned, "close() returned before the accepting thread had ended");
+		assertFalse(taken(listening), "a dial was taken after close()");
+		assertEquals(List.of(), node.refusals());
 	}
 
 	/**
@@ -202,6 +245,30 @@ class ClosedNodeTest
 		while (System.nanoTime() < deadline);
 		throw new AssertionError(
 			"no thread of a node blocked in accept() within " + PARKED_WITHIN_MILLIS + " ms");
+	}
+
+	/**
+	 * Occupies every carrier thread of the virtual threads until {@code released} is set: a virtual
+	 * thread is not preempted, so one that spins keeps its carrier, and no other virtual thread
+	 * runs
+	 */
+	private static void holdEveryCarrier(final AtomicBoolean released) throws InterruptedException
+	{
+		int carriers = ManagementFactory.getPlatformMXBean(VirtualThreadSchedulerMXBean.class)
+			.getParallelism();
+		CountDownLatch held = new CountDownLatch(carriers);
+		for (int carrier = 0; carrier < carriers; carrier++)
+		{
+			Thread.ofVirtual().start(() -> {
+				held.countDown();
+				while (!released.get())
+				{
+					Thread.onSpinWait();
+				}
+			});
+		}
+		assertTrue(held.await(PARKED_WITHIN_MILLIS, TimeUnit.MILLISECONDS),
+			"held " + (carriers - held.getCount()) + " of " + carriers + " carrier threads");
 	}
 
 	/**
