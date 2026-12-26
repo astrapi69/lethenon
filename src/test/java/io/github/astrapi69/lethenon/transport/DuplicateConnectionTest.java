@@ -139,8 +139,10 @@ class DuplicateConnectionTest
 	 * The replacement, made certain: the node with the larger identity dials first, so the first
 	 * connection is the one neither end keeps, and the node with the smaller identity dials back.
 	 * Whichever end admits the second connection first finds the first one there, closes it and
-	 * records it; the other end may find it already gone. The identities are read beforehand from
-	 * the HELLO each node sends first on a connection
+	 * records it; the other end may find it already gone. It records after it closed, so the other
+	 * end can see the close before the record is there: the record is waited for, not read at the
+	 * moment the counts show the close (a gate run on 2026-12-26 read it in that window). The
+	 * identities are read beforehand from the HELLO each node sends first on a connection
 	 */
 	@Test
 	@DisplayName("a second connection the smaller identity dials replaces the first, which is closed and recorded")
@@ -164,10 +166,12 @@ class DuplicateConnectionTest
 				+ larger.outgoingConnections() + " outgoing " + larger.refusals() + ", smaller: "
 				+ smaller.outgoingConnections() + " outgoing " + smaller.refusals(),
 				() -> larger.outgoingConnections() == 0 && smaller.outgoingConnections() == 1);
-			assertTrue(Stream.concat(a.refusals().stream(), b.refusals().stream())
-				.anyMatch(reason -> reason.contains(
-					"is a peer over another connection, which both ends keep; this one is closed")),
-				"a: " + a.refusals() + ", b: " + b.refusals());
+			await(
+				() -> "the replaced connection recorded; a: " + a.refusals() + ", b: "
+					+ b.refusals(),
+				() -> Stream.concat(a.refusals().stream(), b.refusals().stream())
+					.anyMatch(reason -> reason.contains(
+						"is a peer over another connection, which both ends keep; this one is closed")));
 			assertEquals(1, a.peers().size(), "a: " + a.refusals());
 			assertEquals(1, b.peers().size(), "b: " + b.refusals());
 		}
