@@ -45,11 +45,14 @@ import org.junit.jupiter.params.provider.CsvSource;
  * mystic-crypt, from {@code jobj-copy} and {@code jobj-compare}, and the command line distribution
  * ships whatever the runtime class path holds. Up to mystic-crypt 13.6 they arrived at 2.16.0-rc1
  * and 1.9.4 and a dependency constraint raised them; since 13.7 the libraries bring 2.22.4 and
- * 1.11.0 themselves, and the constraint is gone. Dependabot cannot open a fix for a dependency
- * nobody declares, so the floor is held here, against the class path the tests run on, which holds
- * the same resolved versions as the runtime one: a library that brought a lower version back fails
- * it. From mystic-crypt 13.13 on, commons-beanutils may be absent: its file-worker 21.1 no longer
- * declares jobj-compare, which brought it.
+ * 1.11.0 themselves, and the constraint is gone. mystic-crypt 13.17 brings jackson-databind 2.23.1,
+ * the first 2.23 release with the fixes of the advisories FasterXML published for it on 2026-12-14,
+ * and with it, through the jackson-bom its module metadata names, jackson-core 2.23.1 and
+ * jackson-annotations 2.23. Dependabot cannot open a fix for a dependency nobody declares, so the
+ * floor is held here, against the class path the tests run on, which holds the same resolved
+ * versions as the runtime one: a library that brought a lower version back fails it. From
+ * mystic-crypt 13.13 on, commons-beanutils may be absent: its file-worker 21.1 no longer declares
+ * jobj-compare, which brought it.
  */
 class RuntimeDependenciesTest
 {
@@ -119,7 +122,7 @@ class RuntimeDependenciesTest
 	}
 
 	@ParameterizedTest(name = "{0} is at least {1}")
-	@CsvSource({ "jackson-core, 2.22.4", "jackson-databind, 2.22.4", "jackson-annotations, 2.22" })
+	@CsvSource({ "jackson-core, 2.23.1", "jackson-databind, 2.23.1", "jackson-annotations, 2.23" })
 	void aTransitiveDependencyIsAtLeastItsPatchedRelease(final String artifact, final String floor)
 	{
 		List<String> versions = versionsOnTheClassPath(artifact);
