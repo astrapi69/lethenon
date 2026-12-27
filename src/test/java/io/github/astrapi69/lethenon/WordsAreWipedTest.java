@@ -275,14 +275,13 @@ class WordsAreWipedTest
 
 	/**
 	 * mystic-crypt shows every copy a derivation held once it is overwritten, those of the node the
-	 * key is taken from only when that node is closed (mystic-crypt#422). Today the wallet leaves
-	 * it open: of what the same derivation shows when this test closes its node, the last two
-	 * copies, the node's private key and its chain code, are missing; the 32 bytes the key pair is
-	 * made from come besides
+	 * key is taken from only when that node is closed (mystic-crypt#422). So the wallet has to show
+	 * what the same derivation shows when this test closes its node, and the 32 bytes the key pair
+	 * is made from besides
 	 */
-	@ParameterizedTest(name = "{0} leaves the node it is taken from")
+	@ParameterizedTest(name = "{0} leaves nothing it was derived through")
 	@MethodSource("theKeysOfAWallet")
-	void aKey_leavesTheNodeItIsTakenFrom(final DerivedKey key)
+	void aKey_overwritesTheNodeItIsTakenFrom(final DerivedKey key)
 	{
 		Wallet wallet = Wallet.ofEntropy(ENTROPY);
 		Copies derivation = new Copies();
@@ -300,7 +299,6 @@ class WordsAreWipedTest
 		}
 
 		List<String> expected = new ArrayList<>(derivation.kinds());
-		expected.subList(expected.size() - 2, expected.size()).clear();
 		expected.add("bytes " + DeterministicKeys.SEED_LENGTH);
 		copies.assertEachIsZeroNow(expected.toArray(String[]::new));
 	}

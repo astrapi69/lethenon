@@ -33,6 +33,7 @@ import io.github.astrapi69.crypt.api.algorithm.key.KeyPairGeneratorAlgorithm;
 import io.github.astrapi69.mystic.crypt.key.Ed25519ExpandedPrivateKey;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation.Curve;
+import io.github.astrapi69.mystic.crypt.key.SeedDerivation.Node;
 import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
 import io.github.astrapi69.mystic.crypt.secret.SecretShare;
@@ -71,10 +72,11 @@ import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
  * refused with an {@link IllegalStateException} rather than answered with the keys of a seed of
  * zeros. The methods that read the two arrays hold the wallet's lock, as closing does, so a close
  * waits for a key being derived instead of overwriting the seed under it. The 32 bytes each of its
- * key pairs is made from are overwritten once the pair exists; the nodes mystic-crypt's derivation
- * makes on the way keep copies no caller can reach (mystic-crypt#422). The package-visible forms
- * that take a {@code held} consumer exist only so that a test can see those copies, since
- * mystic-crypt's SecretCopies shows what it held only to a test in its own package
+ * key pairs is made from are overwritten once the pair exists, and so is every node of the
+ * derivation they come from, the last one because the wallet closes it (mystic-crypt#422). Out of
+ * reach are the copies the JDK makes inside {@code Mac} and {@code SecretKeySpec}. The
+ * package-visible forms that take a {@code held} consumer exist only so that a test can see those
+ * copies, since mystic-crypt's SecretCopies shows what it held only to a test in its own package
  * (mystic-crypt#416).
  */
 public final class Wallet implements AutoCloseable
@@ -376,8 +378,7 @@ public final class Wallet implements AutoCloseable
 	public synchronized KeyPair viewKeyPair()
 	{
 		requireOpen();
-		return DeterministicKeys.from(KeyPairGeneratorAlgorithm.X25519.getAlgorithm(),
-			SeedDerivation.derive(Curve.CURVE25519, seed, PURPOSE, ACCOUNT, 1).privateKey());
+		return keyPairAt(KeyPairGeneratorAlgorithm.X25519.getAlgorithm(), Curve.CURVE25519, 1);
 	}
 
 	/**
@@ -474,7 +475,19 @@ public final class Wallet implements AutoCloseable
 			case ED25519 -> 0;
 			case ML_DSA_65 -> 2;
 		};
-		return DeterministicKeys.from(suite.algorithm(),
-			SeedDerivation.derive(Curve.ED25519, seed, PURPOSE, ACCOUNT, role).privateKey());
+		return keyPairAt(suite.algorithm(), Curve.ED25519, role);
+	}
+
+	/**
+	 * The key pair of this wallet at a role below its account. The node the key is taken from is
+	 * closed, which overwrites its private key and its chain code. The callers hold the wallet's
+	 * lock and have asked whether it is open, since this reads the seed
+	 */
+	private KeyPair keyPairAt(final String algorithm, final Curve curve, final int role)
+	{
+		try (Node node = SeedDerivation.derive(curve, seed, PURPOSE, ACCOUNT, role))
+		{
+			return DeterministicKeys.from(algorithm, node.privateKey());
+		}
 	}
 }
