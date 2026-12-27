@@ -29,7 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.net.ServerSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -117,10 +119,14 @@ class NodeStatusLineTest extends AbstractCliTest
 	@DisplayName("the status line counts refusals and names no address")
 	void theStatusLine_countsRefusalsWithoutTheirAddresses() throws IOException
 	{
-		String unreachable = "127.0.0.1:" + aPortNobodyListensOn();
+		String unreachable;
+		try (RefusingPorts refusing = new RefusingPorts(1))
+		{
+			unreachable = "127.0.0.1:" + refusing.ports().getFirst();
 
-		assertEquals(0, run("", "node", "--chain", chain.toString(), "--listen", "0",
-			"--no-discovery", "--peer", unreachable, "--for", "3", "--status-every", "1"), err);
+			assertEquals(0, run("", "node", "--chain", chain.toString(), "--listen", "0",
+				"--no-discovery", "--peer", unreachable, "--for", "3", "--status-every", "1"), err);
+		}
 
 		List<String> lines = statusLines();
 		assertTrue(lines.size() >= 2, out);
@@ -141,13 +147,16 @@ class NodeStatusLineTest extends AbstractCliTest
 	{
 		List<String> arguments = new ArrayList<>(List.of("node", "--chain", chain.toString(),
 			"--listen", "0", "--no-discovery", "--for", "1", "--status-every", "0"));
-		for (int port : portsNobodyListensOn(KEPT + 1))
+		try (RefusingPorts refusing = new RefusingPorts(KEPT + 1))
 		{
-			arguments.add("--peer");
-			arguments.add("127.0.0.1:" + port);
-		}
+			for (int port : refusing.ports())
+			{
+				arguments.add("--peer");
+				arguments.add("127.0.0.1:" + port);
+			}
 
-		assertEquals(0, run("", arguments.toArray(String[]::new)), err);
+			assertEquals(0, run("", arguments.toArray(String[]::new)), err);
+		}
 
 		assertEquals(KEPT, err.lines().filter(line -> line.contains("was not connected")).count(),
 			err);
@@ -257,40 +266,43 @@ class NodeStatusLineTest extends AbstractCliTest
 		return false;
 	}
 
-	/**
-	 * Ports that were free a moment ago, all different: each is taken at once, and all are let go
-	 * together
-	 */
-	private static List<Integer> portsNobodyListensOn(final int count) throws IOException
-	{
-		List<ServerSocket> taken = new ArrayList<>();
-		try
-		{
-			for (int index = 0; index < count; index++)
-			{
-				taken.add(new ServerSocket(0));
-			}
-			return taken.stream().map(ServerSocket::getLocalPort).toList();
-		}
-		finally
-		{
-			for (ServerSocket socket : taken)
-			{
-				socket.close();
-			}
-		}
-	}
-
 	private List<String> statusLines()
 	{
 		return out.lines().filter(line -> line.startsWith(STATUS)).toList();
 	}
 
-	private static int aPortNobodyListensOn() throws IOException
+	/**
+	 * Ports that refuse every connection until this is closed. Each is bound and never listened on,
+	 * so the system gives it to nobody else meanwhile: ports that were only free a moment ago went
+	 * to the node itself once in about eighty runs, as the one it listens on
+	 */
+	private static final class RefusingPorts implements AutoCloseable
 	{
-		try (ServerSocket socket = new ServerSocket(0))
+
+		private final List<Socket> bound = new ArrayList<>();
+
+		RefusingPorts(final int count) throws IOException
 		{
-			return socket.getLocalPort();
+			for (int index = 0; index < count; index++)
+			{
+				Socket socket = new Socket();
+				bound.add(socket);
+				socket.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+			}
+		}
+
+		List<Integer> ports()
+		{
+			return bound.stream().map(Socket::getLocalPort).toList();
+		}
+
+		@Override
+		public void close() throws IOException
+		{
+			for (Socket socket : bound)
+			{
+				socket.close();
+			}
 		}
 	}
 }
