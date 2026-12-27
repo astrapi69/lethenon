@@ -751,11 +751,6 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Where a peer can be reached: the address this node dialled, or for a connection it accepted,
-	 * the peer's host with the port the peer announced; empty for a peer that does not listen,
-	 * which is then never passed on
-	 */
-	/**
 	 * Where a zone peer can be reached: the onion address this node dialled, or the one the peer
 	 * announced; never the loopback address its connection arrives from
 	 */
@@ -773,6 +768,11 @@ public final class Node implements AutoCloseable
 		return Optional.of(new PeerAddress(theirs.onionHost(), theirs.listenPort()));
 	}
 
+	/**
+	 * Where a peer can be reached: the address this node dialled, or for a connection it accepted,
+	 * the peer's host with the port the peer announced; empty for a peer that does not listen,
+	 * which is then never passed on
+	 */
 	private static Optional<PeerAddress> listeningAddress(final Socket socket, final Hello theirs,
 		final Optional<PeerAddress> dialed)
 	{
