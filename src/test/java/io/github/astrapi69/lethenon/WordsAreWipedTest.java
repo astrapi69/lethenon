@@ -36,11 +36,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
+import io.github.astrapi69.mystic.crypt.key.SeedDerivation;
+import io.github.astrapi69.mystic.crypt.key.SeedDerivation.Curve;
 import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
+import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
 import io.github.astrapi69.mystic.crypt.secret.SecretShare;
 
 /**
@@ -48,7 +54,8 @@ import io.github.astrapi69.mystic.crypt.secret.SecretShare;
  * dropped (#311): the fresh entropy of a new wallet, the entropy of the words or of the shares, the
  * checksum of the entropy, the words the seed is stretched from, the characters of a deprecated
  * String form. Each copy is kept by the test as it is handed out and asserted zero-filled after the
- * call returns, the wallet made or refused - a dropped reference would show nothing.
+ * call returns, the wallet made or refused - a dropped reference would show nothing. The same holds
+ * for what each key of a wallet is derived through.
  */
 class WordsAreWipedTest
 {
@@ -74,13 +81,18 @@ class WordsAreWipedTest
 		 */
 		void assertEachIsZeroNow(final String... kinds)
 		{
-			assertEquals(List.of(kinds), held.stream().map(Copies::kindOf).toList(),
-				"the copies handed out, in order");
+			assertEquals(List.of(kinds), kinds(), "the copies handed out, in order");
 			for (int index = 0; index < held.size(); index++)
 			{
 				assertFalse(holdsAnything(held.get(index)),
 					"copy " + index + " (" + kinds[index] + ") is zero-filled, not merely dropped");
 			}
+		}
+
+		/** Which kind of copy each one handed out is, in order */
+		List<String> kinds()
+		{
+			return held.stream().map(Copies::kindOf).toList();
 		}
 
 		Object get(final int index)
@@ -237,6 +249,58 @@ class WordsAreWipedTest
 		SecretBuffers.wipe(first);
 
 		assertArrayEquals(expected, wallet.phraseChars());
+	}
+
+	/**
+	 * A key of a wallet: where its path branches off, after the class comment of {@link Wallet},
+	 * and what makes the wallet derive it
+	 */
+	record DerivedKey(String name, Curve curve, int role, Consumer<Wallet> use) {
+		@Override
+		public String toString()
+		{
+			return name;
+		}
+	}
+
+	static Stream<DerivedKey> theKeysOfAWallet()
+	{
+		return Stream.of(
+			new DerivedKey("the Ed25519 spend key", Curve.ED25519, 0,
+				wallet -> wallet.spendKey(SignatureSuite.ED25519)),
+			new DerivedKey("the view key", Curve.CURVE25519, 1, Wallet::viewKeyPair),
+			new DerivedKey("the ML-DSA-65 spend key", Curve.ED25519, 2,
+				wallet -> wallet.spendKey(SignatureSuite.ML_DSA_65)));
+	}
+
+	/**
+	 * mystic-crypt shows every copy a derivation held once it is overwritten, those of the node the
+	 * key is taken from only when that node is closed (mystic-crypt#422). So the wallet has to show
+	 * what the same derivation shows when this test closes its node, and the 32 bytes the key pair
+	 * is made from besides
+	 */
+	@ParameterizedTest(name = "{0} leaves nothing it was derived through")
+	@MethodSource("theKeysOfAWallet")
+	void aKey_overwritesTheNodeItIsTakenFrom(final DerivedKey key)
+	{
+		Wallet wallet = Wallet.ofEntropy(ENTROPY);
+		Copies derivation = new Copies();
+		try (SecretCopies.Watch watching = SecretCopies.watch(derivation))
+		{
+			SeedDerivation
+				.derive(key.curve(), new byte[64], Wallet.PURPOSE, Wallet.ACCOUNT, key.role())
+				.close();
+		}
+		Copies copies = new Copies();
+
+		try (SecretCopies.Watch watching = SecretCopies.watch(copies))
+		{
+			key.use().accept(wallet);
+		}
+
+		List<String> expected = new ArrayList<>(derivation.kinds());
+		expected.add("bytes " + DeterministicKeys.SEED_LENGTH);
+		copies.assertEachIsZeroNow(expected.toArray(String[]::new));
 	}
 
 	/** The words of {@link #ENTROPY} with the last one replaced */

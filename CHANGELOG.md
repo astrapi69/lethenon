@@ -47,8 +47,10 @@ Unreleased
   write that made it is committed
 - A wallet overwrites the 32 bytes each of its key pairs is made from once the pair exists, and also
   when the pair is refused; the randomness the platform's generator reads them from keeps no copy of
-  its own. Out of reach of this library: the nodes mystic-crypt's `SeedDerivation` makes on the way
-  to those bytes keep theirs (mystic-crypt#422)
+  its own. Every node those bytes are derived through is overwritten as well, its private key and its
+  chain code: mystic-crypt 14.0 closes all but the last one, and the wallet closes that one
+  (mystic-crypt#422). Out of reach of this library: the copies the JDK makes inside `Mac` and
+  `SecretKeySpec`
 - `node --mine --threads N` mines on N threads, from 1, the default, to as many as the machine has
   processors; any other number is refused before the password is read (#201). Thread `i` of `N` tries
   the counters `i, i+N, i+2N, ...` of the same block, so no two try the same pun, and the first block
