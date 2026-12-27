@@ -74,10 +74,7 @@ import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
  * waits for a key being derived instead of overwriting the seed under it. The 32 bytes each of its
  * key pairs is made from are overwritten once the pair exists, and so is every node of the
  * derivation they come from, the last one because the wallet closes it (mystic-crypt#422). Out of
- * reach are the copies the JDK makes inside {@code Mac} and {@code SecretKeySpec}. The
- * package-visible forms that take a {@code held} consumer exist only so that a test can see those
- * copies, since mystic-crypt's SecretCopies shows what it held only to a test in its own package
- * (mystic-crypt#416).
+ * reach are the copies the JDK makes inside {@code Mac} and {@code SecretKeySpec}.
  */
 public final class Wallet implements AutoCloseable
 {
@@ -106,8 +103,7 @@ public final class Wallet implements AutoCloseable
 	 */
 	static Wallet ofEntropy(final byte[] entropy)
 	{
-		return new Wallet(entropy, copy -> {
-		});
+		return new Wallet(entropy);
 	}
 
 	/**
@@ -126,10 +122,8 @@ public final class Wallet implements AutoCloseable
 	 *
 	 * @param entropy
 	 *            32 bytes; copied, not modified
-	 * @param held
-	 *            given every copy the stretching makes, the words among them, as soon as it exists
 	 */
-	private Wallet(final byte[] entropy, final Consumer<Object> held)
+	private Wallet(final byte[] entropy)
 	{
 		if (entropy.length != ENTROPY_LENGTH)
 		{
@@ -139,8 +133,7 @@ public final class Wallet implements AutoCloseable
 		this.entropy = entropy.clone();
 		try (SecretCopies copies = SecretCopies.open())
 		{
-			char[] words = copies.hold(SeedPhrase.phraseChars(entropy, held));
-			held.accept(words);
+			char[] words = copies.hold(SeedPhrase.phraseChars(entropy));
 			this.seed = SeedPhrase.seed(words, "");
 		}
 	}
@@ -152,26 +145,11 @@ public final class Wallet implements AutoCloseable
 	 */
 	public static Wallet create()
 	{
-		return create(copy -> {
-		});
-	}
-
-	/**
-	 * {@link #create()}, handing every copy it makes to {@code held} as soon as it exists, so that
-	 * a test can keep them and assert they are zero-filled once this returns (#311)
-	 *
-	 * @param held
-	 *            given the fresh entropy and every copy the stretching makes
-	 * @return the wallet
-	 */
-	static Wallet create(final Consumer<Object> held)
-	{
 		try (SecretCopies copies = SecretCopies.open())
 		{
 			byte[] entropy = copies.hold(new byte[ENTROPY_LENGTH]);
-			held.accept(entropy);
 			new SecureRandom().nextBytes(entropy);
-			return new Wallet(entropy, held);
+			return new Wallet(entropy);
 		}
 	}
 
@@ -187,27 +165,9 @@ public final class Wallet implements AutoCloseable
 	 */
 	public static Wallet restore(final List<SecretShare> shares)
 	{
-		return restore(shares, copy -> {
-		});
-	}
-
-	/**
-	 * {@link #restore(List)}, handing every copy it makes to {@code held} as soon as it exists, so
-	 * that a test can keep them and assert they are zero-filled once this returns (#311)
-	 *
-	 * @param shares
-	 *            at least as many shares of one split as that split needs
-	 * @param held
-	 *            given the entropy the shares combine into and every copy the stretching makes
-	 * @return the wallet
-	 */
-	static Wallet restore(final List<SecretShare> shares, final Consumer<Object> held)
-	{
 		try (SecretCopies copies = SecretCopies.open())
 		{
-			byte[] entropy = copies.hold(SecretSharing.combine(shares));
-			held.accept(entropy);
-			return new Wallet(entropy, held);
+			return new Wallet(copies.hold(SecretSharing.combine(shares)));
 		}
 	}
 
@@ -225,25 +185,9 @@ public final class Wallet implements AutoCloseable
 	 */
 	public static Wallet fromPhrase(final char[] phrase)
 	{
-		return fromPhrase(phrase, copy -> {
-		});
-	}
-
-	/**
-	 * {@link #fromPhrase(char[])}, handing every copy it makes to {@code held} as soon as it
-	 * exists, so that a test can keep them and assert they are zero-filled once this returns
-	 *
-	 * @param phrase
-	 *            the 24 words
-	 * @param held
-	 *            given the entropy of the words, its checksum and every copy the stretching makes
-	 * @return the wallet
-	 */
-	static Wallet fromPhrase(final char[] phrase, final Consumer<Object> held)
-	{
 		try (SecretCopies copies = SecretCopies.open())
 		{
-			return new Wallet(copies.hold(SeedPhrase.toEntropy(phrase, held)), held);
+			return new Wallet(copies.hold(SeedPhrase.toEntropy(phrase)));
 		}
 	}
 
@@ -262,27 +206,9 @@ public final class Wallet implements AutoCloseable
 	@Deprecated(since = "0.10.0")
 	public static Wallet fromPhrase(final String phrase)
 	{
-		return fromPhrase(phrase, copy -> {
-		});
-	}
-
-	/**
-	 * {@link #fromPhrase(String)}, handing every copy it makes to {@code held}: the characters of
-	 * the String first, then what {@link #fromPhrase(char[], Consumer)} hands on
-	 *
-	 * @param phrase
-	 *            the 24 words
-	 * @param held
-	 *            given every copy made
-	 * @return the wallet
-	 */
-	static Wallet fromPhrase(final String phrase, final Consumer<Object> held)
-	{
 		try (SecretCopies copies = SecretCopies.open())
 		{
-			char[] characters = copies.hold(phrase.toCharArray());
-			held.accept(characters);
-			return fromPhrase(characters, held);
+			return fromPhrase(copies.hold(phrase.toCharArray()));
 		}
 	}
 
@@ -308,25 +234,9 @@ public final class Wallet implements AutoCloseable
 	@Deprecated(since = "0.10.0")
 	public String phrase()
 	{
-		return phrase(copy -> {
-		});
-	}
-
-	/**
-	 * {@link #phrase()}, handing the characters the String is made of to {@code held}, so that a
-	 * test can assert they are zero-filled once this returns
-	 *
-	 * @param held
-	 *            given the characters of the phrase
-	 * @return the phrase
-	 */
-	String phrase(final Consumer<Object> held)
-	{
 		try (SecretCopies copies = SecretCopies.open())
 		{
-			char[] characters = copies.hold(phraseChars());
-			held.accept(characters);
-			return new String(characters);
+			return new String(copies.hold(phraseChars()));
 		}
 	}
 
@@ -440,7 +350,9 @@ public final class Wallet implements AutoCloseable
 
 	/**
 	 * {@link #close()}, handing the entropy and then the seed to {@code held} before they are
-	 * overwritten, so that a test can keep them and assert they are zero-filled once this returns
+	 * overwritten. It exists for a test, which asserts what the two arrays held and that they are
+	 * zero-filled once this returns; {@link SecretCopies#watch} shows an array only once it is
+	 * overwritten, so it cannot tell whether it was the wallet's
 	 *
 	 * @param held
 	 *            given the two arrays the wallet keeps; nothing when it is already closed

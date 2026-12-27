@@ -43,7 +43,6 @@ import java.util.regex.Pattern;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
-import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
 
 /**
@@ -62,9 +61,6 @@ import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
  * String cannot be overwritten, and the words in it stay in memory until something else is written
  * there. The copies made on the way, the checksum of the entropy and the entropy of a phrase that
  * is refused, are overwritten before they are dropped, through mystic-crypt's {@link SecretCopies}.
- * The package-visible forms that take a {@code held} consumer exist only so that a test can see
- * those copies, since SecretCopies shows what it held only to a test in its own package
- * (mystic-crypt#416).
  * <p>
  * BIP-39 rather than an own scheme for the same reason the derivation is SLIP-0010: a backup is
  * read years later, maybe by other software, and a published standard with test vectors is what
@@ -137,8 +133,7 @@ public final class SeedPhrase
 	public static List<String> fromEntropy(final byte[] entropy)
 	{
 		List<String> words = new ArrayList<>();
-		eachWordOf(entropy, copy -> {
-		}, words::add);
+		eachWordOf(entropy, words::add);
 		return List.copyOf(words);
 	}
 
@@ -155,24 +150,10 @@ public final class SeedPhrase
 	 */
 	public static char[] phraseChars(final byte[] entropy)
 	{
-		return phraseChars(entropy, copy -> {
-		});
-	}
-
-	/**
-	 * {@link #phraseChars(byte[])}, handing every copy it makes to {@code held} as soon as it
-	 * exists, so that a test can keep them and assert they are zero-filled once this returns
-	 *
-	 * @param held
-	 *            given the checksum of the entropy, once for each pass over the words
-	 */
-	static char[] phraseChars(final byte[] entropy, final Consumer<Object> held)
-	{
 		AtomicInteger length = new AtomicInteger(-1);
-		eachWordOf(entropy, held, word -> length.addAndGet(word.length() + 1));
+		eachWordOf(entropy, word -> length.addAndGet(word.length() + 1));
 		CharBuffer phrase = CharBuffer.allocate(length.get());
-		eachWordOf(entropy, held,
-			word -> (phrase.position() == 0 ? phrase : phrase.put(' ')).put(word));
+		eachWordOf(entropy, word -> (phrase.position() == 0 ? phrase : phrase.put(' ')).put(word));
 		return phrase.array();
 	}
 
@@ -194,9 +175,7 @@ public final class SeedPhrase
 	@Deprecated(since = "0.10.0")
 	public static byte[] toEntropy(final List<String> words)
 	{
-		return entropyOf(words.size(), position -> indexOfWord(words.get(position), position),
-			copy -> {
-			});
+		return entropyOf(words.size(), position -> indexOfWord(words.get(position), position));
 	}
 
 	/**
@@ -214,20 +193,6 @@ public final class SeedPhrase
 	 */
 	public static byte[] toEntropy(final char[] phrase)
 	{
-		return toEntropy(phrase, copy -> {
-		});
-	}
-
-	/**
-	 * {@link #toEntropy(char[])}, handing every buffer it makes to {@code held} as soon as it
-	 * exists, so that a test can keep them and assert they are zero-filled once this returns
-	 *
-	 * @param held
-	 *            given the entropy, which is the caller's unless the phrase is refused, and the
-	 *            checksum of the entropy
-	 */
-	static byte[] toEntropy(final char[] phrase, final Consumer<Object> held)
-	{
 		TypedWords counted = new TypedWords(phrase);
 		int count = 0;
 		while (counted.next())
@@ -238,7 +203,7 @@ public final class SeedPhrase
 		return entropyOf(count, position -> {
 			words.next();
 			return words.indexInTheList(position);
-		}, held);
+		});
 	}
 
 	/**
@@ -342,8 +307,7 @@ public final class SeedPhrase
 	 * Hands each word of some entropy, in order, to {@code word}: the list's own strings, so no
 	 * copy of a word is made. The checksum of the entropy is overwritten before this returns
 	 */
-	private static void eachWordOf(final byte[] entropy, final Consumer<Object> held,
-		final Consumer<String> word)
+	private static void eachWordOf(final byte[] entropy, final Consumer<String> word)
 	{
 		if (entropy.length < 16 || entropy.length > 32 || entropy.length % 4 != 0)
 		{
@@ -355,7 +319,6 @@ public final class SeedPhrase
 		try (SecretCopies copies = SecretCopies.open())
 		{
 			byte[] checksum = copies.hold(SigningPayload.digestOf(entropy));
-			held.accept(checksum);
 			for (int offset = 0; offset < total; offset += BITS_PER_WORD)
 			{
 				int index = 0;
@@ -373,11 +336,10 @@ public final class SeedPhrase
 
 	/**
 	 * The entropy of {@code count} words whose places in the list {@code indexAt} gives in order,
-	 * after checking the count and the checksum. A refused phrase leaves no entropy behind: what
-	 * was filled in of it is overwritten before the refusal is thrown
+	 * after checking the count and the checksum. A refused phrase leaves no entropy behind: it is
+	 * filled into an array that is overwritten either way, and only checked entropy is copied out
 	 */
-	private static byte[] entropyOf(final int count, final IntUnaryOperator indexAt,
-		final Consumer<Object> held)
+	private static byte[] entropyOf(final int count, final IntUnaryOperator indexAt)
 	{
 		if (count < 12 || count > 24 || count % 3 != 0)
 		{
@@ -387,10 +349,9 @@ public final class SeedPhrase
 		}
 		int total = count * BITS_PER_WORD;
 		int checksumBits = total / 33;
-		byte[] entropy = new byte[(total - checksumBits) / 8];
-		held.accept(entropy);
-		try
+		try (SecretCopies copies = SecretCopies.open())
 		{
+			byte[] entropy = copies.hold(new byte[(total - checksumBits) / 8]);
 			int checksum = 0;
 			for (int position = 0; position < count; position++)
 			{
@@ -412,23 +373,17 @@ public final class SeedPhrase
 					}
 				}
 			}
-			requireChecksum(entropy, checksum, checksumBits, held);
-			return entropy;
-		}
-		catch (IllegalArgumentException refused)
-		{
-			SecretBuffers.wipe(entropy);
-			throw refused;
+			requireChecksum(entropy, checksum, checksumBits);
+			return entropy.clone();
 		}
 	}
 
 	private static void requireChecksum(final byte[] entropy, final int checksum,
-		final int checksumBits, final Consumer<Object> held)
+		final int checksumBits)
 	{
 		try (SecretCopies copies = SecretCopies.open())
 		{
 			byte[] digest = copies.hold(SigningPayload.digestOf(entropy));
-			held.accept(digest);
 			if (checksum != (digest[0] & 0xFF) >>> (8 - checksumBits))
 			{
 				throw new IllegalArgumentException("the phrase's checksum does not match its "

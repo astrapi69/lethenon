@@ -129,9 +129,7 @@ class ClosedWalletTest
 	static Stream<Use> everyUse()
 	{
 		return Stream.of(Use.of("phraseChars()", Wallet::phraseChars),
-			Use.of("phrase()", Wallet::phrase),
-			Use.of("phrase(held)", closed -> closed.phrase(copy -> {
-			})), Use.of("split(2, 3)", closed -> closed.split(2, 3)),
+			Use.of("phrase()", Wallet::phrase), Use.of("split(2, 3)", closed -> closed.split(2, 3)),
 			Use.of("spendKey(ED25519)", closed -> closed.spendKey(SignatureSuite.ED25519)),
 			Use.of("spendKey(ML_DSA_65)", closed -> closed.spendKey(SignatureSuite.ML_DSA_65)),
 			Use.of("address()", Wallet::address), Use.of("viewKeyPair()", Wallet::viewKeyPair),
