@@ -200,9 +200,9 @@ zone peers; run against a real Tor by [docs/tor.md](../tor.md) (#112). The tests
 
 ## 13. Command line
 
-`lethenon` with the subcommands `wallet`, `balance`, `send`, `sweep`, `faucet`, `mine`, `genesis`,
-`node` and `sync` (`src/main/java/io/github/astrapi69/lethenon/cli`); the README, "Command line",
-shows them in use.
+`lethenon` with the subcommands `wallet`, `balance`, `history`, `send`, `sweep`, `faucet`, `mine`,
+`genesis`, `node`, `sync` and `export` (`src/main/java/io/github/astrapi69/lethenon/cli`); the
+README, "Command line" and "A test network", shows them in use.
 
 ## 14. Not built
 
