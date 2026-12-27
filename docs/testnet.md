@@ -38,7 +38,7 @@ The command line comes as `lethenon-X.Y.Z.tar.gz` and `lethenon-X.Y.Z.zip` on th
 with a signature (`.asc`) and checksums (`.sha256`, `.sha512`):
 
 ```sh
-VERSION=0.7.0
+VERSION=0.9.0
 BASE=https://github.com/astrapi69/lethenon/releases/download/RELEASE-$VERSION
 curl -LO "$BASE/lethenon-$VERSION.tar.gz"
 curl -LO "$BASE/lethenon-$VERSION.tar.gz.asc"
@@ -294,7 +294,9 @@ Once, on 2026-10-15, on a real ARM64 machine, with the commands of this page
   with `curl` and no GitHub login, in an empty directory and an empty keyring:
   `lethenon-0.6.1.tar.gz: OK`, `Good signature` with both fingerprints, `lethenon 0.6.1`. And on
   2026-10-22 against `RELEASE-0.7.0`, in the same way: `lethenon-0.7.0.tar.gz: OK`, `Good signature`
-  with both fingerprints, `lethenon 0.7.0`.
+  with both fingerprints, `lethenon 0.7.0`. And on 2026-12-27 against `RELEASE-0.9.0`, with the key
+  from a file instead of the keyserver, which that machine cannot reach: `lethenon-0.9.0.tar.gz: OK`,
+  `Good signature` with both fingerprints, `lethenon 0.9.0`.
 - **2. First start:** with an empty chain file and no `--peer`, the node took the genesis block from
   seed node 1 (`took the genesis block from the peer at 185.112.144.29:18480`), had height 364 at
   its first status line, and followed the seed to 365. It stopped with one refusal, its own public

@@ -10,6 +10,18 @@ not detected, by part, class and line, in its log and its summary (#355). The pa
 `gradle/mutation-parts.json`. They are worked through one pull request each, the part with the fewest mutants not
 detected first (#327, step 4); a part that has no section here is not worked through yet.
 
+## The numbers
+
+What was measured, with the commit it was measured on; the README's badge of the mutation score names this one, and
+`ReadmeTest` holds the two together.
+
+| Number | Value | Commit | Where from |
+|---|---|---|---|
+| Mutation score | 96.1 % (2165 of 2252 mutants detected) | f9ddabf | [run 51855843171](https://github.com/astrapi69/lethenon/actions/runs/51855843171), job `floor` of `mutation.yml` |
+
+A run can differ from the one before by a few mutants without a change of the code (#384). The workflow measures every
+Monday; the line here changes when the rounded score does.
+
 ## The mutation ratchet
 
 The floor says how many mutants are detected, not which. The ratchet of
