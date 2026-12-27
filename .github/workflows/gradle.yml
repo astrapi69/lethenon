@@ -46,3 +46,39 @@ jobs:
             build/reports/tests
           if-no-files-found: ignore
           retention-days: 14
+      # for the job below; only develop's coverage is shown
+      - name: Keep the coverage report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: build/reports/jacoco/test/jacocoTestReport.xml
+          if-no-files-found: error
+          retention-days: 14
+
+  # The coverage badge of the README. Codecov takes the short-lived identity of the run instead of a
+  # stored token, and the right to ask for one stays in this job, which runs nothing of the build. The
+  # report is named and the search switched off, so that nothing else in the tree is taken for one. A
+  # failed upload is red: a badge that silently stops moving reads as a measured number
+  coverage:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Codecov finds the source file of a class through the list of the repository's files
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The coverage report of the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: coverage
+      - name: Upload the coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          fail_ci_if_error: true
+          files: coverage/jacocoTestReport.xml
+          disable_search: true
