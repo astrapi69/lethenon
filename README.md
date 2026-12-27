@@ -5,6 +5,7 @@
 [![Java CI with Gradle](https://github.com/astrapi69/lethenon/actions/workflows/gradle.yml/badge.svg?branch=develop)](https://github.com/astrapi69/lethenon/actions/workflows/gradle.yml)
 [![CodeQL](https://github.com/astrapi69/lethenon/actions/workflows/codeql.yml/badge.svg?branch=develop)](https://github.com/astrapi69/lethenon/actions/workflows/codeql.yml)
 [![Reproducible build](https://github.com/astrapi69/lethenon/actions/workflows/reproducible.yml/badge.svg?branch=develop)](https://github.com/astrapi69/lethenon/actions/workflows/reproducible.yml)
+[![Coverage Status](https://codecov.io/gh/astrapi69/lethenon/branch/develop/graph/badge.svg)](https://codecov.io/gh/astrapi69/lethenon)
 [![Mutation score](https://img.shields.io/badge/mutation%20score-96%25-brightgreen)](docs/COVERAGE_EXCEPTIONS.md#the-numbers)
 [![Open Issues](https://img.shields.io/github/issues/astrapi69/lethenon.svg?style=flat)](https://github.com/astrapi69/lethenon/issues)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.astrapi69/lethenon.svg?label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.astrapi69/lethenon)
