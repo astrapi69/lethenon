@@ -118,14 +118,6 @@ public final class TransactionSigner
 	}
 
 	/**
-	 * Whether a signed transaction was signed by the key it names, over exactly the transfer it
-	 * carries
-	 *
-	 * @param transaction
-	 *            the signed transaction
-	 * @return true when the signature matches, false for every way it does not
-	 */
-	/**
 	 * Signs a transfer out of a one-time destination.
 	 * <p>
 	 * A one-time key is a SCALAR, not an RFC 8032 seed, so it is not a {@link PrivateKey} and the
