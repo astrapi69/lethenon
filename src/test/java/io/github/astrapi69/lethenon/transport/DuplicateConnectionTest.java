@@ -97,8 +97,7 @@ class DuplicateConnectionTest
 
 			await("the smaller identity's own connection kept, the other one closed",
 				() -> smaller.outgoingConnections() == 1 && larger.outgoingConnections() == 0);
-			assertEquals(1, a.peers().size(), "a: " + a.refusals());
-			assertEquals(1, b.peers().size(), "b: " + b.refusals());
+			awaitOnePeerEach(a, b);
 		}
 	}
 
@@ -172,8 +171,7 @@ class DuplicateConnectionTest
 				() -> Stream.concat(a.refusals().stream(), b.refusals().stream())
 					.anyMatch(reason -> reason.contains(
 						"is a peer over another connection, which both ends keep; this one is closed")));
-			assertEquals(1, a.peers().size(), "a: " + a.refusals());
-			assertEquals(1, b.peers().size(), "b: " + b.refusals());
+			awaitOnePeerEach(a, b);
 		}
 	}
 
@@ -232,6 +230,21 @@ class DuplicateConnectionTest
 
 			await("both commands connected", () -> node.peers().size() == 2);
 		}
+	}
+
+	/**
+	 * Waits until each of the two nodes has one peer. Where one connection replaces another, the
+	 * counts of the connections can stand before the peers do: the node with the larger identity
+	 * closes the first connection as soon as it has the other's HELLO, and the node that dialled
+	 * back can see that close before it has read the HELLO on its own connection. Until then it has
+	 * no peer (develop's build of 2026-12-27 read it there)
+	 */
+	private static void awaitOnePeerEach(final Node a, final Node b)
+	{
+		await(
+			() -> "one peer at each end; a: " + a.peers().size() + " " + a.refusals() + ", b: "
+				+ b.peers().size() + " " + b.refusals(),
+			() -> a.peers().size() == 1 && b.peers().size() == 1);
 	}
 
 	private static void connect(final Node node, final int port)
