@@ -43,6 +43,7 @@ import java.util.regex.Pattern;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
+import io.github.astrapi69.crypt.api.algorithm.key.SecretKeyFactoryAlgorithm;
 import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
 
 /**
@@ -79,10 +80,9 @@ public final class SeedPhrase
 	/** The SHA-256 of the English word list as BIP-39 publishes it */
 	static final String WORD_LIST_SHA_256 = "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda";
 
-	/**
-	 * PBKDF2 over HMAC-SHA512. A literal because crypt-api names no PBKDF2 factory (crypt-api#15)
-	 */
-	private static final String KEY_STRETCHING = "PBKDF2WithHmacSHA512";
+	/** PBKDF2 over HMAC-SHA512, which BIP-39 names */
+	private static final String KEY_STRETCHING = SecretKeyFactoryAlgorithm.PBKDF2_WITH_HMAC_SHA512
+		.getAlgorithm();
 
 	private static final int ITERATIONS = 2048;
 
