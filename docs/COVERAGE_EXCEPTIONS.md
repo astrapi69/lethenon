@@ -3,7 +3,8 @@
 Every mutation the tests do not detect, survived or without coverage, with the reason it stays: one entry per
 mutant, with its class, line and reason, as in mystic-crypt (decided by the maintainer on 2026-12-09, #327). A
 mutant that is a gap gets a test, not an entry; an entry is for a mutant that is equivalent or cannot be reached,
-and it says what was tried.
+and it says what was tried. The line numbers are those of the code, compared last on 7e0e67e; code that is gone keeps
+the number it had in the run its section names.
 
 The list of mutants comes from the job `floor` of `.github/workflows/mutation.yml`, which prints each one that was
 not detected, by part, class and line, in its log and its summary (#355). The parts are those of
@@ -141,7 +142,7 @@ Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs
   part 3, for `AddressText.Written.publishedAddress` (line 426, the removed call to `requireDecodes`, and
   `firstKeyPart + 1` becoming `firstKeyPart - 1`).
 - `AmountTest.theHashCode_followsTheAmount` and the new `BytesTest.theHashCode_followsTheContent` for the two
-  `hashCode` methods (`Amount`, line 197, and `Bytes`, line 107, 0 returned). Both keep the contract of
+  `hashCode` methods (`Amount`, line 227, and `Bytes`, line 107, 0 returned). Both keep the contract of
   `hashCode` with the mutant; what they lose is the spread. `Bytes` is the key of the balances and nonces of
   `ChainState` and the senders of `TransactionPool`, all in hash maps, and is not comparable, so a map whose keys
   all collide finds a key by walking every entry.
@@ -150,7 +151,7 @@ Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs
 - The new `BlockLimitsTest` for the constructor of `BlockLimits` (line 59, `futureMillis < 0L` becoming
   `<= 0L`, and line 64, `maximumBytes < 1` becoming `<= 1`): no time in the future and one byte are taken, one
   below each is refused with its message.
-- `BlocksTest.aCounterThatReachesTheLimitExactly_isStillMined` for `Blocks.mine` (line 177, `pun.length() >
+- `BlocksTest.aCounterThatReachesTheLimitExactly_isStillMined` for `Blocks.mine` (line 176, `pun.length() >
   BlockBody.PUN_LIMIT` becomes `>=`): the pun a counter brings exactly to the limit is mined, one character more
   is not.
 
@@ -212,9 +213,8 @@ method with callers is pinned by a test rather than listed:
 ## transport-R-S-T-W
 
 Measured in run [48573075943](https://github.com/astrapi69/lethenon/actions/runs/48573075943) on 6e978fc: 104
-mutations, 82 detected (8 of them by a timeout), 18 survived, 4 without coverage. The lines of `Sync` named here
-are those of the file after #376, three later than in that run. Of the 22 not detected, fourteen were gaps and have
-tests now, one went with #376, and seven stay.
+mutations, 82 detected (8 of them by a timeout), 18 survived, 4 without coverage. Of the 22 not
+detected, fourteen were gaps and have tests now, one went with #376, and seven stay; an eighth came with #388.
 
 The gaps and their tests:
 
@@ -226,21 +226,21 @@ The gaps and their tests:
 - `Redials.disconnected`, line 172, `MathMutator` (`+` becomes `-`):
   `RedialTest.aPeerWhoseConnectionEnded_isDueAfterTheFirstPause`, which asserts that the peer is not due one
   millisecond before the first pause has passed and is due when it has.
-- `Sync.waitForTheTip`, line 205, `NegateConditionalsMutator` (a refused handshake would read as a peer that broke
+- `Sync.waitForTheTip`, line 224, `NegateConditionalsMutator` (a refused handshake would read as a peer that broke
   off): `SyncTest.aPeerOnAnotherGenesis_isRefused` now asserts " refused the handshake: ".
-- `Sync.waitForTheTip`, line 210, the removed call to `pause`, and `Sync.pause`, line 245, the removed call to
+- `Sync.waitForTheTip`, line 229, the removed call to `pause`, and `Sync.pause`, line 264, the removed call to
   `Thread.sleep`: `SyncTest.anInterruptedSync_ends_andTheThreadStaysInterrupted` waits until the syncing thread
   sleeps, which a loop without its pause never does.
-- `Sync.pause`, line 249, the removed call to `Thread.interrupt`: the same test asserts that the thread is still
+- `Sync.pause`, line 268, the removed call to `Thread.interrupt`: the same test asserts that the thread is still
   interrupted after the sync ended.
-- `Sync.holds`, line 223, `ConditionalsBoundaryMutator` (`>= 0` becomes `> 0`):
+- `Sync.holds`, line 242, `ConditionalsBoundaryMutator` (`>= 0` becomes `> 0`):
   `SyncTest.aPeerOnAForkWithAsMuchWork_endsTheSyncAtOnce`.
-- `Sync.holds`, line 227, `BooleanFalseReturnValsMutator`, in the method and in its lambda:
+- `Sync.holds`, line 246, `BooleanFalseReturnValsMutator`, in the method and in its lambda:
   `SyncTest.aPeerThatAnnouncesATipTheFileHolds_endsTheSyncAtOnce`.
-- `Sync.reached`, line 232, `EmptyObjectReturnValsMutator` and `MathMutator`:
+- `Sync.reached`, line 251, `EmptyObjectReturnValsMutator` and `MathMutator`:
   `SyncTest.aPeerThatNeverSendsItsTip_failsWhenTheTimeIsUp` now asserts the whole end of the message, with the
   height the chain reached.
-- `Sync.refusalsOf`, line 238, `EmptyObjectReturnValsMutator` and `NegateConditionalsMutator`:
+- `Sync.refusalsOf`, line 257, `EmptyObjectReturnValsMutator` and `NegateConditionalsMutator`:
   `SyncTest.aSyncThatRunsOutOfTime_namesWhatTheNodeRefused`, where the peer sends a transfer the node refuses
   without breaking off.
 
@@ -268,13 +268,19 @@ These stay:
   state, runs on the handshake, after `connect` has returned. Tried: the run lists both without coverage, so no
   test of the part reaches either lambda; a test that did would have to call `failed` or `full` on an address never
   dialled, and would pin that it becomes a configured peer, which nothing wants.
-- `Sync.genesisFrom`, line 166, `EmptyObjectReturnValsMutator`, no coverage: `List.of(anchored.get())` becomes an
+- `Sync.sharedPrefix`, line 171, `ConditionalsBoundaryMutator`: `shared < after.size()` becomes `<=`. Not reachable:
+  the two differ only when the chain after the sync is the beginning of the one before it and shorter, where the
+  mutant reads past its end. The node starts from the chain of the file and changes to another only when that one
+  carries more work (`LocalChain.consider`, line 170), and the beginning of a chain carries less. Tried: every test
+  of `SyncTest` and `SyncCommandTest` passes with the mutant; the same change to `shared < before.size()` on that
+  line fails three of them.
+- `Sync.genesisFrom`, line 185, `EmptyObjectReturnValsMutator`, no coverage: `List.of(anchored.get())` becomes an
   empty list. Not reachable: `ConsensusRules.LETHENON` is built with the constructor of two lists, which passes no
   anchors (`ConsensusRules`, line 100), so `anchorFor(Chain.TEST_IDENTIFIER)` is empty and the sync takes its
   genesis block from the peer. Tried: `SyncTest.anEmptyFile_takesThePeersWholeChain` starts from an empty file
   and passes through `genesisFrom`, past this line. The line is reached once the test chain has a genesis block
   fixed in the code.
-- `Sync.waitForTheTip`, line 191, `ConditionalsBoundaryMutator`: `System.nanoTime() - deadline < 0` becomes
+- `Sync.waitForTheTip`, line 210, `ConditionalsBoundaryMutator`: `System.nanoTime() - deadline < 0` becomes
   `<= 0`. Equivalent: the two differ only in the one nanosecond at which the clock reads the deadline exactly,
   where the mutant looks once more before it gives up, and no test can make `nanoTime` return a given value.
   Tried: every test of `SyncTest` passes with the mutant.
@@ -674,9 +680,8 @@ b4065fc: 229 mutations, 202 detected (12 of them by a timeout), 16 survived, 11 
 see: a child JVM loads the classes as they were built, not the mutant. Three of its methods were reachable only
 through `prepare`, two of them because they worked on what they read from the JVM itself, and are reachable now in
 the test's own JVM (51937e9): `cacheHome` takes `XDG_CACHE_HOME` and the home directory, `awaitTheClaimant` the
-property that says the claimant is done and the longest wait, and `placed` is package-private. The line numbers
-below are the code's after that change; it moved only the lines of `awaitTheClaimant` and later. Fourteen were gaps
-and have tests now:
+property that says the claimant is done and the longest wait, and `placed` is package-private. Fourteen were
+gaps and have tests now:
 
 - `SqliteNativeLibrary.awaitTheClaimant`: the deadline in the past, the subtraction in its comparison becoming an
   addition, that comparison negated, the condition on the interrupt negated (all without coverage before but the
@@ -694,7 +699,7 @@ and have tests now:
   `aFileThatIsNotTheLibrary_isReplaced`.
 - `Scheme.all`, line 69, an empty list returned: `ConsensusRulesTest.all_isEverySchemeOfEveryBuildingBlock_once`; the
   test that iterated over it passed with an empty list.
-- `SeedPhrase$TypedWords.afterTheNumber`, line 615, `digits < to` becoming `<=`, which reads past the end of a phrase
+- `SeedPhrase$TypedWords.afterTheNumber`, line 570, `digits < to` becoming `<=`, which reads past the end of a phrase
   that ends in a number: `TypedPhraseTest` reads "a number alone behind the last word, ending the phrase".
 - `Sweeps.isAlreadyOnItsWay`, its lambda, line 119, true returned:
   `SweepsTest.aTransferWaitingFromOneDestination_leavesTheOthersToTheSweep`.
@@ -719,7 +724,7 @@ Thirteen stay:
   becoming `<= 0`. Equivalent: the two differ only in the one nanosecond at which the difference is zero, where the
   mutant parks once more, a millisecond, before it gives up. Tried: the mutant, the 14 tests of
   `SqliteNativeLibraryTest` pass.
-- `SeedPhrase$TypedWords.indexInTheList`, line 580, `ConditionalsBoundaryMutator`: `order < 0` becoming `order <= 0`.
+- `SeedPhrase$TypedWords.indexInTheList`, line 535, `ConditionalsBoundaryMutator`: `order < 0` becoming `order <= 0`.
   Equivalent: the condition before it returns at `order == 0`, so the two never see a zero. Tried: the mutant, the
   225 tests of `SeedPhraseTest` and `TypedPhraseTest` pass.
 
