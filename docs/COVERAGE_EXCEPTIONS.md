@@ -734,7 +734,7 @@ Measured in run [48683164996](https://github.com/astrapi69/lethenon/actions/runs
 and in run [48704745578](https://github.com/astrapi69/lethenon/actions/runs/48704745578) on a573bd8, whose `cli`
 packages are the one this change starts from (ab313f1): 310 mutations, 247 detected (5 of them by a timeout), 50
 survived, 13 without coverage, in each. The two runs differ in one mutant each: `MineCommand` line 116 survived in the
-second only and `NodeCommand` line 554 (561 below) in the first only, so 64 are listed here. The hook of
+second only and `NodeCommand` line 554 (594 below) in the first only, so 64 are listed here. The hook of
 `NodeCommand.Stop` and the work it does, `stopAndWaitForTheReport`, are package-private now, so that a test can see
 the hook registered and withdrawn and run its work on a thread of its own: a shutdown hook runs only when the JVM
 ends. That moved the lines of `NodeCommand` from line 339 on by up to seven; the line numbers below are the code's
@@ -749,33 +749,33 @@ after the change. Thirty-six were gaps and have tests now:
   `--attempts 0`; line 116, the line of a genesis block mined removed:
   `MineOnTheCommandLineTest.aGenesisBlockMined_saysItPaysTheBurnAccount`; line 130, the replay line removed:
   `MineOnTheCommandLineTest.aMinedBlock_isFollowedByItsChainAndTheReplay`.
-- `NodeCommand.run`, line 246, the subtraction becoming an addition, and line 247, `notKept > 0` negated and becoming
+- `NodeCommand.run`, line 273, the subtraction becoming an addition, and line 274, `notKept > 0` negated and becoming
   `>= 0`: `NodeStatusLineTest.theStatusLine_countsRefusalsWithoutTheirAddresses` asserts that the one refusal of its
-  node is kept. Line 249, the line of the refusals not kept removed (no coverage):
+  node is kept. Line 276, the line of the refusals not kept removed (no coverage):
   `NodeStatusLineTest.moreRefusalsThanKept_areCounted`, a node that dials 101 ports nobody listens on and keeps 100
   refusals (`Refusals.KEPT`).
-- `NodeCommand.statusLine`, line 306, the condition on `--tx-proxy` negated:
+- `NodeCommand.statusLine`, line 333, the condition on `--tx-proxy` negated:
   `NodeStatusLineTest.aRunningNode_printsAStatusLineAtTheInterval` asserts that a node without an anonymity zone
-  counts no anonymity peers. Line 312, the subtraction becoming an addition:
+  counts no anonymity peers. Line 339, the subtraction becoming an addition:
   `theStatusLine_countsRefusalsWithoutTheirAddresses` asserts 0 refusals on every line after the first.
-- `NodeCommand.startTheOnionService`, line 421, `colon <= 0` becoming `< 0`:
+- `NodeCommand.startTheOnionService`, line 448, `colon <= 0` becoming `< 0`:
   `AnonymousInboundOnTheCommandLineTest.aMalformedAnonymousInbound_isRefused` takes a local address without a host,
   `:18485`.
-- `NodeCommand.start`, line 504, the line of the genesis block mined removed, and `NodeCommand.runUntilStopped`, line
-  561, the miner's close removed, and line 564, 0 returned for the blocks mined:
+- `NodeCommand.start`, line 537, the line of the genesis block mined removed, and `NodeCommand.runUntilStopped`, line
+  594, the miner's close removed, and line 597, 0 returned for the blocks mined:
   `NodeCommandTest.mineOnAnEmptyFile_startsATestChainAndMines` asserts the line, that the stop line counts every block
   after the genesis block as mined, and that the miner's threads end within 10 seconds of the node.
-- `NodeCommand.runUntilStopped`, line 537, the multiplication of the interval becoming a division; line 539, the
-  first line's time a subtraction; line 549, `nextLine += interval` becoming `-=`: each prints more than one line a
-  second, and `aRunningNode_printsAStatusLineAtTheInterval` allows at most three in three seconds. Line 538,
-  `seconds > 0` becoming `>= 0`; line 542, `>= 0` becoming `> 0`; line 555, the interrupt removed (no coverage):
+- `NodeCommand.runUntilStopped`, line 570, the multiplication of the interval becoming a division; line 572, the
+  first line's time a subtraction; line 582, `nextLine += interval` becoming `-=`: each prints more than one line a
+  second, and `aRunningNode_printsAStatusLineAtTheInterval` allows at most three in three seconds. Line 571,
+  `seconds > 0` becoming `>= 0`; line 575, `>= 0` becoming `> 0`; line 588, the interrupt removed (no coverage):
   `NodeStatusLineTest.withoutFor_theNodeWaitsUntilItIsStopped` runs a node without `--for` and without status lines
   on a thread of its own, sees it wait in `Stop.await`, interrupts it, and asserts the stop line and the interrupt
-  kept. Line 545, the subtraction becoming an addition, which prints a line whenever a wait ends:
+  kept. Line 578, the subtraction becoming an addition, which prints a line whenever a wait ends:
   `NodeStatusLineTest.forEndingBeforeTheFirstLine_printsNone`.
-- `NodeCommand$Stop`: line 345, the hook not registered; line 355, the wait not ended; line 362, the interrupt
-  removed (no coverage); line 375, `millis > 0` becoming `>= 0`; line 377, false returned; line 379, the wait
-  without a limit removed (no coverage); line 380, false returned (no coverage); line 386, the report not counted
+- `NodeCommand$Stop`: line 372, the hook not registered; line 382, the wait not ended; line 389, the interrupt
+  removed (no coverage); line 402, `millis > 0` becoming `>= 0`; line 404, false returned; line 406, the wait
+  without a limit removed (no coverage); line 407, false returned (no coverage); line 413, the report not counted
   down: `StopTest`, five tests.
 - `SweepCommand.sweep`, line 95, the line of what a sweep shows the chain removed:
   `StealthOnTheCommandLineTest.aPaymentToAnAddress_isSweptOntoTheAccount` asserts it.
@@ -792,7 +792,7 @@ Twenty-eight stay:
   its lambda (line 65), `SendCommand.run` and its lambda (line 57), `SweepCommand.run` and its lambda (line 69),
   `ChainCommand.withWallet` (line 122), `WalletCommand$Create.created` (line 113) and
   `WalletCommand$Restore.restored` (line 219). `EmptyObjectReturnValsMutator`: the `call` of `ChainCommand` (line
-  86), `GenesisCommand` (line 72), `NodeCommand` (line 143), `SyncCommand` (line 76), `WalletCommand$Create` (line
+  86), `GenesisCommand` (line 72), `NodeCommand` (line 147), `SyncCommand` (line 76), `WalletCommand$Create` (line
   84) and `WalletCommand$Restore` (line 187). Equivalent. Each returns the exit code of the method it calls, and
   every success in the package returns 0: a refusal is an exception, which a `call` turns into 1 in its `catch`.
   Read: `git grep -n 'return [1-9]' -- src/main/java/io/github/astrapi69/lethenon/cli/` names eight returns, each
@@ -807,22 +807,22 @@ Twenty-eight stay:
   chain `Mining.nextBlock(blocks, ...)` takes the chain from the genesis block (line 76 of `Mining`) and
   `Mining.nextBlock(Chain.TEST_IDENTIFIER, blocks, ...)` names it, so both build the same block. Tried: the condition
   negated, the tests that mine pass.
-- `MineCommand.run`, line 110, `VoidMethodCallMutator`, no coverage; `NodeCommand.start`, line 492,
-  `VoidMethodCallMutator`, and line 494, `EmptyObjectReturnValsMutator`, both no coverage: the line of a chain
+- `MineCommand.run`, line 110, `VoidMethodCallMutator`, no coverage; `NodeCommand.start`, line 519,
+  `VoidMethodCallMutator`, and line 521, `EmptyObjectReturnValsMutator`, both no coverage: the line of a chain
   started from the genesis block fixed in the code removed, and an empty chain returned for it. Not reachable while
   `ConsensusRules.LETHENON` fixes no genesis block: it is built with the constructor that takes no anchors (line 98
   of `ConsensusRules`). `GenesisCommand` prints the anchor to be filed, and the change that files it reaches these
   lines.
-- `NodeCommand.run`, line 219, `NegateConditionalsMutator`: `discoverPeers(!noDiscovery)` negated. Not reachable
+- `NodeCommand.run`, line 246, `NegateConditionalsMutator`: `discoverPeers(!noDiscovery)` negated. Not reachable
   from a test on one machine. The command line never keeps a loopback or private address
   (`Node.keepingLocalAddresses` is a switch for the tests inside `transport`, #194), so every address a peer of a
   test passes on is dropped whether the node discovers or not; the difference shows with public and onion
   addresses only. Tried: the condition negated, the tests that run a node pass.
-- `NodeCommand.run`, line 255, `VoidMethodCallMutator`: the call to `Stop.reported` removed. Not reachable from the
+- `NodeCommand.run`, line 282, `VoidMethodCallMutator`: the call to `Stop.reported` removed. Not reachable from the
   tests PIT runs: the hook left registered waits `Stop.REPORT_MILLIS` for a report when the JVM ends, and only a
   JVM that ends shows the wait. Detected outside PIT's sight, by
   `NodeShutdownTest.aNodeStoppedByFor_endsItsJvmWithoutTheHooksWait`.
-- `NodeCommand.runUntilStopped`, line 545, `ConditionalsBoundaryMutator`: `System.nanoTime() - nextLine >= 0`
+- `NodeCommand.runUntilStopped`, line 578, `ConditionalsBoundaryMutator`: `System.nanoTime() - nextLine >= 0`
   becoming `> 0`. Equivalent in what anybody can see: the two differ only when the clock reads exactly the
   nanosecond a line is due, and then the line comes one wait later, a wait `millisUntil` makes one millisecond.
   Tried: the comparison changed, the tests of the status line pass.

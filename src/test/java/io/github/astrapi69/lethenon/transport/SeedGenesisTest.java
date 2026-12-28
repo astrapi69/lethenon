@@ -67,11 +67,11 @@ class SeedGenesisTest
 	Path directory;
 
 	/**
-	 * A seed of each kind: the first clearnet address and the first onion address
+	 * Every seed in the code, by whichever way it is reached
 	 */
 	static Stream<PeerAddress> seeds()
 	{
-		return Stream.of(TestNetworkSeeds.CLEARNET.getFirst(), TestNetworkSeeds.ONION.getFirst());
+		return Stream.concat(TestNetworkSeeds.CLEARNET.stream(), TestNetworkSeeds.ONION.stream());
 	}
 
 	@ParameterizedTest(name = "seed {0}")

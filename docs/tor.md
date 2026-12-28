@@ -63,7 +63,7 @@ Note B's `account (ed25519): ...` line, written below as `<B account>`.
 ## 3. Node A: mines, and is an onion service
 
 ```sh
-lethenon node --chain a.lethenon --listen 18431 --mine --wallet a.wallet \
+lethenon node --chain a.lethenon --listen 18431 --no-default-peers --mine --wallet a.wallet \
     --tx-proxy tor,127.0.0.1:9050 \
     --anonymous-inbound $ZONE:18484,127.0.0.1:18484 --for 1800
 ```

@@ -52,8 +52,6 @@ import io.github.astrapi69.lethenon.Genesis;
 class TestNetworkSeedsTest
 {
 
-	private static final PeerAddress CLEARNET_SEED = TestNetworkSeeds.CLEARNET.getFirst();
-
 	private static final PeerAddress ONION_SEED = TestNetworkSeeds.ONION.getFirst();
 
 	/**
@@ -78,19 +76,25 @@ class TestNetworkSeedsTest
 	static Stream<ServedCase> servedCases()
 	{
 		Optional<Bytes> seeds = Optional.of(TestNetworkSeeds.GENESIS_HASH);
-		return Stream.of(new ServedCase("a clearnet seed", CLEARNET_SEED, seeds),
-			new ServedCase("an onion seed", ONION_SEED, seeds),
-			new ServedCase("an onion seed written in upper case",
-				new PeerAddress(ONION_SEED.host().toUpperCase(Locale.ROOT), ONION_SEED.port()),
-				seeds),
-			new ServedCase("this machine on the seeds' port",
-				new PeerAddress("127.0.0.1", CLEARNET_SEED.port()), Optional.empty()),
-			new ServedCase("the clearnet seed's host on the next port",
-				new PeerAddress(CLEARNET_SEED.host(), CLEARNET_SEED.port() + 1), Optional.empty()),
-			new ServedCase("the onion seed's host on the port before",
-				new PeerAddress(ONION_SEED.host(), ONION_SEED.port() - 1), Optional.empty()),
-			new ServedCase("another onion address on the seeds' port",
-				new PeerAddress("a".repeat(56) + ".onion", ONION_SEED.port()), Optional.empty()));
+		Stream<ServedCase> withoutTor = TestNetworkSeeds.CLEARNET.stream()
+			.flatMap(seed -> Stream.of(new ServedCase("the seed " + seed, seed, seeds),
+				new ServedCase("the host of " + seed + " on the next port",
+					new PeerAddress(seed.host(), seed.port() + 1), Optional.empty())));
+		return Stream
+			.concat(withoutTor,
+				Stream.of(new ServedCase("an onion seed", ONION_SEED, seeds),
+					new ServedCase("an onion seed written in upper case",
+						new PeerAddress(ONION_SEED.host().toUpperCase(Locale.ROOT),
+							ONION_SEED.port()),
+						seeds),
+					new ServedCase("this machine on the seeds' port",
+						new PeerAddress("127.0.0.1", ONION_SEED.port()), Optional.empty()),
+					new ServedCase("the onion seed's host on the port before",
+						new PeerAddress(ONION_SEED.host(), ONION_SEED.port() - 1),
+						Optional.empty()),
+					new ServedCase("another onion address on the seeds' port",
+						new PeerAddress("a".repeat(56) + ".onion", ONION_SEED.port()),
+						Optional.empty())));
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -121,12 +125,12 @@ class TestNetworkSeedsTest
 	}
 
 	@Test
-	@DisplayName("without Tor the seeds' IP addresses, with Tor their onion addresses, never a local one")
+	@DisplayName("without Tor the seeds' IP addresses, of which there is none at present, with Tor their onion addresses, never a local one")
 	void theRoute_choosesTheAddresses()
 	{
 		assertEquals(TestNetworkSeeds.CLEARNET, TestNetworkSeeds.reachedThrough(false));
 		assertEquals(TestNetworkSeeds.ONION, TestNetworkSeeds.reachedThrough(true));
-		assertFalse(TestNetworkSeeds.CLEARNET.isEmpty());
+		assertEquals(List.of(), TestNetworkSeeds.CLEARNET);
 		assertFalse(TestNetworkSeeds.ONION.isEmpty());
 		assertTrue(TestNetworkSeeds.CLEARNET.stream()
 			.noneMatch(address -> address.isOnion() || address.isLocal()));

@@ -30,12 +30,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
@@ -49,7 +52,7 @@ import io.github.astrapi69.lethenon.transport.TestNetworkSeeds;
 /**
  * The test network's seed nodes on the command line (#197). Every test here reaches a seed only
  * through the test SOCKS5 server, which answers for the seed's onion address with a local node;
- * nothing dials the real seed.
+ * nothing dials the real seed. Without Tor there is no seed to dial.
  */
 class TestNetworkSeedsOnTheCommandLineTest extends AbstractCliTest
 {
@@ -144,6 +147,53 @@ class TestNetworkSeedsOnTheCommandLineTest extends AbstractCliTest
 		assertTrue(out.contains("took the genesis block from the peer at 127.0.0.1:"), out);
 	}
 
+	@ParameterizedTest(name = "mining: {0}")
+	@ValueSource(booleans = { false, true })
+	@DisplayName("without --peer and without Tor there is no seed: an empty file is refused with what to do, and no chain is started")
+	void withoutAPeerOrTor_anEmptyFileIsRefused(final boolean mining)
+	{
+		thereIsNoSeedWithoutTor();
+		Path empty = directory.resolve("empty.lethenon");
+		List<String> arguments = new ArrayList<>(
+			List.of("node", "--chain", empty.toString(), "--listen", "0", "--for", "1"));
+		if (mining)
+		{
+			arguments.addAll(List.of("--mine", "--wallet", wallet));
+		}
+
+		assertEquals(1, run(password, arguments.toArray(String[]::new)), out);
+
+		assertTrue(err.contains("no seed node"), err);
+		assertTrue(err.contains("--peer"), err);
+		assertTrue(err.contains("--no-default-peers"), err);
+		assertFalse(Files.exists(empty), "a refused start writes no chain file");
+	}
+
+	@Test
+	@DisplayName("without --peer and without Tor, a node on the test network's chain says that it dials nobody and names --peer")
+	void withoutAPeerOrTor_aNodeSaysThatItDialsNobody() throws Exception
+	{
+		thereIsNoSeedWithoutTor();
+		Path chain = directory.resolve("testnet.lethenon");
+		new ChainFile(chain).write(ChainFixtures.testNetworkGenesis());
+
+		assertEquals(0, run("", "node", "--chain", chain.toString(), "--listen", "0", "--for", "1"),
+			err);
+
+		assertTrue(err.contains("no seed node"), err);
+		assertTrue(err.contains("--peer"), err);
+		assertTrue(out.contains("0 peer(s) configured"), out);
+	}
+
+	/**
+	 * The tests that call this start a node which dials every seed reached without Tor. There is
+	 * none; with one in the list they would connect to a real server, so they stop here instead
+	 */
+	private static void thereIsNoSeedWithoutTor()
+	{
+		assertEquals(List.of(), TestNetworkSeeds.CLEARNET);
+	}
+
 	@Test
 	@DisplayName("a node on a chain of its own dials no seed")
 	void aChainOfItsOwn_dialsNoSeed() throws Exception
@@ -154,6 +204,7 @@ class TestNetworkSeedsOnTheCommandLineTest extends AbstractCliTest
 				"--proxy", socks.address().toString(), "--for", "2"), err);
 
 			assertEquals(List.of(), socks.requests());
+			assertFalse(err.contains("no seed node"), err);
 		}
 	}
 
