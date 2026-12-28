@@ -188,6 +188,22 @@ class ChainExportTest
 		assertFalse(Files.exists(target), "and no chain file is there");
 	}
 
+	@Test
+	@DisplayName("a file whose name is taken is removed again, and the one that has the name is left as it is")
+	void aFileThatCannotGetItsName_isRemoved() throws Exception
+	{
+		Path target = Files.writeString(directory.resolve("out.lethenon"), "keep me",
+			StandardCharsets.UTF_8);
+
+		assertThrows(IOException.class, () -> ChainExport.writeNew(target, new byte[] { 1 }));
+
+		assertEquals("keep me", Files.readString(target, StandardCharsets.UTF_8));
+		try (Stream<Path> left = Files.list(directory))
+		{
+			assertEquals(List.of(target), left.toList());
+		}
+	}
+
 	/** The database the round trip's chain with waiting transfers migrates to */
 	private Path aDatabaseWithWaitingTransfers() throws IOException
 	{
