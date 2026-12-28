@@ -461,7 +461,7 @@ mutations, 213 detected, 17 survived, 4 without coverage. Ten of the 21 were gap
   `ChainMigration.requireTheSame` (line 171, the loop over the blocks negated): until now only a database of
   another length reached the comparison, which the count before the loop refuses.
 - `ChainExportTest.anExportWhoseChainFileCannotBeWritten_removesThePendingFileItWrote` for `ChainExport.to` (line
-  124, the condition negated, and with it the first test that reaches the lines after a failed write).
+  130, the condition negated, and with it the first test that reaches the lines after a failed write).
 
 Eleven stay:
 
@@ -481,18 +481,18 @@ Eleven stay:
   Equivalent. `position` is the table's `INTEGER PRIMARY KEY` (line 81), so SQLite gives a row inserted without
   one the next row id, in the order of the inserts, and the one place that reads `position` orders by it (line
   621). Tried: the call removed, the waiting transfers read back in their order.
-- `ChainExport.to`, line 116, `VoidMethodCallMutator`: the call to `requireTheSame` removed;
-  `ChainExport.requireTheSame`, line 173, `NegateConditionalsMutator`: the loop over the blocks negated;
-  `ChainExport.differs`, line 201, `NullReturnValsMutator`, no coverage: null returned. Not reachable: the
-  comparison fails only when a file read back differs from the bytes written into it a moment before (lines 111
-  to 115), on a file system that loses or changes what it is given. The blocks and transfers come from the
+- `ChainExport.to`, line 122, `VoidMethodCallMutator`: the call to `requireTheSame` removed;
+  `ChainExport.requireTheSame`, line 207, `NegateConditionalsMutator`: the loop over the blocks negated;
+  `ChainExport.differs`, line 235, `NullReturnValsMutator`, no coverage: null returned. Not reachable: the
+  comparison fails only when a file read back differs from the bytes written into it a moment before (lines 117
+  to 121), on a file system that loses or changes what it is given. The blocks and transfers come from the
   database the same call has just read and verified, and `CanonicalEncoding` and `LegacyPendingFile` read back
   what they write. Tried: each of the three in turn, the tests of the export pass.
-- `ChainExport.to`, line 120, `NegateConditionalsMutator`, no coverage until now: the condition that deletes the
+- `ChainExport.to`, line 126, `NegateConditionalsMutator`, no coverage until now: the condition that deletes the
   chain file after a failure negated. Equivalent where it is reached. `chainWritten` is true only after the chain
-  file is written (line 115), and the one step after that is the comparison above. Negated, the condition deletes
-  the target when the chain file was not written, and the target did not exist then (`requireFree`, line 100).
-  Tried: the new test of line 124 reaches line 120 with nothing written, and passes with the mutant as without.
+  file is written (line 121), and the one step after that is the comparison above. Negated, the condition deletes
+  the target when the chain file was not written, and the target did not exist then (`requireFree`, line 106).
+  Tried: the new test of line 130 reaches line 126 with nothing written, and passes with the mutant as without.
 - `ChainMigration.run`, line 90, `VoidMethodCallMutator`: the call to `requireTheSame` removed. Not reachable, as
   in the export: the database was written a moment before, from the same blocks, into a file deleted first (lines
   88 and 89). `finish` compares as well, and the tests of an interrupted migration reach that comparison. Tried:
