@@ -72,10 +72,11 @@ Beyond them there is a test network. There is no main chain yet: it starts with 
 [Privacy, and its honest label](#privacy-and-its-honest-label).
 
 This page describes `develop`, which becomes 0.10.0. New there since 0.9.0, and marked below: the
-command `history`, `node --threads`, and accounts and addresses written with their chain and a
-checksum, where 0.9.0 writes and reads them in bare hex. The [change log](CHANGELOG.md) has the
-rest, and [the page of 0.9.0](https://github.com/astrapi69/lethenon/blob/RELEASE-0.9.0/README.md)
-says what that release does.
+command `history`, `node --threads`, a node that says so when it has no seed node to dial, and
+accounts and addresses written with their chain and a checksum, where 0.9.0 writes and reads them in
+bare hex. The [change log](CHANGELOG.md) has the rest, and
+[the page of 0.9.0](https://github.com/astrapi69/lethenon/blob/RELEASE-0.9.0/README.md) says what that
+release does.
 
 ## Installation
 
@@ -183,7 +184,8 @@ chain. There is no message that asks a node for a balance; a wallet still comput
 a chain file.
 
 ```
-lethenon node --chain a.lethenon --listen 18431 --mine --wallet miner.wallet   # starts a test chain and mines
+lethenon node --chain a.lethenon --listen 18431 --no-default-peers \
+    --mine --wallet miner.wallet                                                # starts a test chain and mines
 lethenon node --chain b.lethenon --listen 18432 --peer 127.0.0.1:18431         # takes the chain from a
 lethenon send --chain a.lethenon --wallet w.wallet --to <account> --amount 7 --node 127.0.0.1:18431
 lethenon balance --chain b.lethenon --wallet friend.wallet                      # from b's own copy
@@ -194,8 +196,9 @@ lethenon node --chain d.lethenon --listen 18431 --tx-proxy tor,127.0.0.1:9050 \
     --anonymous-inbound <56 characters>.onion:18484,127.0.0.1:18484   # own transfers only over Tor, reachable as an onion service
 ```
 
-Without `--peer`, a node with an empty chain file or a copy of the test network's chain dials the
-seed nodes in the code, and holds the genesis block it takes from them to the hash it knows;
+There is no seed node at present, so a new node needs `--peer`. Without it, a node with an empty chain
+file or a copy of the test network's chain dials the seed nodes in the code, and holds the genesis
+block it takes from them to the hash it knows; from 0.10.0 on it says so when it knows none.
 `--no-default-peers` turns that off, for a test chain of one's own. `--mine` mines on one thread, and
 from 0.10.0 on `--threads N` lets it mine on N.
 

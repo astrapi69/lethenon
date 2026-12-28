@@ -34,20 +34,19 @@ import io.github.astrapi69.lethenon.Bytes;
 
 /**
  * The seed nodes of the test network {@code lethenon-test-2} (#197): the addresses a node dials
- * when it is given no peer, so that joining the test network needs no address. Seed node 1 runs
- * since 2026-10-15 (docs/launch/infrastructure.md). The list belongs to one chain, named by its
- * genesis hash; when the test network is started anew, the hash and the list change together.
+ * when it is given no peer. At present none of them is reached without Tor, so a node that connects
+ * directly is given a peer. The list belongs to one chain, named by its genesis hash; when the test
+ * network is started anew, the hash and the list change together.
  */
 public final class TestNetworkSeeds
 {
 
-	/** The genesis hash of the chain the seeds serve, as seed node 1 announces it in its HELLO */
+	/** The genesis hash of the chain the seeds serve, as a seed announces it in its HELLO */
 	public static final Bytes GENESIS_HASH = Bytes
 		.ofHex("0093b8db1a0cf9be2d5203659d80b42f105d2e322a1850f13da26579df411d6e");
 
-	/** The seeds' IP addresses */
-	public static final List<PeerAddress> CLEARNET = List
-		.of(new PeerAddress("185.112.144.29", 18480));
+	/** The seeds' IP addresses, none at present */
+	public static final List<PeerAddress> CLEARNET = List.of();
 
 	/** The seeds' onion addresses */
 	public static final List<PeerAddress> ONION = List.of(
@@ -64,7 +63,7 @@ public final class TestNetworkSeeds
 	 *
 	 * @param tor
 	 *            whether every outgoing connection goes through Tor's SOCKS proxy
-	 * @return the addresses
+	 * @return the addresses, empty when no seed is reached that way
 	 */
 	public static List<PeerAddress> reachedThrough(final boolean tor)
 	{

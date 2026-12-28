@@ -4,6 +4,13 @@
 Unreleased
 -------------
 
+- CHANGED BEHAVIOUR: there is no seed node of the test network at present, and the list of the seeds'
+  IP addresses, `TestNetworkSeeds.CLEARNET`, is empty. A node that is given no `--peer` and does not go
+  through Tor says so and names `--peer`. On an empty chain file it is refused, also with `--mine`,
+  which would otherwise start a chain of its own instead of joining the test network; on the test
+  network's chain it runs and waits for others to connect. A test chain of one's own starts with
+  `--no-default-peers --mine`, as before. The seed's onion address stays, and through Tor a node
+  without `--peer` still dials it
 - CHANGED BEHAVIOUR: `lethenon sync` says when it switched to a fork with more work, and how many of
   the file's blocks the fork replaced: "switched to a fork with more work: 1 block(s) of the file
   replaced by 2, now at height 2" where it printed "took 1 block(s), now at height 2", as if the

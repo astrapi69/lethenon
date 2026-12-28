@@ -41,8 +41,8 @@ import io.github.astrapi69.lethenon.transport.TestNetworkSeeds;
 
 /**
  * Which peers {@code node} dials (#197): the ones given with --peer, otherwise the test network's
- * seed nodes - by IP address without a proxy, by onion address with one - unless --no-default-peers
- * says no, or the chain file holds a chain of its own
+ * seed nodes - by IP address without a proxy, of which there is none at present, by onion address
+ * with one - unless --no-default-peers says no, or the chain file holds a chain of its own
  */
 class DefaultPeersTest
 {
@@ -93,6 +93,38 @@ class DefaultPeersTest
 	{
 		assertEquals(start.expected(), NodeCommand.peersToDial(start.given(),
 			start.noDefaultPeers(), start.throughTor(), chainOf(start.start())));
+	}
+
+	/** The peers a node dials, and whether it misses a seed node among them */
+	record MissingCase(String name, List<PeerAddress> addresses, boolean noDefaultPeers,
+		Start start, boolean expected) {
+		@Override
+		public String toString()
+		{
+			return name;
+		}
+	}
+
+	static Stream<MissingCase> missingCases()
+	{
+		List<PeerAddress> none = List.of();
+		return Stream.of(
+			new MissingCase("nobody to dial, an empty file", none, false, Start.EMPTY, true),
+			new MissingCase("nobody to dial, the test network's chain", none, false,
+				Start.TEST_NETWORK, true),
+			new MissingCase("a peer to dial", List.of(GIVEN), false, Start.TEST_NETWORK, false),
+			new MissingCase("nobody to dial, as --no-default-peers says", none, true,
+				Start.TEST_NETWORK, false),
+			new MissingCase("nobody to dial, on a chain of its own", none, false, Start.OWN_CHAIN,
+				false));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("missingCases")
+	void aNode_missesASeedOnlyWhereItWasToDialOne(final MissingCase node)
+	{
+		assertEquals(node.expected(), NodeCommand.missesASeed(node.addresses(),
+			node.noDefaultPeers(), chainOf(node.start())));
 	}
 
 	private static List<BlockBody> chainOf(final Start start)

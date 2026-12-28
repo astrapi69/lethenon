@@ -293,8 +293,9 @@ is the maintainer's decision, above all the allocation it carries.
 
 `lethenon node --chain <file> --listen <port> [--peer host:port ...] [--mine --wallet <file>] [--for <seconds>]`
 - It serves the chain file and relays.
-- With `--mine` it mines on its pool and pays the wallet. If the chain file is empty, it starts a
-  test chain, which is the same as `mine --testnet`. A block carries the longest prefix of the
+- With `--mine` it mines on its pool and pays the wallet. If the chain file is empty, it takes the
+  genesis block from a peer as below, and with `--no-default-peers` and no `--peer` it starts a test
+  chain, which is the same as `mine --testnet`. A block carries the longest prefix of the
   waiting transfers that fits the block size limit (#99). Mining runs in rounds of 100,000
   attempts; between rounds the node looks at its tip, so a block from a peer stops work on a tip
   that is no longer the tip (#94).

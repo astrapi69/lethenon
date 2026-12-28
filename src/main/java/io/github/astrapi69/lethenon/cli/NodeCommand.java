@@ -69,6 +69,9 @@ class NodeCommand implements Callable<Integer>
 	 */
 	static final int DEFAULT_ANONYMITY_PEERS = 10;
 
+	private static final String NO_SEED = "there is no seed node of " + Chain.TEST_IDENTIFIER
+		+ " to dial";
+
 	@Option(names = "--chain", required = true, description = "the chain file; empty, it is started with --mine or taken from a peer")
 	Path chain;
 
@@ -76,7 +79,8 @@ class NodeCommand implements Callable<Integer>
 	int listen;
 
 	@Option(names = "--peer", description = "host:port of a peer; repeat for more, at most 12. "
-		+ "Without one, the node dials the test network's seed nodes (--no-default-peers)")
+		+ "Without one, the node dials the test network's seed nodes, if this version knows any "
+		+ "(--no-default-peers)")
 	List<String> peers = new ArrayList<>();
 
 	@Option(names = "--proxy", description = "host:port of a SOCKS5 proxy, for Tor usually "
@@ -167,6 +171,24 @@ class NodeCommand implements Callable<Integer>
 	}
 
 	/**
+	 * Whether the node was to dial the test network's seed nodes and there is none on its way out,
+	 * so that it dials nobody without having been told to
+	 *
+	 * @param addresses
+	 *            the peers it dials, as {@link #peersToDial} names them
+	 * @param noDefaultPeers
+	 *            whether --no-default-peers was given
+	 * @param chain
+	 *            the chain it starts with
+	 * @return true when the caller has to be told
+	 */
+	static boolean missesASeed(final List<PeerAddress> addresses, final boolean noDefaultPeers,
+		final List<BlockBody> chain)
+	{
+		return addresses.isEmpty() && !noDefaultPeers && TestNetworkSeeds.serve(chain);
+	}
+
+	/**
 	 * The account --mine pays, taken from the wallet, which is closed once the key is taken (#311)
 	 *
 	 * @return the account key
@@ -215,6 +237,11 @@ class NodeCommand implements Callable<Integer>
 		if (existing.isEmpty())
 		{
 			file.write(start(addresses, beneficiary, outbound, out));
+		}
+		if (missesASeed(addresses, noDefaultPeers, existing))
+		{
+			System.err.println(NO_SEED + ": without --peer host:port this node dials nobody and "
+				+ "only waits for others to connect to it");
 		}
 		try (Node node = Node.serving(file).discoverPeers(!noDiscovery).dialingThrough(outbound))
 		{
@@ -480,8 +507,8 @@ class NodeCommand implements Callable<Integer>
 
 	/**
 	 * The genesis block of an empty chain file: taken from the first peer that answers, and mined
-	 * with --mine only when there is no peer to take it from, so that a newcomer's node --mine
-	 * joins the test network instead of starting a chain of its own (#197)
+	 * with --mine only when --no-default-peers says that there is to be none, so that a newcomer's
+	 * node --mine joins the test network instead of starting a chain of its own (#197)
 	 */
 	private List<BlockBody> start(final List<PeerAddress> addresses, final Bytes beneficiary,
 		final Outbound outbound, final PrintStream out) throws IOException
@@ -496,6 +523,12 @@ class NodeCommand implements Callable<Integer>
 		if (!addresses.isEmpty())
 		{
 			return genesisFromAPeer(addresses, outbound, out);
+		}
+		if (!noDefaultPeers)
+		{
+			throw new IllegalArgumentException(chain + " is empty, and " + NO_SEED + ": name a "
+				+ "peer to take the chain from with --peer host:port, or start a test chain of "
+				+ "your own with --no-default-peers --mine");
 		}
 		if (beneficiary != null)
 		{
