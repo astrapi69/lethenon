@@ -1,50 +1,62 @@
 ## Change log
 ----------------------
 
-Unreleased
--------------
+Version 0.10.0
+--------------
 
-- CHANGED BEHAVIOUR: there is no seed node of the test network at present, and the list of the seeds'
-  IP addresses, `TestNetworkSeeds.CLEARNET`, is empty. A node that is given no `--peer` and does not go
-  through Tor says so and names `--peer`. On an empty chain file it is refused, also with `--mine`,
-  which would otherwise start a chain of its own instead of joining the test network; on the test
-  network's chain it runs and waits for others to connect. A test chain of one's own starts with
-  `--no-default-peers --mine`, as before. The seed's onion address stays, and through Tor a node
-  without `--peer` still dials it
-- CHANGED BEHAVIOUR: `lethenon sync` says when it switched to a fork with more work, and how many of
-  the file's blocks the fork replaced: "switched to a fork with more work: 1 block(s) of the file
-  replaced by 2, now at height 2" where it printed "took 1 block(s), now at height 2", as if the
-  chain had only grown. `Sync.Synced` has a fourth component, `replaced()`, the file's blocks after
-  the last one the file and the new chain share, 0 when the chain only grew or stayed; the fork
-  brought `replaced() + taken()` blocks. A program that builds a `Synced` itself passes it as well
-- `Amount.parse` is deprecated and goes in a later version. Nothing calls it, neither this library
-  nor mystic-crypt-ui's plugin: a program that keeps an amount keeps its lethe (`Amount.lethe()`,
-  `Amount.ofLethe`), and `Amount.parseLeth` reads a typed amount and also what `toString()` writes,
-  which a test holds now. Until it goes, `parse` reads as #371 made it read
-- `Amount.toString()` writes its decimals in the digits 0-9 whatever the default format locale
-  (#370). Under a locale with digits of its own, such as `ar-EG` or `fa-IR`, the eight decimals came
-  out in that locale's digits, behind a whole part in 0-9. What is signed never changed: a block
-  holds an amount as its lethe, a number, not as text. The text reached what the commands print and
-  what a program shows
-- CHANGED BEHAVIOUR: `Amount.parse` reads only what `toString()` writes (#371): the digits 0-9
-  without a leading zero, a point and exactly eight decimals. It read more, since both parts went to
-  `Long.parseLong`, which takes a sign and any Unicode decimal digit: `1.-0000001` was read as
-  0.99999999 LETH, `0.+0000001` as one lethe, `+1.00000000` and the Arabic-Indic one followed by
-  `.00000000` as one LETH. Every other text is refused with an `IllegalArgumentException` that names
-  it, and so is a text of that form beyond the largest amount, 92233720368.54775807, which was an
-  `ArithmeticException` or a `NumberFormatException` without the text. `Amount.parseLeth`, which the
-  command line reads typed amounts with, is not changed
-- `lethenon sync` writes the chain it ends on also when the peer is on a fork with more work and no
-  more blocks than the file held: until now the file kept the lighter chain, while the sync reported
-  the height of the fork it had taken. `Sync.once` writes whenever the chain changed; `Synced.taken()`
-  stays the difference in blocks, which is 0 or less after such a switch
-- A wallet can be closed (#311): `Wallet` is `AutoCloseable`, and `close()` overwrites the entropy and
-  the seed it keeps. Every use of a closed wallet throws an `IllegalStateException` rather than
-  answering with the keys of a seed of zeros, writing it to a wallet file included; closing it again
-  does nothing, and a close waits for a key being derived instead of overwriting the seed under it.
-  Every command that opens or makes a wallet closes it once it has what it needs, on success and when
-  it refuses; `mine` and `node --mine` close it as soon as they have the account to pay, before they
-  mine
+**0.10.0 shows a wallet's history, writes addresses with a checksum, and lets a transfer reach the node
+that serves the chain file.** Three things to know before the update:
+
+- **The chain database has a new format.** The first write of 0.10.0 lifts a chain database of 0.6.0 to
+  0.9.0 to version 2 of its tables, and from then on those versions refuse the file, and so does every
+  program built on them, such as mystic-crypt-ui's plugin until it moves to 0.10.0. Copy the chain file
+  before the first start if you may want to go back; without a copy, `lethenon export` writes a file
+  that 0.9.0 reads.
+- **There is no seed node of the test network at present.** A new node needs `--peer <host>:<port>`, the
+  address of a node somebody you know runs; a node without one says so.
+- **Update both sides of a transfer.** 0.10.0 prints accounts and addresses as `tleth1:...`, which 0.9.0
+  and earlier refuse; the old form is still read on the test chain.
+
+SECURITY:
+
+- Fixes a security issue; its advisory follows once this release is on Maven Central.
+
+FORMAT:
+
+- **The chain database has version 2 of its tables** (#299, ADR 0006), which adds the table
+  `served`, the mark a listening node sets on the file it serves. This version reads versions 1 and 2,
+  and every write lifts a database of version 1, in the same transaction; reading lifts nothing. 0.6.0
+  to 0.9.0, and the desktop plugin built on them, refuse a database of version 2 with "has tables of
+  version 2". A file lifted while an older program has it open fails at that program's next access,
+  loudly. `lethenon export` still writes a chain file of 0.5.0
+- **The wallet file, the block encoding, HELLO and the peer list are those of 0.9.0**, and so are the
+  chain identifier and the genesis block of the test network: wallets move between the two versions, and
+  nodes of both talk to each other.
+- **Measured against the published 0.9.0** (`docs/launch/compatibility-0.10.0/`):
+  - 0.9.0 is the tar.gz of the GitHub release, its `.sha256` and its signature by the release key's
+    signing subkey checked. This one was built from fc979a7, whose code and build are the release's,
+    with the full gate (`bash docs/launch/compatibility-0.10.0/build.sh fc979a7`: 132 classes, 1558
+    tests, 0 failures, 0 errors, 1 skipped). `measure.sh` next to it ran both command lines: 86 rows,
+    0 not as expected.
+  - Each version wrote a test chain of four blocks: an Ed25519 transfer of 12.5 LETH, 20 LETH to a
+    published address and its sweep, and 100 LETH to the holder's ML-DSA-65 account with 5 LETH from
+    it. Both compute the recipient's 17.5 LETH and the address owner's 20 LETH.
+  - **This version on 0.9.0's chain:** the same balances, and reading leaves the file as it was. A
+    transfer of 7 LETH left waiting by 0.9.0 is mined by this version, whose first write says that it
+    lifted the tables from version 1 to version 2: the recipient holds 24.5 LETH after 5 blocks.
+  - **0.9.0 on a chain of version 2:** `balance` and `mine` end with exit code 1 and "has tables of
+    version 2 and this build reads version 1; it is not used", and the file stays as it was.
+  - **The way back:** `lethenon export` writes the chain and what waits as a chain file of 0.5.0.
+    0.9.0 reads it, mines the transfer that waited, and has a database of version 1 again: 25.5 LETH
+    after 6 blocks.
+  - **Wallets in both directions:** each version computes the balances of the other's wallets.
+    0.9.0 refuses an account or an address in the new form; this version takes the old form and says
+    that it has no checksum.
+  - **The network:** `lethenon sync` fetches the chain in both directions, and a node of each version
+    takes the blocks a miner of the other mines: 177 each in the 12 seconds the miners ran.
+- **For programs, one constructor is gone**: that of the record `Sync.Synced`, which has a fourth
+  component. Everything else public in 0.9.0 is still there, compared with `javap -protected` over both
+  jars, the command line's package left out.
 - A command that writes into a chain database of 0.6.0 to 0.9.0 says that it lifted the database's
   tables from version 1 to version 2, in one line on standard output when it happens, before
   anything else it prints about the chain: lethenon 0.9.0 and earlier can no longer read the chain
@@ -52,12 +64,38 @@ Unreleased
   beforehand whether the next write lifts them, reading the version and changing no file, and
   `ChainFile(Path, Consumer<Migration>, Consumer<Lift>)` learns of each `ChainFile.Lift` once the
   write that made it is committed
-- A wallet overwrites the 32 bytes each of its key pairs is made from once the pair exists, and also
-  when the pair is refused; the randomness the platform's generator reads them from keeps no copy of
-  its own. Every node those bytes are derived through is overwritten as well, its private key and its
-  chain code: mystic-crypt 14.0 closes all but the last one, and the wallet closes that one
-  (mystic-crypt#422). Out of reach of this library: the copies the JDK makes inside `Mac` and
-  `SecretKeySpec`
+
+ADDED:
+
+- `lethenon history --chain <file> --wallet <file>` prints the wallet's history (#266): one line per
+  movement, with its block and time or "waiting for a block", its direction and kind, the amount, the
+  fee the wallet paid, the other side and the memo, then a line that says what was read and what it
+  adds up to. A payment out to a one-time destination names no address, since the address it was
+  made for is not in the chain; a chain that does not verify is refused with exit code 1
+- A wallet's history, computed from the chain the caller holds and asked of nobody (#266):
+  `WalletHistory.of(chain, waiting, accounts, address, viewPrivateKey)` lists every movement of the
+  wallet's money in the order of the chain, each with its block and time or "waiting", its
+  direction (in, out, or within the wallet), its kind (a transfer to an account, a payment to a
+  one-time destination, a sweep, a block reward), the amount, the fee the wallet paid, the
+  counterparty and the memo. A sweep and a transfer between the wallet's two accounts read as one
+  movement within the wallet, of which only the fee leaves it. The movements in blocks add up to
+  what the replayed state holds on the wallet's accounts and on its recognised one-time
+  destinations; a waiting transfer is listed and not counted, and one whose signature does not
+  verify is left out. Like `WalletScan` it takes the view private key and no spending key, and a
+  chain that does not verify has no history
+- An address is written with its chain and a checksum (#309, ADR 0007): `leth1:` or `tleth1:`, the
+  keys as before and 8 hex characters of SHA-256, read through `AddressText` in the order the record
+  fixes - normalise, form, checksum, network, keys - so a mistyped, truncated or garbled address, an
+  unknown version and an address of the other chain are each refused with their own message.
+  Normalising drops 24 listed spaces anywhere, at the start and the end too, and refuses every other
+  character outside ASCII letters, digits and `:` with its position and code point, invisible ones
+  such as U+200B and U+FEFF and direction controls such as U+202E included; the seed phrase reader
+  takes the same 24 from the same list (`TypedText`) and reads exactly what it read before. The
+  command line prints the new form everywhere it prints an account or an address, and `wallet
+  create` and `wallet restore` print both chains' forms. A program on a lethenon from before this
+  change, such as mystic-crypt-ui's plugin before its version bump, refuses the new form; the old
+  forms are still read on the test chain and as a recorded address, and `PublishedAddress.parse`
+  reads both
 - `node --mine --threads N` mines on N threads, from 1, the default, to as many as the machine has
   processors; any other number is refused before the password is read (#201). Thread `i` of `N` tries
   the counters `i, i+N, i+2N, ...` of the same block, so no two try the same pun, and the first block
@@ -66,6 +104,13 @@ Unreleased
   0 of 1, and `Miner.start(node, beneficiary, pun, threads)`. The mining threads are platform threads
   now, also the one of the default, so that they cannot hold the carriers the node's virtual threads
   answer its peers on
+- A wallet can be closed (#311): `Wallet` is `AutoCloseable`, and `close()` overwrites the entropy and
+  the seed it keeps. Every use of a closed wallet throws an `IllegalStateException` rather than
+  answering with the keys of a seed of zeros, writing it to a wallet file included; closing it again
+  does nothing, and a close waits for a key being derived instead of overwriting the seed under it.
+  Every command that opens or makes a wallet closes it once it has what it needs, on success and when
+  it refuses; `mine` and `node --mine` close it as soon as they have the account to pay, before they
+  mine
 - The 24 words of a wallet go in and out as a character array the caller overwrites, as the password
   does (#311): `Wallet.phraseChars()` and `Wallet.fromPhrase(char[])`, `SeedPhrase.phraseChars(byte[])`
   and `SeedPhrase.toEntropy(char[])`. `Wallet.phrase()`, `Wallet.fromPhrase(String)`,
@@ -80,53 +125,46 @@ Unreleased
   library: the platform's PBKDF2 key keeps a copy of the words and of the seed until the collector
   reaches it, the buffers of standard input and output hold the characters too, and a wallet keeps
   its entropy and its seed for as long as it is used
-- A command that migrates a chain file of 0.5.0 into a database says so (#219): one line on standard
-  output, before anything else it prints about the chain and before a node's start line, naming the
-  chain, the blocks and waiting transfers it compared and the old files it kept, and that 0.5.0 can no
-  longer read the chain. A migration an earlier run began and this one finished says that instead. For
-  programs: `new ChainFile(path, consumer)` hands each migration to the consumer as a
-  `ChainFile.Migration`; `new ChainFile(path)` reports nothing, as before
 - `ChainFile.needsMigration()` says whether the next read or write of a chain starts with a migration
   from the file format of 0.5.0 into a database, before it happens (#222): true for a file that is
   not an SQLite database and for a migration an earlier run stopped between its two renames, false
   for a database and when there is no chain yet. It reads at most the first 16 bytes of the file and
   creates, changes and deletes nothing, so a program can say what the migration does, and that 0.5.0
   cannot read the chain afterwards, before the first read
-- Reproducible builds are checked on every push and pull request (#310): the workflow
-  `reproducible.yml` builds the jar, its sources and javadoc jars and the command line's zip and
-  tar.gz twice from the same commit, in two checkouts and in another time zone, locale and umask, and
-  fails naming the archive that differs. The README's "Rebuilding a release" says how to rebuild a
-  release from its tag and compare it with Maven Central and the GitHub release; 0.9.0 rebuilt that
-  way gives all five of its files byte for byte, and the release notes link it from now on
-- A wallet's history, computed from the chain the caller holds and asked of nobody (#266):
-  `WalletHistory.of(chain, waiting, accounts, address, viewPrivateKey)` lists every movement of the
-  wallet's money in the order of the chain, each with its block and time or "waiting", its
-  direction (in, out, or within the wallet), its kind (a transfer to an account, a payment to a
-  one-time destination, a sweep, a block reward), the amount, the fee the wallet paid, the
-  counterparty and the memo. A sweep and a transfer between the wallet's two accounts read as one
-  movement within the wallet, of which only the fee leaves it. The movements in blocks add up to
-  what the replayed state holds on the wallet's accounts and on its recognised one-time
-  destinations; a waiting transfer is listed and not counted, and one whose signature does not
-  verify is left out. Like `WalletScan` it takes the view private key and no spending key, and a
-  chain that does not verify has no history
-- `lethenon history --chain <file> --wallet <file>` prints the wallet's history (#266): one line per
-  movement, with its block and time or "waiting for a block", its direction and kind, the amount, the
-  fee the wallet paid, the other side and the memo, then a line that says what was read and what it
-  adds up to. A payment out to a one-time destination names no address, since the address it was
-  made for is not in the chain; a chain that does not verify is refused with exit code 1
-- An address is written with its chain and a checksum (#309, ADR 0007): `leth1:` or `tleth1:`, the
-  keys as before and 8 hex characters of SHA-256, read through `AddressText` in the order the record
-  fixes - normalise, form, checksum, network, keys - so a mistyped, truncated or garbled address, an
-  unknown version and an address of the other chain are each refused with their own message.
-  Normalising drops 24 listed spaces anywhere, at the start and the end too, and refuses every other
-  character outside ASCII letters, digits and `:` with its position and code point, invisible ones
-  such as U+200B and U+FEFF and direction controls such as U+202E included; the seed phrase reader
-  takes the same 24 from the same list (`TypedText`) and reads exactly what it read before. The
-  command line prints the new form everywhere it prints an account or an address, and `wallet
-  create` and `wallet restore` print both chains' forms. A program on a lethenon from before this
-  change, such as mystic-crypt-ui's plugin before its version bump, refuses the new form; the old
-  forms are still read on the test chain and as a recorded address, and `PublishedAddress.parse`
-  reads both
+- A command that migrates a chain file of 0.5.0 into a database says so (#219): one line on standard
+  output, before anything else it prints about the chain and before a node's start line, naming the
+  chain, the blocks and waiting transfers it compared and the old files it kept, and that 0.5.0 can no
+  longer read the chain. A migration an earlier run began and this one finished says that instead. For
+  programs: `new ChainFile(path, consumer)` hands each migration to the consumer as a
+  `ChainFile.Migration`; `new ChainFile(path)` reports nothing, as before
+
+CHANGED:
+
+- CHANGED BEHAVIOUR: there is no seed node of the test network at present, and the list of the seeds'
+  IP addresses, `TestNetworkSeeds.CLEARNET`, is empty. A node that is given no `--peer` and does not go
+  through Tor says so and names `--peer`. On an empty chain file it is refused, also with `--mine`,
+  which would otherwise start a chain of its own instead of joining the test network; on the test
+  network's chain it runs and waits for others to connect. A test chain of one's own starts with
+  `--no-default-peers --mine`, as before. The seed's onion address stays, and through Tor a node
+  without `--peer` still dials it
+- CHANGED BEHAVIOUR: a transfer written into a chain file that a node serves reaches the node
+  (#299, ADR 0003). Before, the node wrote its pool over the file's waiting transfers at its next
+  block, and a transfer that `send` without `--node` or another program had written there was gone
+  without a word. A node that listens now marks the file it serves with its address, its process id
+  and the start of its process, and removes the mark when it stops. `send` and `faucet` without
+  `--node` hand the transfer to the node of a live mark, and fail with a message naming `--node`,
+  writing nothing, when it does not take it; on a mark a killed node left behind they write into
+  the file and say so. Before a node writes its pool over the file, it offers its pool every waiting
+  transfer there that it did not write, in the same transaction: one admitted is sent on as its own,
+  one refused is dropped with a refusal on its output. For programs: `ChainFile.servedBy()` and
+  `ServingNode.isRunning()` ask whether a node serves the file, `ChainFile.writeMerging` writes the
+  way a node does, and `ChainFile.markServedBy` and `unmarkServedBy` set and remove the mark
+- CHANGED BEHAVIOUR: a seed of the test network is held to the genesis block in the code (#342,
+  ADR 0003). A node or a sync on an empty chain file that takes its genesis block from a seed's
+  address, clearnet or onion, dialled by default or given with `--peer`, refuses it unless the
+  seed's HELLO announces `TestNetworkSeeds.GENESIS_HASH`; the refusal names the seed and both
+  hashes, nothing is written, and a node tries its next peer. Before, whatever answered at a seed's
+  address chose the chain a newcomer joined. Any other peer is still trusted on first use
 - CHANGED BEHAVIOUR: a failed attempt on an address no longer forgets it (#296, ADR 0003). A dial
   that is refused, or a connection that ends without a handshake, counts a failure: the address
   waits 60 seconds, twice as long after each further counted failure and at most an hour, and is
@@ -142,6 +180,49 @@ Unreleased
   address, and a connection that ends without a handshake records its failure before the address
   leaves its handshake, on the clearnet and in the anonymity zone. No family caller is affected:
   `PeerBook` and `Discovery` are package-private
+- CHANGED BEHAVIOUR: `lethenon sync` says when it switched to a fork with more work, and how many of
+  the file's blocks the fork replaced: "switched to a fork with more work: 1 block(s) of the file
+  replaced by 2, now at height 2" where it printed "took 1 block(s), now at height 2", as if the
+  chain had only grown. `Sync.Synced` has a fourth component, `replaced()`, the file's blocks after
+  the last one the file and the new chain share, 0 when the chain only grew or stayed; the fork
+  brought `replaced() + taken()` blocks. A program that builds a `Synced` itself passes it as well
+- CHANGED BEHAVIOUR: `Amount.parse` reads only what `toString()` writes (#371): the digits 0-9
+  without a leading zero, a point and exactly eight decimals. It read more, since both parts went to
+  `Long.parseLong`, which takes a sign and any Unicode decimal digit: `1.-0000001` was read as
+  0.99999999 LETH, `0.+0000001` as one lethe, `+1.00000000` and the Arabic-Indic one followed by
+  `.00000000` as one LETH. Every other text is refused with an `IllegalArgumentException` that names
+  it, and so is a text of that form beyond the largest amount, 92233720368.54775807, which was an
+  `ArithmeticException` or a `NumberFormatException` without the text. `Amount.parseLeth`, which the
+  command line reads typed amounts with, is not changed
+- mystic-crypt 14.0 and crypt-data 13.4 under the library, from 13.10 and 13.3. With them come Bouncy
+  Castle 1.87, guava 33.8.0, jackson 2.23.1, commons-lang3 3.22.0 and commons-text 1.15.0, and
+  commons-beanutils, commons-collections 3.2.2, commons-logging and jobj-compare leave the class path:
+  the command line ships 39 jars where 0.9.0 shipped 43
+- sqlite-jdbc 3.55.0.0, from 3.54.1.0. The build runs on Gradle 9.9.3
+- Reproducible builds are checked on every push and pull request (#310): the workflow
+  `reproducible.yml` builds the jar, its sources and javadoc jars and the command line's zip and
+  tar.gz twice from the same commit, in two checkouts and in another time zone, locale and umask, and
+  fails naming the archive that differs. The README's "Rebuilding a release" says how to rebuild a
+  release from its tag and compare it with Maven Central and the GitHub release; 0.9.0 rebuilt that
+  way gives all five of its files byte for byte, and the release notes link it from now on
+
+FIXED:
+
+- `lethenon sync` writes the chain it ends on also when the peer is on a fork with more work and no
+  more blocks than the file held: until now the file kept the lighter chain, while the sync reported
+  the height of the fork it had taken. `Sync.once` writes whenever the chain changed; `Synced.taken()`
+  stays the difference in blocks, which is 0 or less after such a switch
+- `Amount.toString()` writes its decimals in the digits 0-9 whatever the default format locale
+  (#370). Under a locale with digits of its own, such as `ar-EG` or `fa-IR`, the eight decimals came
+  out in that locale's digits, behind a whole part in 0-9. What is signed never changed: a block
+  holds an amount as its lethe, a number, not as text. The text reached what the commands print and
+  what a program shows
+- A wallet overwrites the 32 bytes each of its key pairs is made from once the pair exists, and also
+  when the pair is refused; the randomness the platform's generator reads them from keeps no copy of
+  its own. Every node those bytes are derived through is overwritten as well, its private key and its
+  chain code: mystic-crypt 14.0 closes all but the last one, and the wallet closes that one
+  (mystic-crypt#422). Out of reach of this library: the copies the JDK makes inside `Mac` and
+  `SecretKeySpec`
 - `Node.close()` returns once the node's ports no longer take a connection (#325). It returned
   while the thread accepting on a listener had not yet finished closing it, and a dial right after
   `close()` was taken and reset instead of refused: 139 of 200 such dials without load. `close()`
@@ -150,6 +231,9 @@ Unreleased
   counted outside the step that takes an address, and the last free slot could go to both: one
   dial was refused for the node's own limit, and its address stayed undialled while the node was
   full
+- A node that has printed its start line always prints its stop line and what it refused when it is
+  stopped (#336). It registered the hook that prints them after the start line, so a node stopped in
+  between ended without either
 - `SeedPhrase` no longer says that a phrase with one wrong word is never read as another wallet.
   The checksum of 24 words is eight bits, and of 12 words four, so about one wrong phrase in 256,
   or in 16, still holds its checksum and is a valid phrase of another wallet; the class comment
@@ -157,30 +241,13 @@ Unreleased
   wrong word is refused" took a wallet of fresh randomness and failed for the one wallet in 256
   whose changed phrase is valid, as it did once in CI; it takes a fixed wallet now, and a test of
   its own holds the case it failed on
-- CHANGED BEHAVIOUR: a seed of the test network is held to the genesis block in the code (#342,
-  ADR 0003). A node or a sync on an empty chain file that takes its genesis block from a seed's
-  address, clearnet or onion, dialled by default or given with `--peer`, refuses it unless the
-  seed's HELLO announces `TestNetworkSeeds.GENESIS_HASH`; the refusal names the seed and both
-  hashes, nothing is written, and a node tries its next peer. Before, whatever answered at a seed's
-  address chose the chain a newcomer joined. Any other peer is still trusted on first use
-- CHANGED BEHAVIOUR: a transfer written into a chain file that a node serves reaches the node
-  (#299, ADR 0003). Before, the node wrote its pool over the file's waiting transfers at its next
-  block, and a transfer that `send` without `--node` or another program had written there was gone
-  without a word. A node that listens now marks the file it serves with its address, its process id
-  and the start of its process, and removes the mark when it stops. `send` and `faucet` without
-  `--node` hand the transfer to the node of a live mark, and fail with a message naming `--node`,
-  writing nothing, when it does not take it; on a mark a killed node left behind they write into
-  the file and say so. Before a node writes its pool over the file, it offers its pool every waiting
-  transfer there that it did not write, in the same transaction: one admitted is sent on as its own,
-  one refused is dropped with a refusal on its output. For programs: `ChainFile.servedBy()` and
-  `ServingNode.isRunning()` ask whether a node serves the file, `ChainFile.writeMerging` writes the
-  way a node does, and `ChainFile.markServedBy` and `unmarkServedBy` set and remove the mark
-- CHANGED FORMAT: the chain database has version 2 of its tables (#299, ADR 0006), which adds the
-  table `served` for that mark. This version reads versions 1 and 2, and every write lifts a
-  database of version 1, in the same transaction; reading lifts nothing. 0.6.0 to 0.9.0, and the
-  desktop plugin built on them, refuse a database of version 2 with "has tables of version 2". A
-  file lifted while an older program has it open fails at that program's next access, loudly.
-  `lethenon export` still writes a chain file of 0.5.0
+
+DEPRECATED:
+
+- `Amount.parse` is deprecated and goes in a later version. Nothing calls it, neither this library
+  nor mystic-crypt-ui's plugin: a program that keeps an amount keeps its lethe (`Amount.lethe()`,
+  `Amount.ofLethe`), and `Amount.parseLeth` reads a typed amount and also what `toString()` writes,
+  which a test holds now. Until it goes, `parse` reads as #371 made it read
 
 Version 0.9.0
 -------------
