@@ -50,7 +50,7 @@ the coin listings before it was picked, because a name collision is cheaper to a
 
 ## Status
 
-The latest release is 0.9.0. The five milestones the project was cut into are built
+The latest release is 0.10.0. The five milestones the project was cut into are built
 ([#1](https://github.com/astrapi69/lethenon/issues/1) is the brainstorm with the reasoning,
 [#2](https://github.com/astrapi69/lethenon/issues/2) the cut):
 
@@ -71,12 +71,9 @@ Beyond them there is a test network. There is no main chain yet: it starts with 
 [open issues](https://github.com/astrapi69/lethenon/issues); what is postponed, and why, is in
 [Privacy, and its honest label](#privacy-and-its-honest-label).
 
-This page describes `develop`, which becomes 0.10.0. New there since 0.9.0, and marked below: the
-command `history`, `node --threads`, a node that says so when it has no seed node to dial, and
-accounts and addresses written with their chain and a checksum, where 0.9.0 writes and reads them in
-bare hex. The [change log](CHANGELOG.md) has the rest, and
-[the page of 0.9.0](https://github.com/astrapi69/lethenon/blob/RELEASE-0.9.0/README.md) says what that
-release does.
+Coming from 0.9.0 or earlier: the first write of 0.10.0 lifts a chain database to a format those
+versions refuse, and they refuse its `tleth1:` addresses too. The [change log](CHANGELOG.md) says what
+that means for going back, and what else each release brought.
 
 ## Installation
 
@@ -89,7 +86,7 @@ losers.
 Gradle:
 
 ```groovy
-implementation "io.github.astrapi69:lethenon:0.9.0"
+implementation "io.github.astrapi69:lethenon:0.10.0"
 ```
 
 Maven:
@@ -98,7 +95,7 @@ Maven:
 <dependency>
     <groupId>io.github.astrapi69</groupId>
     <artifactId>lethenon</artifactId>
-    <version>0.9.0</version>
+    <version>0.10.0</version>
 </dependency>
 ```
 
@@ -123,11 +120,11 @@ lethenon send    --chain chain.lethenon --wallet w.wallet --to <account> --amoun
 lethenon send    --chain chain.lethenon --wallet w.wallet --to-address <address> --amount 12.5
 lethenon sweep   --chain chain.lethenon --wallet w.wallet       # one-time payments onto the account
 lethenon balance --chain chain.lethenon --wallet w.wallet       # replays the chain, asks nobody
-lethenon history --chain chain.lethenon --wallet w.wallet       # every movement of the wallet's money, the waiting ones last (0.10.0)
+lethenon history --chain chain.lethenon --wallet w.wallet       # every movement of the wallet's money, the waiting ones last
 lethenon export  --chain chain.lethenon --to old.lethenon       # the chain as 0.5.0 reads it, waiting transfers too
 ```
 
-From 0.10.0 on, an account and a published address are written with their chain and a checksum,
+An account and a published address are written with their chain and a checksum,
 `tleth1:` on the test chain and `leth1:` on the main chain
 ([ADR 0007](docs/adr/0007-address-format.md)): a mistyped or truncated one is refused before
 anything is signed, and one of the other chain too.
@@ -198,9 +195,9 @@ lethenon node --chain d.lethenon --listen 18431 --tx-proxy tor,127.0.0.1:9050 \
 
 There is no seed node at present, so a new node needs `--peer`. Without it, a node with an empty chain
 file or a copy of the test network's chain dials the seed nodes in the code, and holds the genesis
-block it takes from them to the hash it knows; from 0.10.0 on it says so when it knows none.
+block it takes from them to the hash it knows; it says so when it knows none.
 `--no-default-peers` turns that off, for a test chain of one's own. `--mine` mines on one thread, and
-from 0.10.0 on `--threads N` lets it mine on N.
+`--threads N` lets it mine on N.
 
 A node keeps its chain file, and the transfers waiting in it, up to date while it runs.
 `send --node` hands the transfer to the node that serves the file named by `--chain`. Without
@@ -351,7 +348,7 @@ Maven Central:
 
 ```sh
 gpg --keyserver hkps://keys.openpgp.org --recv-keys 5B2FA6B11E298BC09287F423D8C403518C49CA75
-gpg --verify lethenon-0.9.0.jar.asc lethenon-0.9.0.jar
+gpg --verify lethenon-0.10.0.jar.asc lethenon-0.10.0.jar
 ```
 
 From 0.5.0 on, the GitHub release of every version also carries the command line, the content of
@@ -359,8 +356,8 @@ From 0.5.0 on, the GitHub release of every version also carries the command line
 (`.asc`) and a SHA-256 and a SHA-512 file next to it:
 
 ```sh
-gpg --verify lethenon-0.9.0.tar.gz.asc lethenon-0.9.0.tar.gz
-sha256sum -c lethenon-0.9.0.tar.gz.sha256
+gpg --verify lethenon-0.10.0.tar.gz.asc lethenon-0.10.0.tar.gz
+sha256sum -c lethenon-0.10.0.tar.gz.sha256
 ```
 
 gpg answers `Good signature` and prints the `Primary key fingerprint`, for a release signed by the
@@ -376,7 +373,7 @@ and tar.gz - can be rebuilt from the tag, with a JDK 25, and come out byte for b
 (#314, #310):
 
 ```sh
-git clone --branch RELEASE-0.9.0 https://github.com/astrapi69/lethenon.git
+git clone --branch RELEASE-0.10.0 https://github.com/astrapi69/lethenon.git
 cd lethenon
 ./gradlew jar sourcesJar javadocJar distZip distTar -x test
 ```
@@ -385,7 +382,7 @@ Then compare the jars with the SHA-512 that Maven Central keeps next to each fil
 with the `.sha256` files of the GitHub release:
 
 ```sh
-v=0.9.0
+v=0.10.0
 for c in "" -sources -javadoc; do
   echo "$(curl -fsS https://repo1.maven.org/maven2/io/github/astrapi69/lethenon/$v/lethenon-$v$c.jar.sha512)  build/libs/lethenon-$v$c.jar" | sha512sum -c
 done

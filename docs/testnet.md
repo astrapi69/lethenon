@@ -42,7 +42,7 @@ The command line comes as `lethenon-X.Y.Z.tar.gz` and `lethenon-X.Y.Z.zip` on th
 with a signature (`.asc`) and checksums (`.sha256`, `.sha512`):
 
 ```sh
-VERSION=0.9.0
+VERSION=0.10.0
 BASE=https://github.com/astrapi69/lethenon/releases/download/RELEASE-$VERSION
 curl -LO "$BASE/lethenon-$VERSION.tar.gz"
 curl -LO "$BASE/lethenon-$VERSION.tar.gz.asc"
@@ -101,7 +101,7 @@ The genesis block is taken as the peer hands it over
 Given no `--peer`, a node dials the test network's seed nodes, which the program knows without being
 told. It also carries the hash of the test network's genesis block, and a server at a seed node's
 address that announces another one is refused, with both hashes in the message, before anything is
-taken from it (#342). From 0.10.0 on, a node that knows no seed node to dial says so and names
+taken from it (#342). A node that knows no seed node to dial says so and names
 `--peer`: on an empty chain file it stops there, also with `--mine`, and on a chain file of the test
 network it runs and waits for others to connect to it.
 
@@ -127,6 +127,18 @@ bin/lethenon sync --chain ~/lethenon/testnet.lethenon --peer <host>:<port>
 `--no-default-peers` makes a node dial nobody but the peers given with `--peer`. It is what you use for
 a test chain of your own (`--no-default-peers --mine` on an empty file). A node whose chain file holds
 a chain of its own never dials the seed nodes anyway.
+
+### Coming from 0.6.0 to 0.9.0
+
+The first command or node of 0.10.0 that writes into the chain database lifts it to version 2 of its
+tables and says so in a line of its own; reading changes nothing. **After that, 0.9.0 and earlier
+refuse the file**: "has tables of version 2 and this build reads version 1; it is not used". To be able
+to go back, copy the chain file somewhere else before the first start of 0.10.0, or let 0.10.0 write one
+0.9.0 reads, with the waiting transfers beside it:
+
+```sh
+bin/lethenon export --chain ~/lethenon/testnet.lethenon --to ~/lethenon/for-0.9.0.lethenon
+```
 
 ### Coming from 0.5.0
 
