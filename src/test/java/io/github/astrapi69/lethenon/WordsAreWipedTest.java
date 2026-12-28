@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,7 +35,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
+
+import javax.crypto.spec.PBEKeySpec;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,10 +54,12 @@ import io.github.astrapi69.mystic.crypt.secret.SecretShare;
 /**
  * Every copy of the entropy or of the words a wallet makes on its way is overwritten before it is
  * dropped (#311): the fresh entropy of a new wallet, the entropy of the words or of the shares, the
- * checksum of the entropy, the words the seed is stretched from, the characters of a deprecated
- * String form. Each copy is kept by the test as it is handed out and asserted zero-filled after the
- * call returns, the wallet made or refused - a dropped reference would show nothing. The same holds
- * for what each key of a wallet is derived through.
+ * checksum of the entropy, the words the seed is stretched from and the key spec that holds them,
+ * the characters of a deprecated String form, and what each key of a wallet is derived through.
+ * <p>
+ * The test watches with mystic-crypt's {@link SecretCopies#watch}, which shows every copy that went
+ * through a SecretCopies once it is overwritten, the wallet made or refused. So a copy that is only
+ * dropped is one that is missing from the list each test names.
  */
 class WordsAreWipedTest
 {
@@ -63,58 +67,75 @@ class WordsAreWipedTest
 	/** Entropy whose words are not all the same, and whose checksum is not zero */
 	private static final byte[] ENTROPY = entropy();
 
-	/** Keeps every copy handed out, in the order it was handed out */
-	private static final class Copies implements Consumer<Object>
+	/** Every copy a call overwrote, in the order they were overwritten */
+	private static final class Copies
 	{
 
-		private final List<Object> held = new ArrayList<>();
+		private final List<Object> overwritten = new ArrayList<>();
 
-		@Override
-		public void accept(final Object copy)
+		/** What a call gives, made while this watches it */
+		<T> T of(final Supplier<T> call)
 		{
-			held.add(copy);
-		}
-
-		/**
-		 * Asserts how many copies were handed out, of which kind in order, and that each one is
-		 * zero-filled now
-		 */
-		void assertEachIsZeroNow(final String... kinds)
-		{
-			assertEquals(List.of(kinds), kinds(), "the copies handed out, in order");
-			for (int index = 0; index < held.size(); index++)
+			try (SecretCopies.Watch watching = SecretCopies.watch(overwritten::add))
 			{
-				assertFalse(holdsAnything(held.get(index)),
-					"copy " + index + " (" + kinds[index] + ") is zero-filled, not merely dropped");
+				return call.get();
 			}
 		}
 
-		/** Which kind of copy each one handed out is, in order */
-		List<String> kinds()
+		/**
+		 * Asserts how many copies were overwritten, of which kind in order, and that each one holds
+		 * nothing now
+		 */
+		void assertEachIsZeroNow(final String... kinds)
 		{
-			return held.stream().map(Copies::kindOf).toList();
+			assertEquals(List.of(kinds), kinds(), "the copies overwritten, in order");
+			for (int index = 0; index < overwritten.size(); index++)
+			{
+				assertFalse(holdsAnything(overwritten.get(index)),
+					"copy " + index + " (" + kinds[index] + ") holds nothing any more");
+			}
 		}
 
-		Object get(final int index)
+		/** Which kind of copy each one is, in order */
+		List<String> kinds()
 		{
-			return held.get(index);
+			return overwritten.stream().map(Copies::kindOf).toList();
 		}
 
 		private static String kindOf(final Object copy)
 		{
-			return copy instanceof char[] characters
-				? "characters"
-				: "bytes " + ((byte[])copy).length;
+			return switch (copy)
+			{
+				case char[] characters -> "characters";
+				case byte[] bytes -> "bytes " + bytes.length;
+				case PBEKeySpec keySpec -> "key spec";
+				default -> throw new AssertionError("a copy of " + copy.getClass());
+			};
 		}
 
 		private static boolean holdsAnything(final Object copy)
 		{
-			if (copy instanceof char[] characters)
+			return switch (copy)
 			{
-				return !Arrays.equals(new char[characters.length], characters);
+				case char[] characters -> !Arrays.equals(new char[characters.length], characters);
+				case byte[] bytes -> !Arrays.equals(new byte[bytes.length], bytes);
+				case PBEKeySpec keySpec -> !isCleared(keySpec);
+				default -> throw new AssertionError("a copy of " + copy.getClass());
+			};
+		}
+
+		/** A key spec whose password is cleared refuses to hand it out */
+		private static boolean isCleared(final PBEKeySpec keySpec)
+		{
+			try
+			{
+				keySpec.getPassword();
+				return false;
 			}
-			byte[] bytes = (byte[])copy;
-			return !Arrays.equals(new byte[bytes.length], bytes);
+			catch (IllegalStateException cleared)
+			{
+				return true;
+			}
 		}
 	}
 
@@ -124,24 +145,23 @@ class WordsAreWipedTest
 	{
 		Copies copies = new Copies();
 
-		char[] words = SeedPhrase.phraseChars(ENTROPY, copies);
+		char[] words = copies.of(() -> SeedPhrase.phraseChars(ENTROPY));
 
 		assertArrayEquals(SeedPhrase.phraseChars(ENTROPY), words);
 		copies.assertEachIsZeroNow("bytes 32", "bytes 32");
 	}
 
 	@Test
-	@DisplayName("reading words as characters hands out the entropy and overwrites the checksum")
+	@DisplayName("reading words as characters hands out the entropy and overwrites its own copy and the checksum")
 	void toEntropy_overwritesTheChecksum_andHandsTheEntropyToTheCaller()
 	{
+		char[] words = SeedPhrase.phraseChars(ENTROPY);
 		Copies copies = new Copies();
 
-		byte[] entropy = SeedPhrase.toEntropy(SeedPhrase.phraseChars(ENTROPY), copies);
+		byte[] entropy = copies.of(() -> SeedPhrase.toEntropy(words));
 
-		assertArrayEquals(ENTROPY, entropy);
-		assertSame(entropy, copies.get(0), "the entropy handed out is the caller's");
-		SecretBuffers.wipe(entropy);
 		copies.assertEachIsZeroNow("bytes 32", "bytes 32");
+		assertArrayEquals(ENTROPY, entropy, "the entropy handed out is the caller's");
 	}
 
 	@Test
@@ -152,7 +172,7 @@ class WordsAreWipedTest
 		Copies copies = new Copies();
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-			() -> SeedPhrase.toEntropy(wrong, copies));
+			() -> copies.of(() -> SeedPhrase.toEntropy(wrong)));
 
 		assertTrue(refused.getMessage().contains("checksum"), refused.getMessage());
 		copies.assertEachIsZeroNow("bytes 32", "bytes 32");
@@ -166,7 +186,7 @@ class WordsAreWipedTest
 		Copies copies = new Copies();
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-			() -> SeedPhrase.toEntropy(unknown, copies));
+			() -> copies.of(() -> SeedPhrase.toEntropy(unknown)));
 
 		assertTrue(refused.getMessage().contains("word 24, 'lethenon'"), refused.getMessage());
 		copies.assertEachIsZeroNow("bytes 32");
@@ -178,10 +198,10 @@ class WordsAreWipedTest
 	{
 		Copies copies = new Copies();
 
-		Wallet created = Wallet.create(copies);
+		Wallet created = copies.of(Wallet::create);
 
 		assertNotEquals(Wallet.create().address(), created.address(), "fresh randomness");
-		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "bytes 32", "characters");
+		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "key spec", "characters", "bytes 32");
 	}
 
 	@Test
@@ -192,24 +212,26 @@ class WordsAreWipedTest
 		char[] given = words.clone();
 		Copies copies = new Copies();
 
-		Wallet read = Wallet.fromPhrase(given, copies);
+		Wallet read = copies.of(() -> Wallet.fromPhrase(given));
 
 		assertEquals(Wallet.ofEntropy(ENTROPY).address(), read.address());
 		assertArrayEquals(words, given, "the caller's array is the caller's to overwrite");
-		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "bytes 32", "bytes 32", "characters");
+		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "bytes 32", "bytes 32", "key spec",
+			"characters", "bytes 32");
 	}
 
 	@Test
 	@DisplayName("a wallet from its words as a String overwrites the characters it took out of it")
 	void fromPhrase_asAString_overwritesItsCharacters_andEveryOtherCopy()
 	{
+		String words = new String(SeedPhrase.phraseChars(ENTROPY));
 		Copies copies = new Copies();
 
-		Wallet read = Wallet.fromPhrase(new String(SeedPhrase.phraseChars(ENTROPY)), copies);
+		Wallet read = copies.of(() -> Wallet.fromPhrase(words));
 
 		assertEquals(Wallet.ofEntropy(ENTROPY).address(), read.address());
-		copies.assertEachIsZeroNow("characters", "bytes 32", "bytes 32", "bytes 32", "bytes 32",
-			"characters");
+		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "bytes 32", "bytes 32", "key spec",
+			"characters", "bytes 32", "characters");
 	}
 
 	@Test
@@ -219,10 +241,10 @@ class WordsAreWipedTest
 		List<SecretShare> shares = Wallet.ofEntropy(ENTROPY).split(2, 3);
 		Copies copies = new Copies();
 
-		Wallet restored = Wallet.restore(shares.subList(1, 3), copies);
+		Wallet restored = copies.of(() -> Wallet.restore(shares.subList(1, 3)));
 
 		assertEquals(Wallet.ofEntropy(ENTROPY).address(), restored.address());
-		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "bytes 32", "characters");
+		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "key spec", "characters", "bytes 32");
 	}
 
 	@Test
@@ -232,10 +254,10 @@ class WordsAreWipedTest
 		Wallet wallet = Wallet.ofEntropy(ENTROPY);
 		Copies copies = new Copies();
 
-		String phrase = wallet.phrase(copies);
+		String phrase = copies.of(wallet::phrase);
 
 		assertEquals(new String(wallet.phraseChars()), phrase);
-		copies.assertEachIsZeroNow("characters");
+		copies.assertEachIsZeroNow("bytes 32", "bytes 32", "characters");
 	}
 
 	@Test
@@ -285,18 +307,18 @@ class WordsAreWipedTest
 	{
 		Wallet wallet = Wallet.ofEntropy(ENTROPY);
 		Copies derivation = new Copies();
-		try (SecretCopies.Watch watching = SecretCopies.watch(derivation))
-		{
+		derivation.of(() -> {
 			SeedDerivation
 				.derive(key.curve(), new byte[64], Wallet.PURPOSE, Wallet.ACCOUNT, key.role())
 				.close();
-		}
+			return null;
+		});
 		Copies copies = new Copies();
 
-		try (SecretCopies.Watch watching = SecretCopies.watch(copies))
-		{
+		copies.of(() -> {
 			key.use().accept(wallet);
-		}
+			return null;
+		});
 
 		List<String> expected = new ArrayList<>(derivation.kinds());
 		expected.add("bytes " + DeterministicKeys.SEED_LENGTH);
