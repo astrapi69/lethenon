@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -202,6 +203,71 @@ class ChainExportTest
 		{
 			assertEquals(List.of(target), left.toList());
 		}
+	}
+
+	static Stream<Arguments> namesTheExportWritesFirst()
+	{
+		return Stream.of(Arguments.argumentSet("the chain file's", "out.lethenon.writing"),
+			Arguments.argumentSet("the pending file's", "out.lethenon.pending.writing"));
+	}
+
+	@ParameterizedTest
+	@MethodSource("namesTheExportWritesFirst")
+	@DisplayName("an export does not write through a symbolic link at a name it writes first: the file the link points to stays as it is")
+	void aLinkAtANameTheExportWritesFirst_isRefusedAndNotFollowed(final String name)
+		throws Exception
+	{
+		Path database = aDatabaseWithWaitingTransfers();
+		Path linked = Files.writeString(directory.resolve("linked.txt"), "keep me",
+			StandardCharsets.UTF_8);
+		Path link = Files.createSymbolicLink(directory.resolve(name), linked);
+
+		assertRefusedAndNothingWritten(database, name);
+
+		assertEquals("keep me", Files.readString(linked, StandardCharsets.UTF_8));
+		assertEquals(linked, Files.readSymbolicLink(link),
+			"the link is not the export's to remove");
+	}
+
+	@ParameterizedTest
+	@MethodSource("namesTheExportWritesFirst")
+	@DisplayName("an export does not create the file a dangling symbolic link points to")
+	void aDanglingLinkAtANameTheExportWritesFirst_isNotFollowed(final String name) throws Exception
+	{
+		Path database = aDatabaseWithWaitingTransfers();
+		Path missing = directory.resolve("missing.txt");
+		Files.createSymbolicLink(directory.resolve(name), missing);
+
+		assertRefusedAndNothingWritten(database, name);
+
+		assertFalse(Files.exists(missing), "nothing is created where the link points");
+	}
+
+	@ParameterizedTest
+	@MethodSource("namesTheExportWritesFirst")
+	@DisplayName("a file at a name the export writes first is refused and left as it is")
+	void aFileAtANameTheExportWritesFirst_isNotOverwritten(final String name) throws Exception
+	{
+		Path database = aDatabaseWithWaitingTransfers();
+		Path existing = Files.writeString(directory.resolve(name), "keep me",
+			StandardCharsets.UTF_8);
+
+		assertRefusedAndNothingWritten(database, name);
+
+		assertEquals("keep me", Files.readString(existing, StandardCharsets.UTF_8));
+	}
+
+	private void assertRefusedAndNothingWritten(final Path database, final String inTheWay)
+	{
+		Path target = directory.resolve("out.lethenon");
+
+		IOException refused = assertThrows(IOException.class,
+			() -> new ChainExport(database).to(target));
+
+		assertTrue(refused.getMessage().contains(inTheWay), refused.getMessage());
+		assertTrue(refused.getMessage().contains("overwrites nothing"), refused.getMessage());
+		assertFalse(Files.exists(target, LinkOption.NOFOLLOW_LINKS), "no chain file");
+		assertFalse(Files.exists(pending(target), LinkOption.NOFOLLOW_LINKS), "no pending file");
 	}
 
 	/** The database the round trip's chain with waiting transfers migrates to */
