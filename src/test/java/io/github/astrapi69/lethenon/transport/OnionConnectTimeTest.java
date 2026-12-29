@@ -77,7 +77,8 @@ class OnionConnectTimeTest
 	@DisplayName("a zone node reaches an onion peer whose first circuit takes longer than a direct connection may")
 	void aZoneNode_waitsForTheFirstCircuit() throws IOException
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node onion = Node.on(genesis);
+		try (Socks5Server socks = Socks5Server.start();
+			Node onion = Node.on(genesis);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			socks.route(ONION, 18480, onion.listen(0)).answeringConnectsAfter(FIRST_CIRCUIT);
@@ -94,7 +95,8 @@ class OnionConnectTimeTest
 	void aProxiedNode_waitsForTheFirstCircuit() throws IOException
 	{
 		List<BlockBody> ahead = extended(extended(genesis, MINER, List.of()), MINER, List.of());
-		try (Socks5Server socks = Socks5Server.start(); Node peer = Node.on(ahead);
+		try (Socks5Server socks = Socks5Server.start();
+			Node peer = Node.on(ahead);
 			Node node = Node.on(genesis).dialingThrough(Outbound.through(socks.address())))
 		{
 			socks.route(ONION, 18480, peer.listen(0)).answeringConnectsAfter(FIRST_CIRCUIT);
@@ -128,8 +130,7 @@ class OnionConnectTimeTest
 	void theConnectTime_belongsToTheRoute()
 	{
 		assertEquals(5_000, Outbound.DIRECT.connectMillis());
-		assertEquals(45_000,
-			Outbound.through(new PeerAddress("127.0.0.1", 9050)).connectMillis());
+		assertEquals(45_000, Outbound.through(new PeerAddress("127.0.0.1", 9050)).connectMillis());
 		assertTrue(Outbound.through(new PeerAddress("127.0.0.1", 9050))
 			.connectMillis() > FIRST_CIRCUIT.toMillis(), "the tests above are inside the limit");
 	}

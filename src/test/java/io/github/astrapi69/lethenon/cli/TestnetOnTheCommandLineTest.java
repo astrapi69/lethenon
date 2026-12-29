@@ -39,15 +39,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.astrapi69.lethenon.Amount;
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
-import io.github.astrapi69.lethenon.Chain;
-import io.github.astrapi69.lethenon.Amount;
 import io.github.astrapi69.lethenon.Bytes;
+import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFile;
+import io.github.astrapi69.lethenon.Destination;
 import io.github.astrapi69.lethenon.Genesis;
 import io.github.astrapi69.lethenon.Mining;
-import io.github.astrapi69.lethenon.Destination;
 import io.github.astrapi69.lethenon.Replay;
 import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
@@ -56,9 +56,9 @@ import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
 
 /**
- * {@code mine --testnet} on the command line (lethenon#50): the flag chooses the test chain when the
- * genesis block is mined, the genesis block decides from then on, and the flag on a main chain is
- * an error rather than a switch.
+ * {@code mine --testnet} on the command line (lethenon#50): the flag chooses the test chain when
+ * the genesis block is mined, the genesis block decides from then on, and the flag on a main chain
+ * is an error rather than a switch.
  */
 class TestnetOnTheCommandLineTest extends AbstractCliTest
 {
@@ -88,8 +88,9 @@ class TestnetOnTheCommandLineTest extends AbstractCliTest
 	@DisplayName("--testnet mines a test genesis, and later commands stay on the test chain")
 	void testnet_startsATestChain_andTheGenesisDecidesFromThenOn() throws Exception
 	{
-		assertEquals(0, run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet",
-			wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 		assertTrue(out.contains("chain " + Chain.TEST_IDENTIFIER), out);
 		assertEquals(0, run(password, "mine", "--chain", chain.toString(), "--wallet", wallet),
 			err);
@@ -113,8 +114,9 @@ class TestnetOnTheCommandLineTest extends AbstractCliTest
 		int exit = run(password, "mine", "--chain", chain.toString(), "--wallet", wallet);
 
 		assertEquals(1, exit, out);
-		assertTrue(err.contains("'" + Chain.IDENTIFIER + "' starts only from the genesis block "
-			+ "fixed in the code"), err);
+		assertTrue(err.contains(
+			"'" + Chain.IDENTIFIER + "' starts only from the genesis block " + "fixed in the code"),
+			err);
 		assertTrue(err.contains("--testnet"), err);
 		assertFalse(Files.exists(chain), "nothing is written");
 	}
@@ -124,8 +126,8 @@ class TestnetOnTheCommandLineTest extends AbstractCliTest
 	void aMainChainWithoutTheAnchor_isRefused() throws Exception
 	{
 		// mined through the library rather than by this build's mine, which starts no main chain
-		new ChainFile(chain).write(List.of(Genesis.candidate(Chain.IDENTIFIER, "mined elsewhere",
-			System.currentTimeMillis())));
+		new ChainFile(chain).write(List.of(
+			Genesis.candidate(Chain.IDENTIFIER, "mined elsewhere", System.currentTimeMillis())));
 		byte[] before = Files.readAllBytes(chain);
 
 		assertEquals(1, run(password, "balance", "--chain", chain.toString(), "--wallet", wallet),
@@ -142,10 +144,16 @@ class TestnetOnTheCommandLineTest extends AbstractCliTest
 	void testnet_onAMainChain_isRefused() throws Exception
 	{
 		// a main chain file mined elsewhere: this build has no anchor for the main chain, so the
-		// file is refused for that before --testnet is looked at (#161); with the anchor of 1.0.0 the
+		// file is refused for that before --testnet is looked at (#161); with the anchor of 1.0.0
+		// the
 		// refusal names the test chain as well
-		new ChainFile(chain).write(List.of(Blocks.mine(Mining.nextBlock(Chain.IDENTIFIER, List.of(),
-			Genesis.NOBODY, List.of(), "main", System.currentTimeMillis()), 1_000_000L).orElseThrow()));
+		new ChainFile(chain)
+			.write(
+				List.of(
+					Blocks
+						.mine(Mining.nextBlock(Chain.IDENTIFIER, List.of(), Genesis.NOBODY,
+							List.of(), "main", System.currentTimeMillis()), 1_000_000L)
+						.orElseThrow()));
 		byte[] before = Files.readAllBytes(chain);
 
 		int exit = run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet",
@@ -161,8 +169,9 @@ class TestnetOnTheCommandLineTest extends AbstractCliTest
 	@DisplayName("mine on the test chain carries what fits and keeps the rest waiting")
 	void mine_carriesWhatFits_andKeepsTheRestWaiting() throws Exception
 	{
-		assertEquals(0, run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet",
-			wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 		assertEquals(0, run(password, "mine", "--chain", chain.toString(), "--wallet", wallet),
 			err);
 		Wallet opened = WalletFile.read(Path.of(wallet), password.toCharArray());

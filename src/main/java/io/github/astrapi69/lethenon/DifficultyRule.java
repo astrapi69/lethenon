@@ -39,13 +39,13 @@ import java.util.List;
  * <li>every {@link #INTERVAL} blocks the difficulty takes a step towards
  * {@link #TARGET_BLOCK_MILLIS}: one bit more when the last interval ran at least twice as fast as
  * the target, two at four times, and the same downwards - never more than {@link #MAXIMUM_STEP}
- * bits, Bitcoin's clamp to a factor of four, and never below the minimum or above the length of
- * the hash</li>
- * <li>a timestamp has to be later than the median of the {@link #MEDIAN_SPAN} timestamps before
- * it, Bitcoin's median-time-past, so back-dated blocks cannot drag the retarget</li>
+ * bits, Bitcoin's clamp to a factor of four, and never below the minimum or above the length of the
+ * hash</li>
+ * <li>a timestamp has to be later than the median of the {@link #MEDIAN_SPAN} timestamps before it,
+ * Bitcoin's median-time-past, so back-dated blocks cannot drag the retarget</li>
  * </ul>
- * With whole bits the step cannot be finer: anything between half and double the target time
- * leaves the difficulty where it is.
+ * With whole bits the step cannot be finer: anything between half and double the target time leaves
+ * the difficulty where it is.
  */
 public final class DifficultyRule
 {
@@ -129,8 +129,8 @@ public final class DifficultyRule
 	}
 
 	/**
-	 * How many bits to move: positive when the interval ran faster than expected. An interval
-	 * that took no time or went backwards counts as the fastest there is
+	 * How many bits to move: positive when the interval ran faster than expected. An interval that
+	 * took no time or went backwards counts as the fastest there is
 	 */
 	private static int stepFor(final long actual, final long expected)
 	{

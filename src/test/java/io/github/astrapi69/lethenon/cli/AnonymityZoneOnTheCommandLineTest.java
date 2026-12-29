@@ -46,8 +46,7 @@ import io.github.astrapi69.lethenon.transport.Socks5Server;
 class AnonymityZoneOnTheCommandLineTest extends AbstractCliTest
 {
 
-	private static final String ONION =
-		"lethenonlethenonlethenonlethenonlethenonlethenonlethenon.onion";
+	private static final String ONION = "lethenonlethenonlethenonlethenonlethenonlethenonlethenon.onion";
 
 	@TempDir
 	Path directory;
@@ -61,8 +60,9 @@ class AnonymityZoneOnTheCommandLineTest extends AbstractCliTest
 		String wallet = directory.resolve("miner.wallet").toString();
 		chain = directory.resolve("chain.lethenon");
 		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
-		assertEquals(0, run(password, "mine", "--testnet", "--chain", chain.toString(),
-			"--wallet", wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 	}
 
 	@Test
@@ -76,9 +76,10 @@ class AnonymityZoneOnTheCommandLineTest extends AbstractCliTest
 		{
 			socks.route(ONION, 18480, onion.listen(0));
 
-			assertEquals(0, run("", "node", "--chain", chain.toString(), "--listen", "0",
-				"--tx-proxy", "tor," + socks.address() + ",3", "--peer", ONION + ":18480",
-				"--for", "2"), err);
+			assertEquals(0,
+				run("", "node", "--chain", chain.toString(), "--listen", "0", "--tx-proxy",
+					"tor," + socks.address() + ",3", "--peer", ONION + ":18480", "--for", "2"),
+				err);
 
 			assertEquals(1, socks.requests().size());
 		}
@@ -88,14 +89,13 @@ class AnonymityZoneOnTheCommandLineTest extends AbstractCliTest
 	}
 
 	@ParameterizedTest(name = "{0}")
-	@CsvSource(delimiter = '|', value = { "i2p,127.0.0.1:4447|tor",
-		"tor|tor,host:port", "tor,127.0.0.1:9050,0|at least one",
-		"tor,127.0.0.1:9050,many|tor,host:port" })
+	@CsvSource(delimiter = '|', value = { "i2p,127.0.0.1:4447|tor", "tor|tor,host:port",
+			"tor,127.0.0.1:9050,0|at least one", "tor,127.0.0.1:9050,many|tor,host:port" })
 	@DisplayName("a --tx-proxy that is not tor,host:port[,max] is refused with the reason")
 	void aMalformedTxProxy_isRefused(final String value, final String reason)
 	{
-		assertEquals(1, run("", "node", "--chain", chain.toString(), "--listen", "0",
-			"--tx-proxy", value, "--for", "1"));
+		assertEquals(1, run("", "node", "--chain", chain.toString(), "--listen", "0", "--tx-proxy",
+			value, "--for", "1"));
 
 		assertTrue(err.contains(reason), err);
 	}

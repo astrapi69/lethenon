@@ -43,8 +43,7 @@ import java.util.OptionalLong;
  *            the first height at which it may no longer, or empty for no end
  */
 public record SchemeActivation(String chainIdentifier, Scheme scheme, long fromHeight,
-	OptionalLong untilHeight)
-{
+	OptionalLong untilHeight) {
 
 	/**
 	 * Checks the line
@@ -53,17 +52,17 @@ public record SchemeActivation(String chainIdentifier, Scheme scheme, long fromH
 	 *             for a chain that does not exist, a negative first height, or an end that is not
 	 *             after the start
 	 */
-	public SchemeActivation
-	{
+	public SchemeActivation {
 		if (!Chain.isKnown(chainIdentifier))
 		{
-			throw new IllegalArgumentException("'" + chainIdentifier + "' names no chain; there are '"
-				+ Chain.IDENTIFIER + "' and '" + Chain.TEST_IDENTIFIER + "'");
+			throw new IllegalArgumentException(
+				"'" + chainIdentifier + "' names no chain; there are '" + Chain.IDENTIFIER
+					+ "' and '" + Chain.TEST_IDENTIFIER + "'");
 		}
 		if (fromHeight < 0L)
 		{
-			throw new IllegalArgumentException("a scheme is admitted from height 0 at the earliest, "
-				+ "not from " + fromHeight);
+			throw new IllegalArgumentException(
+				"a scheme is admitted from height 0 at the earliest, " + "not from " + fromHeight);
 		}
 		if (untilHeight.isPresent() && untilHeight.getAsLong() <= fromHeight)
 		{
@@ -118,7 +117,6 @@ public record SchemeActivation(String chainIdentifier, Scheme scheme, long fromH
 	 */
 	public boolean admits(final long height)
 	{
-		return height >= fromHeight
-			&& (untilHeight.isEmpty() || height < untilHeight.getAsLong());
+		return height >= fromHeight && (untilHeight.isEmpty() || height < untilHeight.getAsLong());
 	}
 }

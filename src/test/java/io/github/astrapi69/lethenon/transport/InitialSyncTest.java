@@ -45,8 +45,8 @@ import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
 
 /**
- * A node that connects to a peer with more work asks for its chain at once, without waiting for
- * the next block (ADR 0003, handshake)
+ * A node that connects to a peer with more work asks for its chain at once, without waiting for the
+ * next block (ADR 0003, handshake)
  */
 class InitialSyncTest
 {
@@ -125,8 +125,8 @@ class InitialSyncTest
 			socket.setSoTimeout(500);
 			DataInputStream in = new DataInputStream(socket.getInputStream());
 
-			assertThrows(SocketTimeoutException.class,
-				() -> Frames.read(in, Frames.MAXIMUM_FRAME), "nothing is sent");
+			assertThrows(SocketTimeoutException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME),
+				"nothing is sent");
 		}
 	}
 
@@ -139,8 +139,8 @@ class InitialSyncTest
 			socket.setSoTimeout(500);
 			DataInputStream in = new DataInputStream(socket.getInputStream());
 
-			assertThrows(SocketTimeoutException.class,
-				() -> Frames.read(in, Frames.MAXIMUM_FRAME), "nothing is sent");
+			assertThrows(SocketTimeoutException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME),
+				"nothing is sent");
 		}
 	}
 

@@ -32,8 +32,8 @@ import io.github.astrapi69.lethenon.CanonicalEncoding;
 import io.github.astrapi69.lethenon.SignedTransaction;
 
 /**
- * Hands one signed transfer to a running node: a handshake, one {@code TRANSFER} frame, and a
- * close in order ({@link Client#closeInOrder()})
+ * Hands one signed transfer to a running node: a handshake, one {@code TRANSFER} frame, and a close
+ * in order ({@link Client#closeInOrder()})
  * <p>
  * When it returns, the node has handled the transfer: admitted it and written its pool, or refused
  * it and recorded why. A caller can then look at the node's pool file and know.
@@ -51,8 +51,8 @@ public final class Handover
 	 * @param address
 	 *            the node
 	 * @param chain
-	 *            the caller's chain, for the HELLO; its chain identifier and genesis block have
-	 *            to be the node's
+	 *            the caller's chain, for the HELLO; its chain identifier and genesis block have to
+	 *            be the node's
 	 * @param transfer
 	 *            the signed transfer
 	 * @throws IOException
@@ -71,8 +71,8 @@ public final class Handover
 	 * @param address
 	 *            the node; an onion address needs a proxy
 	 * @param chain
-	 *            the caller's chain, for the HELLO; its chain identifier and genesis block have
-	 *            to be the node's
+	 *            the caller's chain, for the HELLO; its chain identifier and genesis block have to
+	 *            be the node's
 	 * @param transfer
 	 *            the signed transfer
 	 * @param outbound

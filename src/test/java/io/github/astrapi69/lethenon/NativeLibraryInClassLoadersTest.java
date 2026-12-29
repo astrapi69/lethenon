@@ -27,6 +27,7 @@ package io.github.astrapi69.lethenon;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,6 +61,9 @@ class NativeLibraryInClassLoadersTest
 	/** A library name of the host's own, for the scenario that sets one */
 	private static final String HOST_NAME = "libsqlitejdbc-of-the-host.so";
 
+	/** Where the host reads the files its JVM mapped */
+	private static final Path MAPS = Path.of("/proc/self/maps");
+
 	@TempDir
 	Path directory;
 
@@ -75,6 +79,22 @@ class NativeLibraryInClassLoadersTest
 	}
 
 	@Test
+	@DisplayName("the first lethenon's sqlite-jdbc maps the copy in the cache, and one loaded again a copy of its own (#241)")
+	void theFirstLethenon_mapsTheCopyInTheCache() throws Exception
+	{
+		assumeTrue(Files.isReadable(MAPS),
+			"the mapped files of a process are read from " + MAPS + ", which this system lacks");
+		List<String> said = hosted(List.of(), "again", "mapped");
+
+		Path cache = directory.resolve("cache").toRealPath();
+		List<Path> mapped = said.stream().filter(line -> line.startsWith("mapped "))
+			.map(line -> Path.of(line.substring("mapped ".length()))).toList();
+		assertEquals(1, mapped.stream().filter(file -> file.startsWith(cache)).count(),
+			() -> "one copy mapped from the cache: " + mapped);
+		assertEquals(2, mapped.size(), () -> "and one extracted by the second: " + mapped);
+	}
+
+	@Test
 	@DisplayName("another program's sqlite-jdbc, in a class loader of its own, connects after lethenon, and logs no failure to load the native library (#241)")
 	void anotherSqliteJdbc_afterLethenon_loadsTheLibraryWithoutAFailure() throws Exception
 	{
@@ -82,8 +102,8 @@ class NativeLibraryInClassLoadersTest
 
 		assertEquals(List.of(), failures(said), "sqlite-jdbc logged a failure to load its library");
 		assertWritten("other", said, "lethenon.lethenon");
-		assertTrue(said.contains("answered 1"), () -> "the other program's connection answered: "
-			+ said);
+		assertTrue(said.contains("answered 1"),
+			() -> "the other program's connection answered: " + said);
 		assertEquals(1, librariesInTheCache(), "lethenon put the library into the cache");
 	}
 
@@ -117,7 +137,8 @@ class NativeLibraryInClassLoadersTest
 			"host-name");
 
 		assertWritten("host-name", said, "host.lethenon");
-		assertTrue(said.contains("lib.name " + HOST_NAME), () -> "the host's name is back: " + said);
+		assertTrue(said.contains("lib.name " + HOST_NAME),
+			() -> "the host's name is back: " + said);
 	}
 
 	@Test
@@ -139,8 +160,10 @@ class NativeLibraryInClassLoadersTest
 	@DisplayName("a lethenon on an interrupted thread goes on at once past a claim nobody finishes and keeps its interrupt, and one on a thread that is not waits the five seconds and writes (#241)")
 	void aStaleClaim_letsAnInterruptedLethenonGoOn() throws Exception
 	{
-		List<String> said = hosted(List.of("-D" + SqliteNativeLibrary.CLAIMED_PROPERTY
-			+ "=a lethenon that never finishes"), "stale-claim", "stale-claim");
+		List<String> said = hosted(
+			List.of(
+				"-D" + SqliteNativeLibrary.CLAIMED_PROPERTY + "=a lethenon that never finishes"),
+			"stale-claim", "stale-claim");
 
 		assertEquals(List.of(), failures(said), "sqlite-jdbc logged a failure to load its library");
 		assertWritten("stale-claim", said, "patient.lethenon");
@@ -165,8 +188,8 @@ class NativeLibraryInClassLoadersTest
 	 * the temporary directory under this test's directory, and checks that the host could see what
 	 * it reports: it ended, its capture of sqlite-jdbc's log works, and no SLF4J took the log
 	 */
-	private List<String> hosted(final List<String> options, final String scenario,
-		final String run) throws IOException, InterruptedException
+	private List<String> hosted(final List<String> options, final String scenario, final String run)
+		throws IOException, InterruptedException
 	{
 		Path chains = Files.createDirectories(directory.resolve(run).resolve("chains"));
 		Path temporary = Files.createDirectories(directory.resolve(run).resolve("tmp"));
@@ -219,7 +242,8 @@ class NativeLibraryInClassLoadersTest
 		byte[] header = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
 		for (String chain : chains)
 		{
-			assertTrue(said.contains("written " + chain), () -> chain + " reported written: " + said);
+			assertTrue(said.contains("written " + chain),
+				() -> chain + " reported written: " + said);
 			Path file = directory.resolve(run).resolve("chains").resolve(chain);
 			try (InputStream in = Files.newInputStream(file))
 			{

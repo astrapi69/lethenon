@@ -51,12 +51,12 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * A power cut, simulated (#202): the writer runs with {@code src/test/native/iolog.c} preloaded,
  * which records every write, truncation, sync and deletion it makes in its directory. After the
- * kill the test builds what a disk could hold had the power gone at that moment: every operation
- * on a file before that file's last sync is on the disk, and every operation after it is there
- * whole, torn after a random number of 512-byte sectors, or missing - each chosen at random, a
- * later one independently of an earlier one, the way a disk reorders what it was not told to keep
- * in order. That is the model of SQLite's own crash tests, and it is what makes the difference
- * between a synced and an unsynced database visible: a kill alone cannot (ChainCrashTest).
+ * kill the test builds what a disk could hold had the power gone at that moment: every operation on
+ * a file before that file's last sync is on the disk, and every operation after it is there whole,
+ * torn after a random number of 512-byte sectors, or missing - each chosen at random, a later one
+ * independently of an earlier one, the way a disk reorders what it was not told to keep in order.
+ * That is the model of SQLite's own crash tests, and it is what makes the difference between a
+ * synced and an unsynced database visible: a kill alone cannot (ChainCrashTest).
  * <p>
  * Several such disks are built from each run, and each must hold a state the writer had finished,
  * or the one it had begun, whole. The shared-memory index ({@code -shm}) is left out: it is a cache
@@ -113,7 +113,8 @@ class PowerCutTest
 	{
 		Path chain = CrashRuns.chainFixture(ChainCrashTest.grown, directory.resolve("grown.chain"));
 		Random random = new Random();
-		ChainCrashTest.Outcome outcome = new ChainCrashTest.Outcome("power cut while growing", "disks");
+		ChainCrashTest.Outcome outcome = new ChainCrashTest.Outcome("power cut while growing",
+			"disks");
 		for (int run = 0; run < CrashRuns.runs(); run++)
 		{
 			Path runDirectory = directory.resolve("run-" + run).toAbsolutePath();
@@ -122,16 +123,15 @@ class PowerCutTest
 				ChainWriterProcess.waitingFor(1, ChainWriterProcess.transfers(1)));
 			Map<String, byte[]> before = filesIn(runDirectory);
 			CrashRuns.Killed killed = CrashRuns.killAtRandom(
-				List.of("grow", database.toString(), chain.toString()),
-				recording(runDirectory), random, directory.resolve("errors-" + run + ".txt"),
-				directory);
+				List.of("grow", database.toString(), chain.toString()), recording(runDirectory),
+				random, directory.resolve("errors-" + run + ".txt"), directory);
 			List<Operation> operations = Operation.read(recordOf(runDirectory));
 			for (int disk = 0; disk < DISKS_PER_RUN; disk++)
 			{
 				Path image = disk(before, operations, random,
 					directory.resolve("disk-" + run + "-" + disk));
-				outcome.count(killed, ChainCrashTest.checkGrown(image.resolve("chain.lethenon"),
-					killed));
+				outcome.count(killed,
+					ChainCrashTest.checkGrown(image.resolve("chain.lethenon"), killed));
 			}
 		}
 		outcome.assertAllWhole();
@@ -146,15 +146,15 @@ class PowerCutTest
 		Path secondChain = CrashRuns.chainFixture(ChainCrashTest.second,
 			directory.resolve("second.chain"));
 		Random random = new Random();
-		ChainCrashTest.Outcome outcome = new ChainCrashTest.Outcome("power cut while rolling back", "disks");
+		ChainCrashTest.Outcome outcome = new ChainCrashTest.Outcome("power cut while rolling back",
+			"disks");
 		for (int run = 0; run < CrashRuns.runs(); run++)
 		{
 			Path runDirectory = directory.resolve("run-" + run).toAbsolutePath();
 			Path database = ChainCrashTest.prepared(runDirectory, ChainCrashTest.first, List.of());
 			Map<String, byte[]> before = filesIn(runDirectory);
 			CrashRuns.Killed killed = CrashRuns.killAtRandom(
-				List.of("fork", database.toString(), firstChain.toString(),
-					secondChain.toString()),
+				List.of("fork", database.toString(), firstChain.toString(), secondChain.toString()),
 				recording(runDirectory), random, directory.resolve("errors-" + run + ".txt"),
 				directory);
 			List<Operation> operations = Operation.read(recordOf(runDirectory));
@@ -162,8 +162,8 @@ class PowerCutTest
 			{
 				Path image = disk(before, operations, random,
 					directory.resolve("disk-" + run + "-" + disk));
-				outcome.count(killed, ChainCrashTest.checkForked(image.resolve("chain.lethenon"),
-					killed));
+				outcome.count(killed,
+					ChainCrashTest.checkForked(image.resolve("chain.lethenon"), killed));
 			}
 		}
 		outcome.assertAllWhole();
@@ -265,8 +265,7 @@ class PowerCutTest
 	 * @param bytes
 	 *            what a write wrote
 	 */
-	record Operation(char kind, String file, long offset, byte[] bytes)
-	{
+	record Operation(char kind, String file, long offset, byte[] bytes) {
 
 		static List<Operation> read(final Path record) throws IOException
 		{
@@ -334,9 +333,10 @@ class PowerCutTest
 				case 'U' -> files.remove(file);
 				case 'T' -> files.put(file,
 					Arrays.copyOf(files.getOrDefault(file, new byte[0]), (int)offset));
-				default -> write(files, fate == Fate.TORN
-					? Arrays.copyOf(bytes, 512 * random.nextInt(bytes.length / 512 + 1))
-					: bytes);
+				default -> write(files,
+					fate == Fate.TORN
+						? Arrays.copyOf(bytes, 512 * random.nextInt(bytes.length / 512 + 1))
+						: bytes);
 			}
 		}
 

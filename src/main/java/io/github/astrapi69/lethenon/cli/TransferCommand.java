@@ -28,13 +28,17 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import io.github.astrapi69.lethenon.AddressText;
 import io.github.astrapi69.lethenon.Amount;
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
+import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.Destination;
 import io.github.astrapi69.lethenon.OneTimeAddresses;
 import io.github.astrapi69.lethenon.PublishedAddress;
+import io.github.astrapi69.lethenon.ServingNode;
 import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.Transfers;
@@ -44,40 +48,38 @@ import io.github.astrapi69.lethenon.transport.PeerAddress;
 import picocli.CommandLine.Option;
 
 /**
- * Signs a transfer and leaves it waiting for the next block - what {@code send} and
- * {@code faucet} share.
+ * Signs a transfer and leaves it waiting for the next block - what {@code send} and {@code faucet}
+ * share.
  * <p>
  * The nonce and the balance are taken from the replayed chain and the transfers already waiting
  * from the same account, so a second {@code send} before the next block gets the next nonce and
- * cannot spend the same money twice. A transfer the account cannot cover is refused before
- * anything is signed.
+ * cannot spend the same money twice. A transfer the account cannot cover is refused before anything
+ * is signed.
  */
 abstract class TransferCommand extends ChainCommand
 {
 
-	@Option(names = "--to",
-		description = "the recipient's account key, in hex, as every command prints it; the "
-			+ "transparent case - the chain shows who was paid")
+	@Option(names = "--to", description = "the recipient's account, as 'wallet create' and 'balance' print it: "
+		+ "tleth1: or leth1:, the key and a checksum; on the test chain also the bare key in "
+		+ "hex, which has no checksum. The transparent case - the chain shows who was paid")
 	String recipient;
 
-	@Option(names = "--to-address",
-		description = "the recipient's published address, as 'wallet create' and 'balance' print "
-			+ "it (view:spend in hex). The transfer then goes to a one-time destination derived "
-			+ "from it, and two payments to the same address have nothing visibly in common")
+	@Option(names = "--to-address", description = "the recipient's published address, as 'wallet create' and 'balance' print "
+		+ "it: tleth1: or leth1:, the view key, the spend key and a checksum; on the test "
+		+ "chain also the old view:spend in hex. The transfer then goes to a one-time "
+		+ "destination derived from it, and two payments to the same address have nothing "
+		+ "visibly in common")
 	String recipientAddress;
 
-	@Option(names = "--fee", defaultValue = "0",
-		description = "the fee in LETH, up to 8 decimals; default: 0")
+	@Option(names = "--fee", defaultValue = "0", description = "the fee in LETH, up to 8 decimals; default: 0")
 	String fee;
 
-	@Option(names = "--node",
-		description = "host:port of a running node that serves the chain file named by --chain; the "
-			+ "transfer is handed to it instead of being written to the pool file, which the node "
-			+ "keeps")
+	@Option(names = "--node", description = "host:port of a running node that serves the chain file named by --chain; the "
+		+ "transfer is handed to it instead of being written to the pool file, which the node "
+		+ "keeps")
 	String node;
 
-	@Option(names = "--suite", defaultValue = "ed25519",
-		description = "the signature suite of the sending account: ed25519 or ml-dsa-65")
+	@Option(names = "--suite", defaultValue = "ed25519", description = "the signature suite of the sending account: ed25519 or ml-dsa-65")
 	String suite;
 
 	/**
@@ -108,21 +110,59 @@ abstract class TransferCommand extends ChainCommand
 		final Amount amount, final String memo) throws IOException
 	{
 		List<SignedTransaction> waiting = new ArrayList<>(readPending());
+		String chainIdentifier = chainOf(blocks);
+		Recipient to = recipient(chainIdentifier);
 		SignedTransaction signed = Transfers.prepare(sender, SignatureSuite.withIdentifier(suite),
-			blocks, waiting, destination(), amount, amountOf(fee), memo);
-		String signedLine = "signed a transfer of " + amount + " LETH to " + whomItNames()
+			blocks, waiting, to.destination(), amount, amountOf(fee), memo);
+		String signedLine = "signed a transfer of " + amount + " LETH to " + to.named()
 			+ " with nonce " + signed.body().nonce();
 		if (node != null)
 		{
-			int count = handOver(blocks, signed);
+			int count = handOver(node, blocks, signed);
 			out.println(signedLine + " and handed it to the node at " + node
 				+ "; it waits in its pool (" + count + " waiting)");
 			return 0;
 		}
+		Optional<ServingNode> served = servedBy();
+		if (served.isPresent() && served.get().isRunning())
+		{
+			int count = handOverToTheServingNode(served.get(), blocks, signed);
+			out.println(signedLine + " and handed it to the node that serves " + chain + " at "
+				+ served.get().address() + "; it waits in its pool (" + count + " waiting)");
+			return 0;
+		}
 		waiting.add(signed);
 		writePending(waiting);
+		served.ifPresent(dead -> out.println("a node marked " + chain + " as the file it serves ("
+			+ dead.address() + ", process " + dead.process() + ") and no longer runs; the "
+			+ "transfer waits in the file, and the next node that serves it takes it into its "
+			+ "pool"));
 		out.println(signedLine + "; it waits for the next block (" + waiting.size() + " waiting)");
 		return 0;
+	}
+
+	/**
+	 * Hands the transfer to the node that marked the chain file as the one it serves and runs
+	 * (#299); one that does not take it fails the command, and nothing is written
+	 *
+	 * @return how many transfers wait in the node's pool
+	 * @throws IllegalStateException
+	 *             when the node cannot be reached or does not take the transfer
+	 */
+	private int handOverToTheServingNode(final ServingNode serving, final List<BlockBody> blocks,
+		final SignedTransaction signed) throws IOException
+	{
+		try
+		{
+			return handOver(serving.address(), blocks, signed);
+		}
+		catch (IOException | IllegalStateException notTaken)
+		{
+			throw new IllegalStateException("a node serves " + chain + " at " + serving.address()
+				+ " (process " + serving.process() + ") and did not take the transfer: "
+				+ notTaken.getMessage() + "; nothing was written. Name the node to hand it to "
+				+ "with --node host:port", notTaken);
+		}
 	}
 
 	/**
@@ -133,14 +173,14 @@ abstract class TransferCommand extends ChainCommand
 	 * @throws IllegalStateException
 	 *             when the node's pool file does not carry the transfer
 	 */
-	private int handOver(final List<BlockBody> blocks, final SignedTransaction signed)
-		throws IOException
+	private int handOver(final String address, final List<BlockBody> blocks,
+		final SignedTransaction signed) throws IOException
 	{
-		Handover.send(PeerAddress.parse(node), blocks, signed);
+		Handover.send(PeerAddress.parse(address), blocks, signed);
 		List<SignedTransaction> after = readPending();
 		if (!after.contains(signed))
 		{
-			throw new IllegalStateException("the node at " + node + " took the transfer, and it "
+			throw new IllegalStateException("the node at " + address + " took the transfer, and it "
 				+ "is not waiting in " + chain + ": a node that serves another chain file keeps "
 				+ "its pool there, and a node that refused it says why in its output");
 		}
@@ -149,36 +189,54 @@ abstract class TransferCommand extends ChainCommand
 
 	/**
 	 * Where the money goes: a transparent account, or a one-time destination derived from a
-	 * published address. Exactly one of the two options says so - a transfer that names both
-	 * leaves which one wins to the reader, and one that names neither has no recipient at all.
+	 * published address, each read as ADR 0007 reads it, for the chain of the transfer (#309).
+	 * Exactly one of the two options says so - a transfer that names both leaves which one wins to
+	 * the reader, and one that names neither has no recipient at all. An old form without a
+	 * checksum is taken on the test chain, and the command says that a typing mistake in it would
+	 * not have been noticed.
 	 */
-	private Destination destination()
+	private Recipient recipient(final String chainIdentifier)
 	{
 		boolean hasKey = recipient != null && !recipient.isBlank();
 		boolean hasAddress = recipientAddress != null && !recipientAddress.isBlank();
 		if (hasKey == hasAddress)
 		{
-			throw new IllegalArgumentException("name the recipient once: --to for an account key, "
+			throw new IllegalArgumentException("name the recipient once: --to for an account, "
 				+ "or --to-address for a published address");
+		}
+		String given = hasKey ? recipient : recipientAddress;
+		if (AddressText.hasNoChecksum(given) && !Chain.IDENTIFIER.equals(chainIdentifier))
+		{
+			System.err.println("this address has no checksum, so a typing mistake in it would "
+				+ "not have been noticed; ask for its " + AddressText.prefixFor(chainIdentifier)
+				+ AddressText.SEPARATOR + " form");
 		}
 		if (hasKey)
 		{
-			return Destination.direct(Bytes.ofHex(recipient));
+			Bytes account = AddressText.account(recipient, chainIdentifier);
+			// a direct transfer names its recipient in the clear anyway, so printing it costs
+			// nothing
+			return new Recipient(Destination.direct(account),
+				AddressText.ofAccount(account, chainIdentifier));
 		}
-		return OneTimeAddresses.destinationFor(PublishedAddress.parse(recipientAddress),
-			OneTimeAddresses.newEphemeralKeyPair());
+		PublishedAddress address = AddressText.published(recipientAddress, chainIdentifier);
+		// a published address is NOT printed as the destination it produced: the point of a
+		// one-time destination is that nobody but the recipient can connect the two, and a
+		// sender's own terminal is a place where that connection would be written down
+		return new Recipient(
+			OneTimeAddresses.destinationFor(address, OneTimeAddresses.newEphemeralKeyPair()),
+			"a one-time destination of " + AddressText.of(address, chainIdentifier));
 	}
 
 	/**
-	 * What the line printed afterwards says the money went to. A published address is NOT printed
-	 * as the destination it produced: the point of a one-time destination is that nobody but the
-	 * recipient can connect the two, and a sender's own terminal is a place where that connection
-	 * would be written down.
+	 * The recipient of a transfer and how the line printed afterwards names it
+	 *
+	 * @param destination
+	 *            where the money goes
+	 * @param named
+	 *            what the printed line says it went to
 	 */
-	private String whomItNames()
-	{
-		return recipient != null && !recipient.isBlank() ? recipient
-			: "a one-time destination of " + recipientAddress;
+	private record Recipient(Destination destination, String named) {
 	}
 
 	/**

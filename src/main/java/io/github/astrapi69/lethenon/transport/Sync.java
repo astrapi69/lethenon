@@ -45,7 +45,9 @@ import io.github.astrapi69.lethenon.ConsensusRules;
  * work the peer announced. Every block is verified by the replay a node uses, so nothing is taken
  * that the chain library does not verify, and the peer is asked for blocks only: no balance, no
  * account, nothing about the wallet (ADR 0003). The chain file is written once, at the end, and
- * only when the chain grew; a sync that fails writes nothing. The pending file is not touched.
+ * only when the chain changed: when it grew, or when the node took a fork with more work, which can
+ * hold as many blocks as the file did, or fewer. A sync that fails writes nothing. The pending file
+ * is not touched.
  * <p>
  * Test network only, as every node: a main chain file is refused before anything is sent.
  */
@@ -68,14 +70,20 @@ public final class Sync
 	 *            how many blocks the file held before, 0 for an empty one
 	 * @param blocksAfter
 	 *            how many it holds now
+	 * @param replaced
+	 *            how many of the file's blocks a fork with more work replaced: the blocks after the
+	 *            last one the file and the chain the sync ended on share; 0 when the file's chain
+	 *            only grew or stayed as it was. The fork brought {@code replaced + taken()} blocks
 	 */
-	public record Synced(String chainIdentifier, long blocksBefore, long blocksAfter)
-	{
+	public record Synced(String chainIdentifier, long blocksBefore, long blocksAfter,
+		long replaced) {
 
 		/**
-		 * How many blocks the sync took from the peer
+		 * How many blocks the sync took from the peer, counted as how many the chain grew by
 		 *
-		 * @return {@code blocksAfter - blocksBefore}
+		 * @return {@code blocksAfter - blocksBefore}; after a switch to a fork with more work and
+		 *         as many blocks as the file held, or fewer, 0 or less, and {@link #replaced()}
+		 *         says how many blocks of the file the switch replaced
 		 */
 		public long taken()
 		{
@@ -86,7 +94,8 @@ public final class Sync
 	/**
 	 * Brings the chain file up to the peer's tip. An empty file starts from the genesis block fixed
 	 * in the code for the test network, where there is one, and otherwise takes the peer's
-	 * ({@link Bootstrap}, trust on first use).
+	 * ({@link Bootstrap}): a seed of the test network has to announce
+	 * {@link TestNetworkSeeds#GENESIS_HASH} (#342), any other peer is trusted on first use.
 	 *
 	 * @param file
 	 *            the chain file, empty or on {@link Chain#TEST_IDENTIFIER}
@@ -97,8 +106,9 @@ public final class Sync
 	 * @return what it did
 	 * @throws IOException
 	 *             when the file cannot be read or written, or the peer cannot be reached, refuses
-	 *             the handshake, breaks off, or has not handed over its tip within the time; the
-	 *             file is then as it was
+	 *             the handshake, is a seed that announces another genesis block than the seeds
+	 *             serve, breaks off, or has not handed over its tip within the time; the file is
+	 *             then as it was
 	 * @throws IllegalArgumentException
 	 *             for a chain file that is not on the test chain
 	 * @throws io.github.astrapi69.lethenon.ChainRejected
@@ -139,17 +149,31 @@ public final class Sync
 			}
 			catch (IOException unreachable)
 			{
-				throw new IOException("the peer at " + peer + " cannot be reached: "
-					+ unreachable.getMessage(), unreachable);
+				throw new IOException(
+					"the peer at " + peer + " cannot be reached: " + unreachable.getMessage(),
+					unreachable);
 			}
 			waitForTheTip(node, peer, within);
 			List<BlockBody> after = node.chain();
-			if (after.size() > before.size())
+			if (!after.equals(before))
 			{
 				file.write(after);
 			}
-			return new Synced(after.getFirst().chainIdentifier(), before.size(), after.size());
+			return new Synced(after.getFirst().chainIdentifier(), before.size(), after.size(),
+				before.size() - sharedPrefix(before, after));
 		}
+	}
+
+	/** How many blocks from the genesis block on the two chains hold in common */
+	private static int sharedPrefix(final List<BlockBody> before, final List<BlockBody> after)
+	{
+		int shared = 0;
+		while (shared < before.size() && shared < after.size()
+			&& before.get(shared).equals(after.get(shared)))
+		{
+			shared++;
+		}
+		return shared;
 	}
 
 	private static List<BlockBody> genesisFrom(final PeerAddress peer, final Outbound outbound)
@@ -166,8 +190,9 @@ public final class Sync
 		}
 		catch (IOException unanswered)
 		{
-			throw new IOException("the peer at " + peer + " gave no genesis block: "
-				+ unanswered.getMessage(), unanswered);
+			throw new IOException(
+				"the peer at " + peer + " gave no genesis block: " + unanswered.getMessage(),
+				unanswered);
 		}
 	}
 
@@ -195,17 +220,21 @@ public final class Sync
 			}
 			else if (announced != null || !node.refusals().isEmpty())
 			{
-				throw new IOException("the peer at " + peer + (announced == null
-					? " refused the handshake" : " broke off at " + reached(node))
+				throw new IOException("the peer at " + peer
+					+ (announced == null
+						? " refused the handshake"
+						: " broke off at " + reached(node))
 					+ ": " + String.join("; ", node.refusals()));
 			}
 			pause();
 		}
-		throw new IOException("the peer at " + peer + (announced == null
-			? " did not shake hands"
-			: " announced height " + announced.bestHeight() + ", and this chain reached "
-				+ reached(node))
-			+ " within " + within.toMillis() + " ms" + refusalsOf(node));
+		throw new IOException(
+			"the peer at " + peer
+				+ (announced == null
+					? " did not shake hands"
+					: " announced height " + announced.bestHeight() + ", and this chain reached "
+						+ reached(node))
+				+ " within " + within.toMillis() + " ms" + refusalsOf(node));
 	}
 
 	private static boolean holds(final List<BlockBody> chain, final Hello announced)

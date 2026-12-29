@@ -1,0 +1,85 @@
+# Reproducible builds (lethenon#310). The five archives a release consists of - the jar, its sources
+# and javadoc jars, and the command line's zip and tar.gz - are built twice from the same commit, in
+# two clean checkouts, and compared byte for byte. The second build runs after the first, so the
+# clock differs, and in another directory, time zone, locale and umask, each in a Gradle of its own.
+# A difference fails the job and names the file; so does an archive that only one build made, or a
+# build that made none. What makes the archives reproduce is in gradle/packaging.gradle (#314); how
+# to rebuild a published release and compare it is in the README, "Rebuilding a release".
+#
+# The signatures and checksum files of the distribution workflow are not built here: they are made
+# from the archives, and a signature differs on every run by design.
+name: Reproducible build
+
+on:
+  push:
+    branches: [ master, develop, "consensus/**" ]
+  pull_request:
+    branches: [ master, develop, "consensus/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  twice:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the first copy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: first
+      - name: Checkout the second copy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: second
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
+      - name: First build
+        working-directory: first
+        env:
+          TZ: Europe/Berlin
+          LC_ALL: C.UTF-8
+        run: |
+          umask 022
+          ./gradlew jar sourcesJar javadocJar distZip distTar -x test --no-daemon --no-build-cache --no-configuration-cache
+      - name: Second build, in another directory, time zone, locale and umask
+        working-directory: second
+        env:
+          TZ: Pacific/Auckland
+          LC_ALL: en_US.UTF-8
+        run: |
+          umask 077
+          ./gradlew jar sourcesJar javadocJar distZip distTar -x test --no-daemon --no-build-cache --no-configuration-cache
+      - name: Compare
+        run: |
+          set -euo pipefail
+          archives() { (cd "$1/build" && find libs distributions -type f \( -name '*.jar' -o -name '*.zip' -o -name '*.tar.gz' \) | sort); }
+          first=$(archives first)
+          second=$(archives second)
+          if [ "$first" != "$second" ]; then
+            echo "the two builds made different sets of archives:"
+            diff <(echo "$first") <(echo "$second")
+            exit 1
+          fi
+          count=$(printf '%s\n' "$first" | sed '/^$/d' | wc -l)
+          [ "$count" -eq 5 ] || { echo "expected 5 archives, found $count:"; echo "$first"; exit 1; }
+          different=0
+          while read -r archive; do
+            a=$(sha256sum "first/build/$archive" | cut -d' ' -f1)
+            b=$(sha256sum "second/build/$archive" | cut -d' ' -f1)
+            if [ "$a" = "$b" ]; then
+              echo "$archive: identical, sha256 $a"
+            else
+              echo "$archive: DIFFERENT, sha256 $a in the first build, $b in the second"
+              different=$((different + 1))
+            fi
+          done <<< "$first"
+          echo "$count archives compared, $different different"
+          [ "$different" -eq 0 ]

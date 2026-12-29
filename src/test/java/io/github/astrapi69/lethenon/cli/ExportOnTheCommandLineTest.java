@@ -74,6 +74,22 @@ class ExportOnTheCommandLineTest extends AbstractCliTest
 	}
 
 	@Test
+	@DisplayName("export of a chain with no transfer waiting says so and writes no pending file")
+	void export_withNoTransferWaiting_saysSo() throws Exception
+	{
+		Path database = directory.resolve("chain.lethenon");
+		Files.write(database, fixture("written-by-0.5.0.lethenon"));
+		new ChainFile(database).read();
+		Path back = directory.resolve("back.lethenon");
+
+		int exit = run("", "export", "--chain", database.toString(), "--to", back.toString());
+
+		assertEquals(0, exit, err);
+		assertTrue(out.contains("wrote 4 blocks to " + back + ", no transfer is waiting"), out);
+		assertFalse(Files.exists(directory.resolve("back.lethenon.pending")));
+	}
+
+	@Test
 	@DisplayName("export refuses a chain file of 0.5.0 with the reason, and leaves it as it is (#224)")
 	void export_refusesAChainFileOf050() throws Exception
 	{

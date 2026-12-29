@@ -37,9 +37,8 @@ import java.util.List;
  *            the hash of the block before, which is what makes this a chain
  * @param beneficiary
  *            the account this block pays its reward to, the genesis block's included (#111). It is
- *            inside the
- *            hash, so it cannot be changed without mining the block again - the chain says who was
- *            paid, not whoever replays it (lethenon#23)
+ *            inside the hash, so it cannot be changed without mining the block again - the chain
+ *            says who was paid, not whoever replays it (lethenon#23)
  * @param transactions
  *            the signed transfers this block carries, in the order they are applied
  * @param timestamp
@@ -52,10 +51,8 @@ import java.util.List;
  *            it is covered by the hash like everything else - otherwise mining it would prove
  *            nothing
  */
-public record BlockBody(String chainIdentifier, long height, Bytes previousHash,
-	Bytes beneficiary, List<SignedTransaction> transactions, long timestamp, int difficulty,
-	String pun)
-{
+public record BlockBody(String chainIdentifier, long height, Bytes previousHash, Bytes beneficiary,
+	List<SignedTransaction> transactions, long timestamp, int difficulty, String pun) {
 
 	/** How long a pun may be, for the same reason a memo is bounded */
 	public static final int PUN_LIMIT = 280;
@@ -67,16 +64,15 @@ public record BlockBody(String chainIdentifier, long height, Bytes previousHash,
 	 *             for a negative height or difficulty, a block that names no account it pays, or a
 	 *             pun longer than {@value #PUN_LIMIT} characters
 	 */
-	public BlockBody
-	{
+	public BlockBody {
 		if (height < 0L)
 		{
 			throw new IllegalArgumentException("a height counts from zero, unlike " + height);
 		}
 		if (beneficiary.length() == 0)
 		{
-			throw new IllegalArgumentException("a block names the account it pays; block " + height
-				+ " names none");
+			throw new IllegalArgumentException(
+				"a block names the account it pays; block " + height + " names none");
 		}
 		if (difficulty < 0)
 		{

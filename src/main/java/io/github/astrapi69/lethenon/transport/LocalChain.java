@@ -31,8 +31,8 @@ import java.util.Map;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
-import io.github.astrapi69.lethenon.CanonicalEncoding;
 import io.github.astrapi69.lethenon.Bytes;
+import io.github.astrapi69.lethenon.CanonicalEncoding;
 import io.github.astrapi69.lethenon.ChainRejected;
 import io.github.astrapi69.lethenon.ChainWork;
 import io.github.astrapi69.lethenon.Replay;
@@ -56,13 +56,11 @@ final class LocalChain
 	sealed interface Plan
 	{
 		/** the peer has nothing this node lacks */
-		record Nothing() implements Plan
-		{
+		record Nothing() implements Plan {
 		}
 
 		/** the peer's chain goes on from a block of this one: fetch these blocks */
-		record Fetching(Fetch fetch) implements Plan
-		{
+		record Fetching(Fetch fetch) implements Plan {
 		}
 	}
 
@@ -72,18 +70,15 @@ final class LocalChain
 	sealed interface Outcome
 	{
 		/** this chain no longer has the block the fetch goes on from */
-		record Stale() implements Outcome
-		{
+		record Stale() implements Outcome {
 		}
 
 		/** the candidate carries no more work than this chain yet; the blocks wait in the fetch */
-		record Waiting(Fetch fetch) implements Outcome
-		{
+		record Waiting(Fetch fetch) implements Outcome {
 		}
 
 		/** the candidate carried more work and is this chain now; the rest of the fetch goes on */
-		record Switched(Fetch rest) implements Outcome
-		{
+		record Switched(Fetch rest) implements Outcome {
 		}
 	}
 
@@ -214,8 +209,8 @@ final class LocalChain
 	}
 
 	/**
-	 * The blocks a request asks for, as far as this chain has them and as many as fit in one
-	 * frame; the asker takes fewer and asks for the rest (#98)
+	 * The blocks a request asks for, as far as this chain has them and as many as fit in one frame;
+	 * the asker takes fewer and asks for the rest (#98)
 	 */
 	synchronized List<BlockBody> blocksFor(final BlockRequest request)
 	{

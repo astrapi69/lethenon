@@ -65,8 +65,7 @@ public final class Socks5Server implements Closeable
 	 * @param port
 	 *            the port
 	 */
-	public record Request(int addressType, String host, int port)
-	{
+	public record Request(int addressType, String host, int port) {
 	}
 
 	private final ServerSocket server;
@@ -111,8 +110,8 @@ public final class Socks5Server implements Closeable
 
 	/**
 	 * Answers every CONNECT only after the given time, as Tor does for an onion service it has not
-	 * reached before: it fetches the service's descriptor and builds a rendezvous circuit first, which
-	 * in the first run against a real Tor took longer than five seconds (#127)
+	 * reached before: it fetches the service's descriptor and builds a rendezvous circuit first,
+	 * which in the first run against a real Tor took longer than five seconds (#127)
 	 *
 	 * @param delay
 	 *            how long each CONNECT waits for its answer
@@ -211,17 +210,20 @@ public final class Socks5Server implements Closeable
 		int addressType = in.readUnsignedByte();
 		String host = switch (addressType)
 		{
-			case IPV4 -> {
+			case IPV4 ->
+			{
 				byte[] address = new byte[4];
 				in.readFully(address);
 				yield InetAddress.getByAddress(address).getHostAddress();
 			}
-			case IPV6 -> {
+			case IPV6 ->
+			{
 				byte[] address = new byte[16];
 				in.readFully(address);
 				yield InetAddress.getByAddress(address).getHostAddress();
 			}
-			case DOMAIN_NAME -> {
+			case DOMAIN_NAME ->
+			{
 				byte[] name = new byte[in.readUnsignedByte()];
 				in.readFully(name);
 				yield new String(name, StandardCharsets.US_ASCII);

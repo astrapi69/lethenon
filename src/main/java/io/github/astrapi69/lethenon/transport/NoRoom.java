@@ -27,10 +27,10 @@ package io.github.astrapi69.lethenon.transport;
 import java.io.IOException;
 
 /**
- * This node did not open a connection because its own limit is reached: {@link Node#MAXIMUM_OUTGOING}
- * outgoing connections, or the anonymity zone's maximum. It says nothing about the address, which
- * may be perfectly reachable, so peer exchange keeps such an address where it forgets one that could
- * not be dialled (#126).
+ * This node did not open a connection because its own limit is reached:
+ * {@link Node#MAXIMUM_OUTGOING} outgoing connections, or the anonymity zone's maximum. It says
+ * nothing about the address, which may be perfectly reachable, so peer exchange keeps such an
+ * address where it forgets one that could not be dialled (#126).
  */
 public final class NoRoom extends IOException
 {

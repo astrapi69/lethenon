@@ -41,10 +41,10 @@ import java.util.function.Consumer;
  * One connection to another node after a successful handshake: the socket, the peer's HELLO, the
  * frames waiting to be written, and what the node is fetching from this peer
  * <p>
- * Frames are written by a thread of the peer's own, from a bounded queue. A node handles a frame
- * on the thread that read it, and that thread may have to send to other peers: if it wrote to their
- * sockets itself, two nodes relaying to each other while both send buffers are full would each
- * wait for the other to read. A peer whose queue is full does not read and is disconnected.
+ * Frames are written by a thread of the peer's own, from a bounded queue. A node handles a frame on
+ * the thread that read it, and that thread may have to send to other peers: if it wrote to their
+ * sockets itself, two nodes relaying to each other while both send buffers are full would each wait
+ * for the other to read. A peer whose queue is full does not read and is disconnected.
  */
 final class Peer implements Closeable
 {
@@ -82,8 +82,8 @@ final class Peer implements Closeable
 
 	/**
 	 * @param report
-	 *            where the reason goes when this side ends the connection because a frame could
-	 *            not be written or the queue is full (#101)
+	 *            where the reason goes when this side ends the connection because a frame could not
+	 *            be written or the queue is full (#101)
 	 */
 	Peer(final Socket socket, final DataInputStream in, final DataOutputStream out,
 		final Hello hello, final int answerMillis, final Consumer<String> report)
@@ -168,9 +168,8 @@ final class Peer implements Closeable
 	}
 
 	/**
-	 * The peer's name in a reason: the address it listens on where known, which for a peer
-	 * reached through a proxy is its own and not the proxy's, otherwise the remote end of the
-	 * socket
+	 * The peer's name in a reason: the address it listens on where known, which for a peer reached
+	 * through a proxy is its own and not the proxy's, otherwise the remote end of the socket
 	 */
 	String address()
 	{

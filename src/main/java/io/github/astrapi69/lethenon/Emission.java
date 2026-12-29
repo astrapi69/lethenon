@@ -33,8 +33,8 @@ package io.github.astrapi69.lethenon;
  * reward declines from there. It never falls below {@link #TAIL_REWARD}: once the pool's share is
  * smaller, the difference is minted, the tail emission after Monero's (#133). So the supply is
  * {@link #GENESIS_SUPPLY} plus what has been minted, and the sum of every balance equals exactly
- * that at every height. The tail starts at block 3,403,214, after about 12.9 years; the
- * calculation is in #133.
+ * that at every height. The tail starts at block 3,403,214, after about 12.9 years; the calculation
+ * is in #133.
  */
 public final class Emission
 {

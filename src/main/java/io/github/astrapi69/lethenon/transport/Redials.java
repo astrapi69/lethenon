@@ -65,7 +65,10 @@ final class Redials
 
 		private long dueAtMillis;
 
-		/** Whether a refusal for this node's own limit was recorded since the peer was last connected */
+		/**
+		 * Whether a refusal for this node's own limit was recorded since the peer was last
+		 * connected
+		 */
 		private boolean refusedForRoom;
 	}
 
@@ -157,7 +160,9 @@ final class Redials
 		}
 	}
 
-	/** The connection to a configured peer ended after its handshake: dialled after the first pause */
+	/**
+	 * The connection to a configured peer ended after its handshake: dialled after the first pause
+	 */
 	synchronized void disconnected(final PeerAddress address, final long nowMillis)
 	{
 		State state = configured.get(address);
@@ -170,8 +175,8 @@ final class Redials
 
 	/**
 	 * A configured peer turned out to be this node itself: it is never dialled again, as discovery
-	 * never dials such an address again (#205). A seed node given no peer dials the seed nodes in the
-	 * code, itself among them.
+	 * never dials such an address again (#205). A seed node given no peer dials the seed nodes in
+	 * the code, itself among them.
 	 */
 	synchronized void isItself(final PeerAddress address)
 	{

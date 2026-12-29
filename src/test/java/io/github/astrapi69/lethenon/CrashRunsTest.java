@@ -65,7 +65,7 @@ class CrashRunsTest
 		Path said = directory.resolve("said");
 		Process talker = new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(),
 			"-cp", System.getProperty("java.class.path"), Talker.class.getName(), said.toString())
-			.redirectError(directory.resolve("errors.txt").toFile()).start();
+				.redirectError(directory.resolve("errors.txt").toFile()).start();
 		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
 		while (!Files.exists(said) && talker.isAlive() && System.nanoTime() < until)
 		{
@@ -105,10 +105,12 @@ class CrashRunsTest
 		assertTrue(killed.lastDone() >= 1, "the writer never finished a write: " + killed);
 		try (Stream<Path> files = Files.list(libraries))
 		{
-			assertEquals(1, files.map(file -> file.getFileName().toString())
-				.filter(name -> name.startsWith("sqlite-") && name.contains("sqlitejdbc")
-					&& !name.endsWith(".lck"))
-				.count(), "copies of the native library in " + libraries);
+			assertEquals(1,
+				files.map(file -> file.getFileName().toString())
+					.filter(name -> name.startsWith("sqlite-") && name.contains("sqlitejdbc")
+						&& !name.endsWith(".lck"))
+					.count(),
+				"copies of the native library in " + libraries);
 		}
 	}
 

@@ -40,8 +40,8 @@ import java.util.List;
  * {@link #waitingFor(int, List)} transfers waiting, one transaction per block. {@code fork
  * <database> <first> <second>}: writes the second chain, the first, the second, ... over each
  * other, each a rollback over several blocks, with none waiting beside the first and three beside
- * the second. Every step prints {@code begin <step>} before the write and {@code done <step>}
- * after it. The chains come in their canonical encoding, written by the test.
+ * the second. Every step prints {@code begin <step>} before the write and {@code done <step>} after
+ * it. The chains come in their canonical encoding, written by the test.
  */
 public final class ChainWriterProcess
 {
@@ -74,8 +74,8 @@ public final class ChainWriterProcess
 			for (int length = 2; length <= chain.size(); length++)
 			{
 				int grown = length;
-				step(out, grown, () -> file.write(chain.subList(0, grown), waitingFor(grown,
-					transfers)));
+				step(out, grown,
+					() -> file.write(chain.subList(0, grown), waitingFor(grown, transfers)));
 			}
 		}
 		else
@@ -86,8 +86,8 @@ public final class ChainWriterProcess
 			{
 				boolean toSecond = step % 2 == 1;
 				int taken = step;
-				step(out, taken, () -> file.write(toSecond ? second : first,
-					toSecond ? transfers : List.of()));
+				step(out, taken,
+					() -> file.write(toSecond ? second : first, toSecond ? transfers : List.of()));
 			}
 		}
 	}
@@ -122,11 +122,9 @@ public final class ChainWriterProcess
 		List<SignedTransaction> transfers = new ArrayList<>();
 		for (int nonce = 0; nonce < count; nonce++)
 		{
-			transfers.add(TransactionSigner.sign(
-				new TransactionBody(Chain.TEST_IDENTIFIER, nonce, sender,
-					Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L), Amount.ZERO,
-					"waiting " + nonce),
-				SignatureSuite.ED25519, key.getPrivate()));
+			transfers.add(TransactionSigner.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce,
+				sender, Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L),
+				Amount.ZERO, "waiting " + nonce), SignatureSuite.ED25519, key.getPrivate()));
 		}
 		return transfers;
 	}

@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -45,8 +46,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.astrapi69.lethenon.Bytes;
 
 /**
- * The payloads of GET_CHAIN, CHAIN and GET_BLOCKS: their shape, and the bounds a peer cannot
- * exceed
+ * The payloads of GET_CHAIN, CHAIN and GET_BLOCKS: their shape, and the bounds a peer cannot exceed
  */
 class SyncMessagesTest
 {
@@ -86,8 +86,9 @@ class SyncMessagesTest
 		List<Long> heights = Locator.of(hashes(100)).hashes().stream()
 			.map(SyncMessagesTest::heightOf).toList();
 
-		assertEquals(List.of(99L, 98L, 97L, 96L, 95L, 94L, 93L, 92L, 91L, 90L, 88L, 84L, 76L, 60L,
-			28L, 0L), heights);
+		assertEquals(
+			List.of(99L, 98L, 97L, 96L, 95L, 94L, 93L, 92L, 91L, 90L, 88L, 84L, 76L, 60L, 28L, 0L),
+			heights);
 	}
 
 	@Test
@@ -101,6 +102,15 @@ class SyncMessagesTest
 		assertEquals(locator, Locator.decode(locator.encode()));
 		assertEquals(entry, ChainEntry.decode(entry.encode()));
 		assertEquals(request, BlockRequest.decode(request.encode()));
+	}
+
+	@ParameterizedTest(name = "a locator with a hash count of {0} is taken")
+	@ValueSource(ints = { 1, Locator.LIMIT })
+	void aLocatorOfOneHashUpToTheLimit_isTaken(final int count) throws ProtocolViolation
+	{
+		Locator locator = new Locator(hashes(count));
+
+		assertEquals(locator, Locator.decode(locator.encode()));
 	}
 
 	static Stream<Arguments> payloadsOutOfBounds()
@@ -141,13 +151,45 @@ class SyncMessagesTest
 	void aPayloadOutOfBounds_isRefused(final String description, final MessageType type,
 		final byte[] payload)
 	{
-		assertThrows(ProtocolViolation.class, () -> {
-			switch (type)
-			{
-				case GET_CHAIN -> Locator.decode(payload);
-				case CHAIN -> ChainEntry.decode(payload);
-				default -> BlockRequest.decode(payload);
-			}
-		});
+		assertThrows(ProtocolViolation.class, () -> decode(type, payload));
+	}
+
+	static Stream<Arguments> payloadsWithAByteAfterTheirEnd()
+	{
+		return Stream.of(
+			Arguments.of("a locator", MessageType.GET_CHAIN,
+				oneByteLonger(Locator.of(hashes(40)).encode())),
+			Arguments.of("a CHAIN answer", MessageType.CHAIN,
+				oneByteLonger(new ChainEntry(7L, hashes(3)).encode())),
+			Arguments.of("GET_BLOCKS", MessageType.GET_BLOCKS,
+				oneByteLonger(new BlockRequest(12L, 1).encode())));
+	}
+
+	private static byte[] oneByteLonger(final byte[] encoded)
+	{
+		return Arrays.copyOf(encoded, encoded.length + 1);
+	}
+
+	@ParameterizedTest(name = "{0} with a byte after its end is refused")
+	@MethodSource("payloadsWithAByteAfterTheirEnd")
+	void aPayloadWithAByteAfterItsEnd_isRefused(final String description, final MessageType type,
+		final byte[] payload)
+	{
+		ProtocolViolation refused = assertThrows(ProtocolViolation.class,
+			() -> decode(type, payload));
+
+		assertTrue(refused.getMessage().contains("carries 1 bytes after its end"),
+			refused.getMessage());
+	}
+
+	private static Object decode(final MessageType type, final byte[] payload)
+		throws ProtocolViolation
+	{
+		return switch (type)
+		{
+			case GET_CHAIN -> Locator.decode(payload);
+			case CHAIN -> ChainEntry.decode(payload);
+			default -> BlockRequest.decode(payload);
+		};
 	}
 }

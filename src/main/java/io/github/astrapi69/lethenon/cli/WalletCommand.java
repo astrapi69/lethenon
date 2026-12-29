@@ -27,20 +27,24 @@ package io.github.astrapi69.lethenon.cli;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.Callable;
 
-import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
+import io.github.astrapi69.lethenon.AddressText;
+import io.github.astrapi69.lethenon.Bytes;
+import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
+import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 /**
  * Makes a wallet file: a new wallet, or one brought back from its 24 words
  */
-@Command(name = "wallet", description = "Create a wallet, or restore one from its 24 words.",
-	subcommands = { WalletCommand.Create.class, WalletCommand.Restore.class })
+@Command(name = "wallet", description = "Create a wallet, or restore one from its 24 words.", subcommands = {
+		WalletCommand.Create.class, WalletCommand.Restore.class })
 class WalletCommand
 {
 
@@ -75,19 +79,38 @@ class WalletCommand
 			try
 			{
 				BufferedReader input = ChainCommand.standardInput();
-				char[] password = ChainCommand
-					.nextLineOfStandardInput(input, "the new wallet's password").toCharArray();
-				Wallet created = Wallet.create();
-				write(created, password);
-				System.out.println("write these 24 words down - with them, or with enough "
-					+ "shares, the wallet comes back without this file:");
-				System.out.println(created.phrase());
-				return 0;
+				char[] password = ChainCommand.nextLineOfStandardInput(input,
+					"the new wallet's password");
+				return created(Wallet.create(), password);
 			}
 			catch (IllegalArgumentException | IOException refused)
 			{
 				System.err.println(refused.getMessage());
 				return 1;
+			}
+		}
+
+		/**
+		 * Writes the new wallet's file, prints the words to write down, and closes the wallet, on
+		 * success and on failure (#311). Package-visible so that the close can be asserted
+		 *
+		 * @param created
+		 *            the new wallet, closed when this returns
+		 * @param password
+		 *            the password, zero-filled when this returns
+		 * @return the exit code
+		 * @throws IOException
+		 *             if the file cannot be written
+		 */
+		int created(final Wallet created, final char[] password) throws IOException
+		{
+			try (created)
+			{
+				write(created, password);
+				System.out.println("write these 24 words down - with them, or with enough "
+					+ "shares, the wallet comes back without this file:");
+				printWords(created.phraseChars());
+				return 0;
 			}
 		}
 
@@ -113,10 +136,27 @@ class WalletCommand
 				SecretBuffers.wipe(password);
 			}
 			System.out.println("wallet written to " + wallet);
-			System.out.println(
-				"account (ed25519): " + ChainCommand.hex(created.spendKey(SignatureSuite.ED25519)));
-			// what a payer needs in order to pay unlinkably, in the form --to-address takes (#37)
-			System.out.println("address (publish this): " + created.address().toText());
+			printAddresses(created);
+		}
+
+		/**
+		 * Prints the words on a line of their own and overwrites them afterwards. The stream's own
+		 * buffers hold them as well, out of reach of anything here. Package-visible so that the
+		 * zeros can be asserted (#311)
+		 *
+		 * @param words
+		 *            the words, zero-filled when this returns
+		 */
+		static void printWords(final char[] words)
+		{
+			try
+			{
+				System.out.println(words);
+			}
+			finally
+			{
+				SecretBuffers.wipe(words);
+			}
 		}
 	}
 
@@ -144,21 +184,39 @@ class WalletCommand
 			try
 			{
 				BufferedReader input = ChainCommand.standardInput();
-				Wallet restored = Wallet
-					.fromPhrase(ChainCommand.nextLineOfStandardInput(input, "the 24 words"));
-				char[] password = ChainCommand
-					.nextLineOfStandardInput(input, "the new wallet's password").toCharArray();
-				write(restored, password);
-				System.out.println("wallet restored to " + wallet);
-				System.out.println("account (ed25519): "
-					+ ChainCommand.hex(restored.spendKey(SignatureSuite.ED25519)));
-				System.out.println("address (publish this): " + restored.address().toText());
-				return 0;
+				return restored(
+					fromWords(ChainCommand.nextLineOfStandardInput(input, "the 24 words")), input);
 			}
 			catch (IllegalArgumentException | IOException refused)
 			{
 				System.err.println(refused.getMessage());
 				return 1;
+			}
+		}
+
+		/**
+		 * Reads the new password, writes the restored wallet's file, prints its addresses, and
+		 * closes the wallet, on success and on failure (#311). Package-visible so that the close
+		 * can be asserted
+		 *
+		 * @param restored
+		 *            the wallet of the words, closed when this returns
+		 * @param input
+		 *            standard input, the new password on its next line
+		 * @return the exit code
+		 * @throws IOException
+		 *             if the password cannot be read or the file cannot be written
+		 */
+		int restored(final Wallet restored, final BufferedReader input) throws IOException
+		{
+			try (restored)
+			{
+				char[] password = ChainCommand.nextLineOfStandardInput(input,
+					"the new wallet's password");
+				write(restored, password);
+				System.out.println("wallet restored to " + wallet);
+				printAddresses(restored);
+				return 0;
 			}
 		}
 
@@ -183,6 +241,53 @@ class WalletCommand
 			{
 				SecretBuffers.wipe(password);
 			}
+		}
+
+		/**
+		 * The wallet of the words read from standard input, the words overwritten afterwards, the
+		 * wallet made or refused. Package-visible so that the zeros can be asserted (#311)
+		 *
+		 * @param words
+		 *            the words, zero-filled when this returns
+		 * @return the wallet
+		 * @throws IllegalArgumentException
+		 *             as {@link Wallet#fromPhrase(char[])} refuses the words
+		 */
+		static Wallet fromWords(final char[] words)
+		{
+			try
+			{
+				return Wallet.fromPhrase(words);
+			}
+			finally
+			{
+				SecretBuffers.wipe(words);
+			}
+		}
+	}
+
+	/**
+	 * Prints the account and the published address of a wallet for both chains, in the form --to
+	 * and --to-address take (#37): the keys of a wallet are the same on both, and only the network
+	 * and the checksum of the written form tell them apart (ADR 0007, #309)
+	 *
+	 * @param wallet
+	 *            the wallet
+	 */
+	static void printAddresses(final Wallet wallet)
+	{
+		Bytes account = wallet.spendKey(SignatureSuite.ED25519);
+		for (String chain : List.of(Chain.TEST_IDENTIFIER, Chain.IDENTIFIER))
+		{
+			String name = Chain.IDENTIFIER.equals(chain) ? "main chain" : "test chain";
+			System.out.println(
+				"account (ed25519), " + name + ": " + ChainCommand.accountText(account, chain));
+		}
+		for (String chain : List.of(Chain.TEST_IDENTIFIER, Chain.IDENTIFIER))
+		{
+			String name = Chain.IDENTIFIER.equals(chain) ? "main chain" : "test chain";
+			System.out.println(
+				"address (publish this), " + name + ": " + AddressText.of(wallet.address(), chain));
 		}
 	}
 }

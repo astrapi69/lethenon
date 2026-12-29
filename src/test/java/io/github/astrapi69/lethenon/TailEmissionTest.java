@@ -39,9 +39,9 @@ import org.junit.jupiter.params.provider.ValueSource;
  * The tail emission on a chain (#133), on both chains alike.
  * <p>
  * The decided schedule reaches its tail after 3.4 million blocks, so these chains run a schedule
- * that gets there in about thirty: half the pool per block, a tail of 1 LETH. The rules that
- * matter do not depend on the numbers: what the pool's share does not cover is minted, the minted
- * part is counted, and every balance adds up to the genesis supply plus that count.
+ * that gets there in about thirty: half the pool per block, a tail of 1 LETH. The rules that matter
+ * do not depend on the numbers: what the pool's share does not cover is minted, the minted part is
+ * counted, and every balance adds up to the genesis supply plus that count.
  */
 class TailEmissionTest
 {
@@ -85,8 +85,9 @@ class TailEmissionTest
 
 	private SignedTransaction aTransferWithAFee(final String chainIdentifier)
 	{
-		return TransactionSigner.sign(new TransactionBody(chainIdentifier, 0L, holderKey(),
-			Destination.direct(SOMEONE), Amount.ofLeth(1L), FEE, "a fee in the tail"),
+		return TransactionSigner.sign(
+			new TransactionBody(chainIdentifier, 0L, holderKey(), Destination.direct(SOMEONE),
+				Amount.ofLeth(1L), FEE, "a fee in the tail"),
 			SignatureSuite.ED25519, holder.getPrivate());
 	}
 
@@ -100,9 +101,11 @@ class TailEmissionTest
 				? List.of(transfersAt.get(height))
 				: List.of();
 			// block 0 pays the burn account whoever mines it (#148), block 1 the holder
-			chain.add(Blocks.mine(Mining.nextBlock(chainIdentifier, chain,
-				height == 1 ? holderKey() : MINER, waiting, "block " + height,
-				1_759_000_000_000L + 120_000L * height), 1_000_000L).orElseThrow());
+			chain
+				.add(Blocks.mine(
+					Mining.nextBlock(chainIdentifier, chain, height == 1 ? holderKey() : MINER,
+						waiting, "block " + height, 1_759_000_000_000L + 120_000L * height),
+					1_000_000L).orElseThrow());
 		}
 		return chain;
 	}
@@ -138,8 +141,7 @@ class TailEmissionTest
 
 	@ParameterizedTest(name = "on {0}")
 	@ValueSource(strings = { Chain.IDENTIFIER, Chain.TEST_IDENTIFIER })
-	void whereThePoolHoldsLessThanTheOldFlatReward_everyBlockStillPays(
-		final String chainIdentifier)
+	void whereThePoolHoldsLessThanTheOldFlatReward_everyBlockStillPays(final String chainIdentifier)
 	{
 		List<BlockBody> chain = chain(chainIdentifier, Map.of());
 

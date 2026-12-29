@@ -61,14 +61,50 @@ class SyncCommandTest extends AbstractCliTest
 		{
 			int port = node.listen(0);
 
-			assertEquals(0, run("", "sync", "--chain", target.toString(), "--peer",
-				"127.0.0.1:" + port), err);
+			assertEquals(0,
+				run("", "sync", "--chain", target.toString(), "--peer", "127.0.0.1:" + port), err);
 		}
 
 		assertEquals(served, new ChainFile(target).require());
 		assertTrue(out.contains("chain " + Chain.TEST_IDENTIFIER), out);
 		assertTrue(out.contains("took 2 block(s)"), out);
 		assertTrue(out.contains("height 1"), out);
+	}
+
+	@Test
+	@DisplayName("sync onto a fork with more work says how many of the file's blocks the fork replaced")
+	void sync_ontoAForkWithMoreWork_saysHowManyBlocksOfTheFileItReplaced() throws Exception
+	{
+		String password = aPassword();
+		String ownWallet = directory.resolve("own.wallet").toString();
+		String forkWallet = directory.resolve("fork.wallet").toString();
+		Path own = directory.resolve("own.lethenon");
+		Path fork = directory.resolve("fork.lethenon");
+		assertEquals(0, run(password, "wallet", "create", "--wallet", ownWallet), err);
+		assertEquals(0, run(password, "wallet", "create", "--wallet", forkWallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", own.toString(), "--wallet", ownWallet),
+			err);
+		new ChainFile(fork).write(new ChainFile(own).require());
+		assertEquals(0, run(password, "mine", "--chain", own.toString(), "--wallet", ownWallet),
+			err);
+		for (int block = 0; block < 2; block++)
+		{
+			assertEquals(0,
+				run(password, "mine", "--chain", fork.toString(), "--wallet", forkWallet), err);
+		}
+		List<BlockBody> served = new ChainFile(fork).require();
+		try (Node node = Node.on(served))
+		{
+			int port = node.listen(0);
+
+			assertEquals(0,
+				run("", "sync", "--chain", own.toString(), "--peer", "127.0.0.1:" + port), err);
+		}
+
+		assertEquals(served, new ChainFile(own).require(), "the file holds the fork");
+		assertTrue(out.contains("switched to a fork with more work: 1 block(s) of the file "
+			+ "replaced by 2, now at height 2"), out);
 	}
 
 	@Test
@@ -82,8 +118,8 @@ class SyncCommandTest extends AbstractCliTest
 			closed = socket.getLocalPort();
 		}
 
-		assertEquals(1, run("", "sync", "--chain", target.toString(), "--peer",
-			"127.0.0.1:" + closed));
+		assertEquals(1,
+			run("", "sync", "--chain", target.toString(), "--peer", "127.0.0.1:" + closed));
 
 		assertTrue(err.contains("127.0.0.1:" + closed), err);
 		assertFalse(Files.exists(target));

@@ -79,11 +79,13 @@ class ReplayTest
 	{
 		List<BlockBody> funded = TestChains.funding(Chain.TEST_IDENTIFIER, holderKey(),
 			1_759_000_000_000L);
-		BlockBody second = Blocks.mine(new BlockBody(Chain.TEST_IDENTIFIER, 2L,
-			Blocks.hashOf(funded.getLast()), minerKey(), transactions, 1_759_000_120_000L,
-			DIFFICULTY, "surveillance is not security"), 1_000_000L).orElseThrow();
-		BlockBody third = Blocks.mine(new BlockBody(Chain.TEST_IDENTIFIER, 3L, Blocks.hashOf(second),
-			minerKey(), new ArrayList<>(), 1_759_000_180_000L, DIFFICULTY, "and nothing to hide"),
+		BlockBody second = Blocks.mine(
+			new BlockBody(Chain.TEST_IDENTIFIER, 2L, Blocks.hashOf(funded.getLast()), minerKey(),
+				transactions, 1_759_000_120_000L, DIFFICULTY, "surveillance is not security"),
+			1_000_000L).orElseThrow();
+		BlockBody third = Blocks.mine(
+			new BlockBody(Chain.TEST_IDENTIFIER, 3L, Blocks.hashOf(second), minerKey(),
+				new ArrayList<>(), 1_759_000_180_000L, DIFFICULTY, "and nothing to hide"),
 			1_000_000L).orElseThrow();
 		return List.of(funded.get(0), funded.get(1), second, third);
 	}
@@ -123,9 +125,11 @@ class ReplayTest
 
 		assertEquals(TestChains.rewardOfBlock(2).plus(TestChains.rewardOfBlock(3)),
 			replay.finalState().balanceOf(minerKey()), "blocks 2 and 3, two rewards");
-		assertEquals(Emission.MINING_POOL.minus(TestChains.rewardOfBlock(0))
-			.minus(TestChains.rewardOfBlock(1)).minus(TestChains.rewardOfBlock(2))
-			.minus(TestChains.rewardOfBlock(3)), replay.finalState().balanceOf(ChainState.POOL),
+		assertEquals(
+			Emission.MINING_POOL.minus(TestChains.rewardOfBlock(0))
+				.minus(TestChains.rewardOfBlock(1)).minus(TestChains.rewardOfBlock(2))
+				.minus(TestChains.rewardOfBlock(3)),
+			replay.finalState().balanceOf(ChainState.POOL),
 			"four blocks, the genesis block included, four rewards out of the pool");
 	}
 
@@ -177,8 +181,7 @@ class ReplayTest
 		List<BlockBody> chain = aChain(
 			List.of(new SignedTransaction(tampered, honest.suite(), honest.signature())));
 
-		ChainRejected refused = assertThrows(ChainRejected.class,
-			() -> Replay.verify(chain));
+		ChainRejected refused = assertThrows(ChainRejected.class, () -> Replay.verify(chain));
 
 		assertTrue(refused.getMessage().contains("signature"), refused.getMessage());
 	}
@@ -201,8 +204,9 @@ class ReplayTest
 	@DisplayName("a block of difficulty 0 is refused: the rule, not the miner, says how hard")
 	void aBlockOfDifficultyZero_isRefused()
 	{
-		BlockBody genesis = Blocks.mine(new BlockBody(Chain.TEST_IDENTIFIER, 0L, Bytes.of(new byte[32]),
-			Genesis.NOBODY, new ArrayList<>(), 1_759_000_000_000L, 0, "no work at all"), 1L)
+		BlockBody genesis = Blocks
+			.mine(new BlockBody(Chain.TEST_IDENTIFIER, 0L, Bytes.of(new byte[32]), Genesis.NOBODY,
+				new ArrayList<>(), 1_759_000_000_000L, 0, "no work at all"), 1L)
 			.orElseThrow();
 
 		ChainRejected refused = assertThrows(ChainRejected.class,
@@ -241,8 +245,7 @@ class ReplayTest
 		List<BlockBody> retargeted = new ArrayList<>(fast);
 		retargeted.add(mined(fast, DifficultyRule.INTERVAL, DifficultyRule.MINIMUM + 2));
 
-		ChainRejected refused = assertThrows(ChainRejected.class,
-			() -> Replay.verify(unchanged));
+		ChainRejected refused = assertThrows(ChainRejected.class, () -> Replay.verify(unchanged));
 		Replay replay = Replay.verify(retargeted);
 
 		assertTrue(refused.getMessage().contains("block 30 declares difficulty 8"),
@@ -257,16 +260,31 @@ class ReplayTest
 	{
 		List<BlockBody> chain = aChain(new ArrayList<>());
 		BlockBody second = chain.get(1);
-		BlockBody detached = Blocks
-			.mine(new BlockBody(second.chainIdentifier(), 1L, Bytes.of(new byte[32]),
-				second.beneficiary(), second.transactions(), second.timestamp(),
-				second.difficulty(), "a loose block"), 1_000_000L)
-			.orElseThrow();
+		BlockBody detached = Blocks.mine(new BlockBody(second.chainIdentifier(), 1L,
+			Bytes.of(new byte[32]), second.beneficiary(), second.transactions(), second.timestamp(),
+			second.difficulty(), "a loose block"), 1_000_000L).orElseThrow();
 
 		ChainRejected refused = assertThrows(ChainRejected.class,
 			() -> Replay.verify(List.of(chain.get(0), detached)));
 
 		assertTrue(refused.getMessage().contains("previous hash"), refused.getMessage());
+	}
+
+	@Test
+	@DisplayName("a block that names its predecessor but claims a height past its place is refused, naming both")
+	void aBlockClaimingAnotherHeight_isRefused()
+	{
+		List<BlockBody> chain = aChain(new ArrayList<>());
+		BlockBody second = chain.get(1);
+		BlockBody skipping = Blocks.mine(new BlockBody(second.chainIdentifier(), 2L,
+			Blocks.hashOf(chain.get(0)), second.beneficiary(), second.transactions(),
+			second.timestamp(), second.difficulty(), "a block that skips one"), 1_000_000L)
+			.orElseThrow();
+
+		ChainRejected refused = assertThrows(ChainRejected.class,
+			() -> Replay.verify(List.of(chain.get(0), skipping)));
+
+		assertTrue(refused.getMessage().contains("block 1 claims height 2"), refused.getMessage());
 	}
 
 	@Test
@@ -276,8 +294,7 @@ class ReplayTest
 		SignedTransaction once = aTransferOf(0L, Amount.ofLeth(5L));
 		List<BlockBody> chain = aChain(List.of(once, once));
 
-		ChainRejected refused = assertThrows(ChainRejected.class,
-			() -> Replay.verify(chain));
+		ChainRejected refused = assertThrows(ChainRejected.class, () -> Replay.verify(chain));
 
 		assertTrue(refused.getMessage().contains("nonce"), refused.getMessage());
 	}
@@ -288,8 +305,7 @@ class ReplayTest
 	{
 		List<BlockBody> chain = aChain(List.of(aTransferOf(0L, Emission.GENESIS_SUPPLY)));
 
-		ChainRejected refused = assertThrows(ChainRejected.class,
-			() -> Replay.verify(chain));
+		ChainRejected refused = assertThrows(ChainRejected.class, () -> Replay.verify(chain));
 
 		assertTrue(refused.getMessage().contains("holding"), refused.getMessage());
 	}
@@ -316,8 +332,11 @@ class ReplayTest
 			? Bytes.of(new byte[32])
 			: Blocks.hashOf(before.getLast());
 		Bytes beneficiary = before.isEmpty() ? Genesis.NOBODY : minerKey();
-		return Blocks.mine(new BlockBody(Chain.TEST_IDENTIFIER, height, previous, beneficiary,
-			new ArrayList<>(), 1_759_000_000_000L + 1_000L * height, difficulty, "fast"),
-			1_000_000L).orElseThrow();
+		return Blocks
+			.mine(
+				new BlockBody(Chain.TEST_IDENTIFIER, height, previous, beneficiary,
+					new ArrayList<>(), 1_759_000_000_000L + 1_000L * height, difficulty, "fast"),
+				1_000_000L)
+			.orElseThrow();
 	}
 }

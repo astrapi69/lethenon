@@ -56,14 +56,15 @@ class CanonicalEncodingTest
 
 	private static TransactionBody aStealthTransfer()
 	{
-		return aTransferTo(new Destination(AddressScheme.STEALTH_V1, Bytes.of(new byte[] { 4, 5, 6 }),
-			Bytes.of(new byte[] { 7, 8, 9 }), 200));
+		return aTransferTo(new Destination(AddressScheme.STEALTH_V1,
+			Bytes.of(new byte[] { 4, 5, 6 }), Bytes.of(new byte[] { 7, 8, 9 }), 200));
 	}
 
 	private static TransactionBody aTransferTo(final Destination recipient)
 	{
 		return new TransactionBody(Chain.IDENTIFIER, 7L, Bytes.of(new byte[] { 1, 2, 3 }),
-			recipient, Amount.ofLeth(12L), Amount.ofLethe(500L), "no permanent record about people");
+			recipient, Amount.ofLeth(12L), Amount.ofLethe(500L),
+			"no permanent record about people");
 	}
 
 	private static TransactionBody withRecipient(final TransactionBody body,
@@ -205,6 +206,26 @@ class CanonicalEncodingTest
 	}
 
 	@Test
+	@DisplayName("a block whose header carries another block version is refused, though the chain file's own version is right (#327)")
+	void aBlockHeaderOfAnotherVersion_isRefused_insideAChainFileOfTheRightVersion()
+	{
+		byte[] file = CanonicalEncoding.encodeChain(List.of(new BlockBody(Chain.IDENTIFIER, 0L,
+			Bytes.of(new byte[32]), Bytes.of(new byte[] { 1 }), List.of(), 0L, 0, "inner")));
+		int header = 1 + Long.BYTES + Integer.BYTES;
+		assertEquals(CanonicalEncoding.BLOCK_VERSION, file[0], "the file's version is right");
+		assertEquals(CanonicalEncoding.BLOCK_VERSION, file[header],
+			"the block's header starts with its own version, after the file's version, the block "
+				+ "count and the header's length");
+		file[header] = (byte)(CanonicalEncoding.BLOCK_VERSION + 1);
+
+		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+			() -> CanonicalEncoding.readChain(file));
+
+		assertEquals("this build reads block encoding version 2 and the bytes carry version 3",
+			refused.getMessage());
+	}
+
+	@Test
 	@DisplayName("a memo keeps its text, umlauts and all")
 	void aMemo_keepsItsText()
 	{
@@ -213,6 +234,19 @@ class CanonicalEncodingTest
 			"Überwachung ist kein Schutz - Ärger für Späher");
 
 		assertEquals(body.memo(),
+			CanonicalEncoding.readTransaction(CanonicalEncoding.encode(body)).memo());
+	}
+
+	@Test
+	@DisplayName("a memo of exactly the limit is built and keeps its text through the encoding")
+	void aMemo_ofExactlyTheLimit_isKept()
+	{
+		String atTheLimit = "x".repeat(TransactionBody.MEMO_LIMIT);
+
+		TransactionBody body = new TransactionBody(Chain.IDENTIFIER, 1L, Bytes.of(new byte[] { 9 }),
+			Destination.direct(Bytes.of(new byte[] { 8 })), Amount.ZERO, Amount.ZERO, atTheLimit);
+
+		assertEquals(atTheLimit,
 			CanonicalEncoding.readTransaction(CanonicalEncoding.encode(body)).memo());
 	}
 

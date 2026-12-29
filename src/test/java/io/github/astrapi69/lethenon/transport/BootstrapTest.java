@@ -27,11 +27,13 @@ package io.github.astrapi69.lethenon.transport;
 import static io.github.astrapi69.lethenon.transport.Networks.extended;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.net.ServerSocket;
@@ -39,6 +41,9 @@ import java.net.Socket;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,6 +60,9 @@ import io.github.astrapi69.lethenon.Chain;
  */
 class BootstrapTest
 {
+
+	/** The size of the block a peer relays after its answer; nobody decodes it */
+	private static final int RELAYED_BLOCK_BYTES = 1024;
 
 	/** Block 0 alone: nothing here spends, so the holder's block 1 would only shift the heights */
 	private final List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 })).subList(0, 1);
@@ -96,6 +104,48 @@ class BootstrapTest
 		IOException refused = fakePeer(Hello.of(genesis), other);
 
 		assertTrue(refused.getMessage().contains("does not hash"), refused.getMessage());
+	}
+
+	@Test
+	@DisplayName("the bootstrap reads what a peer still sends, and ends once the peer has closed")
+	void theBootstrap_readsWhatAPeerStillSends_andEndsOnceThePeerHasClosed() throws Exception
+	{
+		AtomicBoolean peerClosing = new AtomicBoolean();
+		ExecutorService thread = Executors.newVirtualThreadPerTaskExecutor();
+		try (ServerSocket server = new ServerSocket(0))
+		{
+			Future<IOException> howThePeerSawTheEnd = thread.submit(() -> {
+				try (Socket socket = server.accept())
+				{
+					DataInputStream in = new DataInputStream(socket.getInputStream());
+					DataOutputStream out = new DataOutputStream(socket.getOutputStream());
+					Frames.write(out, new Frame(MessageType.HELLO, Hello.of(genesis).encode()));
+					Frames.read(in, Frames.MAXIMUM_FRAME);
+					Frames.read(in, Frames.MAXIMUM_FRAME);
+					Frames.write(out,
+						new Frame(MessageType.BLOCKS, CanonicalEncoding.encodeChain(genesis)));
+					IOException end = assertThrows(IOException.class,
+						() -> Frames.read(in, Frames.MAXIMUM_FRAME));
+					Frames.write(out, new Frame(MessageType.BLOCK, new byte[RELAYED_BLOCK_BYTES]));
+					peerClosing.set(true);
+					return end;
+				}
+			});
+
+			List<BlockBody> taken = Bootstrap
+				.genesisFrom(new PeerAddress("127.0.0.1", server.getLocalPort()));
+			boolean thePeerClosedFirst = peerClosing.get();
+
+			assertEquals(genesis, taken);
+			assertInstanceOf(EOFException.class, howThePeerSawTheEnd.get(10, TimeUnit.SECONDS),
+				"the peer sees the bootstrap's direction end, and its relayed block goes out");
+			assertTrue(thePeerClosedFirst,
+				"the bootstrap ended before the peer had closed its side");
+		}
+		finally
+		{
+			thread.shutdownNow();
+		}
 	}
 
 	/**

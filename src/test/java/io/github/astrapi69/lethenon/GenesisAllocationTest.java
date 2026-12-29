@@ -42,23 +42,27 @@ class GenesisAllocationTest
 
 	private static final Bytes MINER = Bytes.of("miner".getBytes());
 
-	/** The rule both chains run, without the main chain's genesis anchor, so a chain can start here */
+	/**
+	 * The rule both chains run, without the main chain's genesis anchor, so a chain can start here
+	 */
 	private static final ConsensusRules RULES = new ConsensusRules(
 		ConsensusRules.LETHENON.activations(), List.of(), List.of(), Emission.SCHEDULE);
 
 	private static List<BlockBody> chain(final String chainIdentifier, final int blocksAfterGenesis)
 	{
 		List<BlockBody> chain = new ArrayList<>();
-		chain.add(Blocks.mine(new BlockBody(chainIdentifier, 0L, Bytes.of(new byte[32]),
-			Genesis.NOBODY, new ArrayList<>(), 1_759_000_000_000L, 8,
-			"in the beginning was the pun"), 1_000_000L)
-			.orElseThrow());
+		chain.add(Blocks.mine(
+			new BlockBody(chainIdentifier, 0L, Bytes.of(new byte[32]), Genesis.NOBODY,
+				new ArrayList<>(), 1_759_000_000_000L, 8, "in the beginning was the pun"),
+			1_000_000L).orElseThrow());
 		for (int height = 1; height <= blocksAfterGenesis; height++)
 		{
 			BlockBody previous = chain.getLast();
-			chain.add(Blocks.mine(new BlockBody(chainIdentifier, height, Blocks.hashOf(previous),
-				MINER, List.of(), 1_759_000_000_000L + 60_000L * height, 8, "block " + height),
-				1_000_000L).orElseThrow());
+			chain
+				.add(Blocks.mine(
+					new BlockBody(chainIdentifier, height, Blocks.hashOf(previous), MINER,
+						List.of(), 1_759_000_000_000L + 60_000L * height, 8, "block " + height),
+					1_000_000L).orElseThrow());
 		}
 		return chain;
 	}

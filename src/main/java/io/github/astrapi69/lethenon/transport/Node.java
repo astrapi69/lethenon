@@ -41,11 +41,16 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -54,6 +59,7 @@ import io.github.astrapi69.lethenon.Chain;
 import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.ChainRejected;
 import io.github.astrapi69.lethenon.Replay;
+import io.github.astrapi69.lethenon.ServingNode;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.TransactionPool.Admission;
 
@@ -76,6 +82,12 @@ public final class Node implements AutoCloseable
 
 	/** How long a peer has to say HELLO: Monero's handshake timeout of 5000 ms (ADR 0003) */
 	public static final int HANDSHAKE_MILLIS = 5_000;
+
+	/**
+	 * How long {@link #close()} waits for the threads that accept on its listeners to end (#325);
+	 * on loopback they end within milliseconds
+	 */
+	static final long LISTENER_CLOSE_MILLIS = 5_000;
 
 	/** How long a request may wait for its answer: Monero's two-minute invoke timeout (ADR 0003) */
 	public static final int ANSWER_MILLIS = 120_000;
@@ -106,9 +118,21 @@ public final class Node implements AutoCloseable
 
 	private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
 
+	/**
+	 * The accepting threads of the listeners, which {@link #close()} waits for: the JDK finishes
+	 * closing a listener on the thread that accepts on it (#325)
+	 */
+	private final List<Future<?>> accepting = new CopyOnWriteArrayList<>();
+
 	private final LocalChain local;
 
 	private final Gossip gossip;
+
+	/** The chain file this node serves, or null */
+	private final ChainFile file;
+
+	/** The mark this node wrote into its file, or null while it wrote none (#299) */
+	private volatile ServingNode mark;
 
 	private ServerSocket server;
 
@@ -168,6 +192,7 @@ public final class Node implements AutoCloseable
 			}
 		}, threads);
 		this.gossip = new Gossip(local, file, peers, refusals, discovery);
+		this.file = file;
 	}
 
 	/**
@@ -224,7 +249,9 @@ public final class Node implements AutoCloseable
 		List<BlockBody> chain = file.require();
 		requireTestChain(chain);
 		Node node = new Node(chain, Replay.verify(chain), file);
-		for (SignedTransaction waiting : file.readPending())
+		List<SignedTransaction> read = file.readPending();
+		node.gossip.takeOver(read);
+		for (SignedTransaction waiting : read)
 		{
 			node.gossip.admit(waiting, null);
 		}
@@ -264,7 +291,8 @@ public final class Node implements AutoCloseable
 	 */
 	public int listen(final int port) throws IOException
 	{
-		return listen(outbound.proxied() ? InetAddress.getLoopbackAddress()
+		return listen(outbound.proxied()
+			? InetAddress.getLoopbackAddress()
 			: new InetSocketAddress(0).getAddress(), port);
 	}
 
@@ -431,8 +459,8 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * How many outgoing connections this node holds against its limit of
-	 * {@link #MAXIMUM_OUTGOING}, those still in their handshake included
+	 * How many outgoing connections this node holds against its limit of {@link #MAXIMUM_OUTGOING},
+	 * those still in their handshake included
 	 *
 	 * @return the count at this moment
 	 */
@@ -442,8 +470,8 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * How many incoming connections this node holds against its limit of
-	 * {@link #MAXIMUM_INCOMING}, those still in their handshake included
+	 * How many incoming connections this node holds against its limit of {@link #MAXIMUM_INCOMING},
+	 * those still in their handshake included
 	 *
 	 * @return the count at this moment
 	 */
@@ -534,6 +562,14 @@ public final class Node implements AutoCloseable
 			}
 			finally
 			{
+				if (peer == null)
+				{
+					// a dialled address that did not complete a handshake waits before it is
+					// dialled
+					// again, and counts a failure; recorded while it still counts as in its
+					// handshake, so that no fill takes it in between (#296)
+					dialed.ifPresent(discovery::unreachable);
+				}
 				dialed.ifPresent(handshaking::remove);
 			}
 			peer.startWriting(threads);
@@ -559,11 +595,6 @@ public final class Node implements AutoCloseable
 			closeQuietly(socket);
 			counted.decrementAndGet();
 			endedDial(dialed, admitted);
-			if (peer == null)
-			{
-				// a dialled address that did not complete a handshake is not dialled again
-				dialed.ifPresent(discovery::unreachable);
-			}
 			if (counted == outgoing)
 			{
 				refill();
@@ -614,13 +645,13 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Adds a peer unless this node already has a connection to the same node identity (#117).
-	 * Of two connections between the same two nodes, both ends keep the one dialled by the node
-	 * with the smaller identity, and of two that are equally preferred, the older one. Whether a
-	 * connection is preferred follows from the two identities and its own direction alone, so
-	 * both ends decide alike in whichever order their handshakes end, also while the other
-	 * connection is already being closed. Callers without an identity are commands, not nodes,
-	 * and are never duplicates.
+	 * Adds a peer unless this node already has a connection to the same node identity (#117). Of
+	 * two connections between the same two nodes, both ends keep the one dialled by the node with
+	 * the smaller identity, and of two that are equally preferred, the older one. Whether a
+	 * connection is preferred follows from the two identities and its own direction alone, so both
+	 * ends decide alike in whichever order their handshakes end, also while the other connection is
+	 * already being closed. Callers without an identity are commands, not nodes, and are never
+	 * duplicates.
 	 *
 	 * @return whether the peer was added; when not, the caller closes its connection
 	 */
@@ -629,7 +660,8 @@ public final class Node implements AutoCloseable
 		long theirs = peer.hello().nodeId();
 		synchronized (admitting)
 		{
-			Optional<Peer> existing = theirs == 0L ? Optional.empty()
+			Optional<Peer> existing = theirs == 0L
+				? Optional.empty()
 				: peers.stream().filter(other -> other.hello().nodeId() == theirs).findFirst();
 			if (existing.isEmpty())
 			{
@@ -652,8 +684,8 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Whether a connection is the one both ends keep: the one dialled by the node with the
-	 * smaller identity
+	 * Whether a connection is the one both ends keep: the one dialled by the node with the smaller
+	 * identity
 	 */
 	private boolean preferred(final Peer peer)
 	{
@@ -672,8 +704,8 @@ public final class Node implements AutoCloseable
 	 * @param dialed
 	 *            the address this node dialled, empty for a connection it accepted
 	 * @param inTheZone
-	 *            whether the connection belongs to the anonymity zone, where an onion address
-	 *            is expected, rather than to the clearnet, where it is refused
+	 *            whether the connection belongs to the anonymity zone, where an onion address is
+	 *            expected, rather than to the clearnet, where it is refused
 	 * @return the peer, or null when the handshake was refused, with the reason recorded
 	 */
 	private Peer shakeHands(final Socket socket, final Hello ours,
@@ -687,14 +719,13 @@ public final class Node implements AutoCloseable
 		Frame first = Frames.read(in, Frames.MAXIMUM_FRAME);
 		if (first.type() != MessageType.HELLO)
 		{
-			refusals.add(socket.getRemoteSocketAddress() + " sent " + first.type()
-				+ " before HELLO");
+			refusals
+				.add(socket.getRemoteSocketAddress() + " sent " + first.type() + " before HELLO");
 			return null;
 		}
 		Hello theirs = Hello.decode(first.payload());
 		AnonymityZone anonymous = zone;
-		if (theirs.nodeId() == nodeId
-			|| anonymous != null && theirs.nodeId() == anonymous.nodeId())
+		if (theirs.nodeId() == nodeId || anonymous != null && theirs.nodeId() == anonymous.nodeId())
 		{
 			refusals.add(socket.getRemoteSocketAddress() + " is this node itself");
 			dialed.ifPresent(inTheZone ? zone.discovery()::isItself : discovery::isItself);
@@ -720,11 +751,6 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Where a peer can be reached: the address this node dialled, or for a connection it
-	 * accepted, the peer's host with the port the peer announced; empty for a peer that does
-	 * not listen, which is then never passed on
-	 */
-	/**
 	 * Where a zone peer can be reached: the onion address this node dialled, or the one the peer
 	 * announced; never the loopback address its connection arrives from
 	 */
@@ -742,6 +768,11 @@ public final class Node implements AutoCloseable
 		return Optional.of(new PeerAddress(theirs.onionHost(), theirs.listenPort()));
 	}
 
+	/**
+	 * Where a peer can be reached: the address this node dialled, or for a connection it accepted,
+	 * the peer's host with the port the peer announced; empty for a peer that does not listen,
+	 * which is then never passed on
+	 */
 	private static Optional<PeerAddress> listeningAddress(final Socket socket, final Hello theirs,
 		final Optional<PeerAddress> dialed)
 	{
@@ -753,13 +784,14 @@ public final class Node implements AutoCloseable
 		{
 			return Optional.empty();
 		}
-		return Optional.of(
-			new PeerAddress(socket.getInetAddress().getHostAddress(), theirs.listenPort()));
+		return Optional
+			.of(new PeerAddress(socket.getInetAddress().getHostAddress(), theirs.listenPort()));
 	}
 
 	/**
 	 * How this node's outgoing connections leave the machine, given peers and learnt ones alike;
-	 * {@link Outbound#DIRECT} by default. Through a proxy, {@link #listen(int)} binds loopback only.
+	 * {@link Outbound#DIRECT} by default. Through a proxy, {@link #listen(int)} binds loopback
+	 * only.
 	 *
 	 * @param route
 	 *            the route
@@ -795,8 +827,59 @@ public final class Node implements AutoCloseable
 		socket.bind(new InetSocketAddress(bind, port));
 		server = socket;
 		listenPort = socket.getLocalPort();
-		threads.submit(this::accept);
+		accepting.add(threads.submit(this::accept));
+		markTheFile(bind);
 		return listenPort;
+	}
+
+	/**
+	 * Marks the served file with where this node listens and which process it is, so that a program
+	 * that writes into the file hands a transfer over instead (#299). A mark that cannot be written
+	 * is a refusal and no more: a transfer written past the node is still taken in at its next
+	 * write.
+	 */
+	private void markTheFile(final InetAddress bind)
+	{
+		if (file == null)
+		{
+			return;
+		}
+		ServingNode marked = ServingNode.inThisProcess(bind.isAnyLocalAddress()
+			? InetAddress.getLoopbackAddress().getHostAddress()
+			: bind.getHostAddress(), listenPort);
+		try
+		{
+			file.markServedBy(marked);
+			mark = marked;
+		}
+		catch (IOException unwritable)
+		{
+			refusals.add("the chain file could not be marked as served by this node: "
+				+ unwritable.getMessage());
+		}
+	}
+
+	/**
+	 * Removes this node's mark from its file; one that stays behind is recognised as a dead mark,
+	 * since this process ends (#299)
+	 */
+	private void unmarkTheFile()
+	{
+		ServingNode marked = mark;
+		if (marked == null)
+		{
+			return;
+		}
+		try
+		{
+			file.unmarkServedBy(marked);
+			mark = null;
+		}
+		catch (IOException unwritable)
+		{
+			refusals.add("the mark of this node could not be removed from the chain file: "
+				+ unwritable.getMessage());
+		}
 	}
 
 	/**
@@ -816,9 +899,9 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Turns on an anonymity zone, after Monero's {@code --tx-proxy} (ADR 0004, step 2): onion
-	 * peers are reached through the given route and carry transfers only, and a transfer that
-	 * originates on this node goes to them alone, or waits for one, never in the clear
+	 * Turns on an anonymity zone, after Monero's {@code --tx-proxy} (ADR 0004, step 2): onion peers
+	 * are reached through the given route and carry transfers only, and a transfer that originates
+	 * on this node goes to them alone, or waits for one, never in the clear
 	 *
 	 * @param route
 	 *            how zone connections leave the machine, a Tor SOCKS proxy
@@ -846,8 +929,8 @@ public final class Node implements AutoCloseable
 			anonymousId = drawNodeId();
 		}
 		AnonymityZone anonymous = new AnonymityZone(route, maximum, anonymousId);
-		anonymous.discovery(new Discovery(anonymous.peers(), refusals, zoneDialer(anonymous),
-			threads));
+		anonymous
+			.discovery(new Discovery(anonymous.peers(), refusals, zoneDialer(anonymous), threads));
 		anonymous.discovery().dialling(discoversPeers);
 		zone = anonymous;
 		gossip.anonymityZone(anonymous);
@@ -934,7 +1017,7 @@ public final class Node implements AutoCloseable
 		socket.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), localPort));
 		anonymousServer = socket;
 		announcedOnion = onion;
-		threads.submit(() -> acceptAnonymously(anonymous, socket, maximum));
+		accepting.add(threads.submit(() -> acceptAnonymously(anonymous, socket, maximum)));
 		return socket.getLocalPort();
 	}
 
@@ -1014,8 +1097,8 @@ public final class Node implements AutoCloseable
 			throw unreachable;
 		}
 		anonymous.handshaking().add(dialed);
-		threads.submit(() -> serveAnonymously(anonymous, socket, Optional.of(dialed),
-			anonymous::release));
+		threads.submit(
+			() -> serveAnonymously(anonymous, socket, Optional.of(dialed), anonymous::release));
 	}
 
 	/**
@@ -1024,8 +1107,8 @@ public final class Node implements AutoCloseable
 	 * node has one, then transfers and onion addresses only
 	 *
 	 * @param dialed
-	 *            the onion address this node dialled, empty for a connection through its own
-	 *            onion service
+	 *            the onion address this node dialled, empty for a connection through its own onion
+	 *            service
 	 * @param release
 	 *            frees the slot the connection was admitted under
 	 */
@@ -1042,6 +1125,12 @@ public final class Node implements AutoCloseable
 			}
 			finally
 			{
+				if (peer == null)
+				{
+					// as for clearnet peers: the failure is recorded while the onion address still
+					// counts as in its handshake (#296)
+					dialed.ifPresent(anonymous.discovery()::unreachable);
+				}
 				dialed.ifPresent(anonymous.handshaking()::remove);
 			}
 			if (peer == null)
@@ -1074,23 +1163,19 @@ public final class Node implements AutoCloseable
 			endedDial(dialed, peer != null);
 			if (dialed.isPresent())
 			{
-				refillTheZone(anonymous, dialed.get(), peer == null);
+				refillTheZone(anonymous);
 			}
 		}
 	}
 
 	/**
-	 * An outgoing slot of the zone is free again, as for clearnet peers (#121): an onion address
-	 * that never completed a handshake is forgotten, and peer exchange inside the zone fills the
-	 * slot from the onion addresses it knows
+	 * An outgoing slot of the zone is free again, as for clearnet peers (#121): peer exchange
+	 * inside the zone fills it from the onion addresses it knows. An onion address that never
+	 * completed a handshake already waits and counts a failure, recorded before it left the zone's
+	 * handshakes (#296)
 	 */
-	private void refillTheZone(final AnonymityZone anonymous, final PeerAddress dialed,
-		final boolean withoutAHandshake)
+	private void refillTheZone(final AnonymityZone anonymous)
 	{
-		if (withoutAHandshake)
-		{
-			anonymous.discovery().unreachable(dialed);
-		}
 		if (closed)
 		{
 			return;
@@ -1113,7 +1198,8 @@ public final class Node implements AutoCloseable
 	{
 		Hello genesisOnly = Hello.of(List.of(chain().getFirst()), 0, anonymous.nodeId());
 		PeerAddress onion = announcedOnion;
-		return onion == null ? genesisOnly
+		return onion == null
+			? genesisOnly
 			: new Hello(genesisOnly.protocolVersion(), genesisOnly.chainIdentifier(),
 				genesisOnly.genesisHash(), genesisOnly.bestHeight(), genesisOnly.bestHash(),
 				genesisOnly.work(), onion.port(), anonymous.nodeId(), onion.host());
@@ -1121,9 +1207,10 @@ public final class Node implements AutoCloseable
 
 	/**
 	 * Whether this node connects to addresses it learns from its peers; on by default. Off, it
-	 * stays with the peers it was given and still passes on the addresses it knows. It holds for the
-	 * clearnet and for the anonymity zone alike, whether the zone is set up before or after this
-	 * call: a node told to stay with its peers dials no onion address a zone peer passes on either
+	 * stays with the peers it was given and still passes on the addresses it knows. It holds for
+	 * the clearnet and for the anonymity zone alike, whether the zone is set up before or after
+	 * this call: a node told to stay with its peers dials no onion address a zone peer passes on
+	 * either
 	 *
 	 * @param enabled
 	 *            whether to dial learnt addresses
@@ -1163,9 +1250,52 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Keeps and passes on loopback and private addresses, which a node otherwise never does
-	 * (#194): for nodes that find each other on one machine, which only the tests run. Unlike
-	 * Monero's {@code --allow-local-ip}, the command line has no option for it.
+	 * The clearnet addresses that wait after a failed attempt before they are dialled again (#296)
+	 *
+	 * @return a snapshot
+	 */
+	List<PeerAddress> waitingAddresses()
+	{
+		return discovery.waiting();
+	}
+
+	/**
+	 * The clearnet addresses this node dialled whose connection is open and whose handshake has not
+	 * ended yet: discovery does not take them (#117, #296)
+	 *
+	 * @return a snapshot
+	 */
+	Set<PeerAddress> handshakingAddresses()
+	{
+		return Set.copyOf(handshaking);
+	}
+
+	/**
+	 * The onion addresses the anonymity zone dialled whose handshake has not ended yet (#296)
+	 *
+	 * @return a snapshot, empty without a zone
+	 */
+	Set<PeerAddress> anonymousHandshaking()
+	{
+		AnonymityZone anonymous = zone;
+		return anonymous == null ? Set.of() : Set.copyOf(anonymous.handshaking());
+	}
+
+	/**
+	 * The onion addresses that wait after a failed attempt before the zone dials them again (#296)
+	 *
+	 * @return a snapshot, empty without a zone
+	 */
+	List<PeerAddress> anonymousWaitingAddresses()
+	{
+		AnonymityZone anonymous = zone;
+		return anonymous == null ? List.of() : anonymous.discovery().waiting();
+	}
+
+	/**
+	 * Keeps and passes on loopback and private addresses, which a node otherwise never does (#194):
+	 * for nodes that find each other on one machine, which only the tests run. Unlike Monero's
+	 * {@code --allow-local-ip}, the command line has no option for it.
 	 *
 	 * @return this node
 	 */
@@ -1233,8 +1363,8 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Closes every connection and goes on listening, as a peer that drops its connections; tests use
-	 * it to disconnect a peer without giving up the port it listens on (#247)
+	 * Closes every connection and goes on listening, as a peer that drops its connections; tests
+	 * use it to disconnect a peer without giving up the port it listens on (#247)
 	 */
 	void dropConnections()
 	{
@@ -1245,8 +1375,8 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Sets how long a request may wait for its answer, for connections made after this call;
-	 * tests use it so as not to wait two minutes
+	 * Sets how long a request may wait for its answer, for connections made after this call; tests
+	 * use it so as not to wait two minutes
 	 */
 	void answerWithin(final int millis)
 	{
@@ -1254,7 +1384,11 @@ public final class Node implements AutoCloseable
 	}
 
 	/**
-	 * Stops listening, closes every connection and its thread
+	 * Stops listening, closes every connection and its thread. It returns once the node's ports no
+	 * longer take a connection: ServerSocket.close() returns before that while a thread accepts on
+	 * the listener, the JDK finishes the close on the accepting thread, and until then the port
+	 * completes handshakes into its backlog and resets them afterwards (#325). So close() waits for
+	 * the accepting threads to end, at most five seconds
 	 */
 	@Override
 	public void close()
@@ -1268,11 +1402,44 @@ public final class Node implements AutoCloseable
 		{
 			closeQuietly(anonymousServer);
 		}
+		unmarkTheFile();
+		awaitTheAcceptingThreads();
 		for (Socket socket : open)
 		{
 			closeQuietly(socket);
 		}
 		threads.shutdownNow();
+	}
+
+	/**
+	 * Waits until every accepting thread has ended, which is when the JDK has closed its listener;
+	 * one that has not ended within {@code LISTENER_CLOSE_MILLIS} is recorded as a refusal
+	 */
+	private void awaitTheAcceptingThreads()
+	{
+		long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LISTENER_CLOSE_MILLIS);
+		for (Future<?> thread : accepting)
+		{
+			try
+			{
+				thread.get(Math.max(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+			}
+			catch (ExecutionException | CancellationException ended)
+			{
+				// the thread ended, though not by returning: ended is what is waited for
+			}
+			catch (TimeoutException stillAccepting)
+			{
+				refusals.add("a listener of this node was still accepting " + LISTENER_CLOSE_MILLIS
+					+ " ms after close(); its port may take a connection a moment longer (#325)");
+				return;
+			}
+			catch (InterruptedException interrupted)
+			{
+				Thread.currentThread().interrupt();
+				return;
+			}
+		}
 	}
 
 	private static void closeQuietly(final java.io.Closeable closeable)

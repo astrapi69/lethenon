@@ -51,8 +51,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * The way back from the chain database to the chain file of 0.5.0 (#224), measured as the round
  * trip that was the condition for mystic-crypt-ui 8.10: a chain file that the published 0.5.0 wrote
- * is migrated, exported, and migrated again. What 0.5.0 writes is not computed here: the fixtures are
- * files the published 0.5.0 wrote (src/test/resources/chain/README.md), so that the export is
+ * is migrated, exported, and migrated again. What 0.5.0 writes is not computed here: the fixtures
+ * are files the published 0.5.0 wrote (src/test/resources/chain/README.md), so that the export is
  * compared with the old program and not with this build's idea of it.
  */
 class ChainExportTest
@@ -171,6 +171,39 @@ class ChainExportTest
 		assertEquals("keep me", Files.readString(existing, StandardCharsets.UTF_8));
 	}
 
+	@Test
+	@DisplayName("an export whose chain file cannot be written removes the pending file it wrote before (#224)")
+	void anExportWhoseChainFileCannotBeWritten_removesThePendingFileItWrote() throws Exception
+	{
+		Path database = aDatabaseWithWaitingTransfers();
+		Path target = directory.resolve("out.lethenon");
+		Path inTheWay = Files.createDirectory(directory.resolve("out.lethenon.writing"));
+
+		IOException failed = assertThrows(IOException.class,
+			() -> new ChainExport(database).to(target));
+
+		assertTrue(failed.getMessage().contains(inTheWay.getFileName().toString()),
+			failed.getMessage());
+		assertFalse(Files.exists(pending(target)), "the pending file the export wrote is removed");
+		assertFalse(Files.exists(target), "and no chain file is there");
+	}
+
+	@Test
+	@DisplayName("a file whose name is taken is removed again, and the one that has the name is left as it is")
+	void aFileThatCannotGetItsName_isRemoved() throws Exception
+	{
+		Path target = Files.writeString(directory.resolve("out.lethenon"), "keep me",
+			StandardCharsets.UTF_8);
+
+		assertThrows(IOException.class, () -> ChainExport.writeNew(target, new byte[] { 1 }));
+
+		assertEquals("keep me", Files.readString(target, StandardCharsets.UTF_8));
+		try (Stream<Path> left = Files.list(directory))
+		{
+			assertEquals(List.of(target), left.toList());
+		}
+	}
+
 	/** The database the round trip's chain with waiting transfers migrates to */
 	private Path aDatabaseWithWaitingTransfers() throws IOException
 	{
@@ -210,9 +243,8 @@ class ChainExportTest
 
 	private static List<String> encoded(final List<BlockBody> blocks)
 	{
-		return blocks.stream()
-			.map(block -> java.util.HexFormat.of().formatHex(CanonicalEncoding.encodeChain(List.of(block))))
-			.toList();
+		return blocks.stream().map(block -> java.util.HexFormat.of()
+			.formatHex(CanonicalEncoding.encodeChain(List.of(block)))).toList();
 	}
 
 	private static List<String> encodedTransfers(final List<SignedTransaction> transfers)

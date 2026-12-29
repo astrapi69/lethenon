@@ -50,8 +50,7 @@ class ExportCommand implements Callable<Integer>
 	@Option(names = "--chain", required = true, description = "the chain database")
 	Path chain;
 
-	@Option(names = "--to", required = true,
-		description = "the chain file to write; it and <file>.pending must not exist")
+	@Option(names = "--to", required = true, description = "the chain file to write; it and <file>.pending must not exist")
 	Path target;
 
 	/**
@@ -74,7 +73,8 @@ class ExportCommand implements Callable<Integer>
 				+ "; lethenon 0.5.0 reads them, and 0.6.0 migrates them again when it is given them");
 			return 0;
 		}
-		catch (ChainRejected | IllegalArgumentException | IllegalStateException | IOException refused)
+		catch (ChainRejected | IllegalArgumentException | IllegalStateException
+			| IOException refused)
 		{
 			System.err.println(refused.getMessage());
 			return 1;

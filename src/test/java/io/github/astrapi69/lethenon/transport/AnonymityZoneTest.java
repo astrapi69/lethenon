@@ -67,8 +67,7 @@ class AnonymityZoneTest
 
 	private static final String ONION = ProxyTest.ONION;
 
-	private static final String OTHER_ONION =
-		"zonezonezonezonezonezonezonezonezonezonezonezonezonezone.onion";
+	private static final String OTHER_ONION = "zonezonezonezonezonezonezonezonezonezonezonezonezonezone.onion";
 
 	/** How long a test waits to be sure that something did not arrive */
 	private static final long QUIET_MILLIS = 700L;
@@ -97,15 +96,16 @@ class AnonymityZoneTest
 	@DisplayName("an own transfer goes to the anonymity peer and not to the clearnet peer")
 	void anOwnTransfer_goesOnlyToTheZone() throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node clear = Node.on(genesis);
+		try (Socks5Server socks = Socks5Server.start();
+			Node clear = Node.on(genesis);
 			Node onion = Node.on(genesis);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			socks.route(ONION, 18480, onion.listen(0));
 			node.connect("127.0.0.1", clear.listen(0));
 			node.connectAll(List.of(PeerAddress.parse(ONION + ":18480")));
-			await("both connected", () -> node.peers().size() == 1
-				&& node.anonymousPeers().size() == 1);
+			await("both connected",
+				() -> node.peers().size() == 1 && node.anonymousPeers().size() == 1);
 
 			SignedTransaction own = transfer(0L);
 			node.submitTransfer(own);
@@ -113,6 +113,58 @@ class AnonymityZoneTest
 			await("the transfer at the onion peer", () -> onion.pending().equals(List.of(own)));
 			quietly();
 			assertEquals(List.of(), clear.pending(), "nothing went out in the clear");
+			assertTrue(
+				node.refusals().stream()
+					.noneMatch(reason -> reason.contains("waits for an anonymity peer")),
+				"it went out, so nothing says it waits: " + node.refusals());
+		}
+	}
+
+	@Test
+	@DisplayName("a transfer that waited goes to the anonymity peer that ended the wait, and not again to one that joins later")
+	void aWaitingTransfer_goesOutOnce() throws Exception
+	{
+		try (Socks5Server socks = Socks5Server.start();
+			Node first = Node.on(genesis);
+			Node later = Node.on(genesis);
+			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			socks.route(ONION, 18480, first.listen(0));
+			socks.route(OTHER_ONION, 18480, later.listen(0));
+			SignedTransaction own = transfer(0L);
+			node.submitTransfer(own);
+			node.connectAll(List.of(PeerAddress.parse(ONION + ":18480")));
+			await("the transfer at the first onion peer",
+				() -> first.pending().equals(List.of(own)));
+
+			node.connectAll(List.of(PeerAddress.parse(OTHER_ONION + ":18480")));
+
+			await("the second onion peer",
+				() -> node.anonymousPeers().size() == 2 && later.peers().size() == 1);
+			quietly();
+			assertEquals(List.of(), later.pending(),
+				"the transfer waited for one anonymity peer, and went out once, to that one");
+		}
+	}
+
+	@Test
+	@DisplayName("a transfer a command hands over through the onion service came from the zone, and is relayed in the clear")
+	void aTransferHandedOverThroughTheOnionService_isRelayedInTheClear() throws Exception
+	{
+		PeerAddress onionService = PeerAddress.parse(ONION + ":18480");
+		try (Socks5Server socks = Socks5Server.start();
+			Node clear = Node.on(genesis);
+			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			socks.route(ONION, 18480, node.listenAnonymously(onionService, 0, 16));
+			node.connect("127.0.0.1", clear.listen(0));
+			await("the clearnet peer", () -> node.peers().size() == 1);
+			SignedTransaction handed = transfer(0L);
+
+			Handover.send(onionService, genesis, handed, Outbound.through(socks.address()));
+
+			await("the transfer at the clearnet peer",
+				() -> clear.pending().equals(List.of(handed)));
 		}
 	}
 
@@ -120,7 +172,8 @@ class AnonymityZoneTest
 	@DisplayName("without an anonymity peer an own transfer waits, and goes when one connects")
 	void anOwnTransfer_waitsForAnAnonymityPeer() throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node clear = Node.on(genesis);
+		try (Socks5Server socks = Socks5Server.start();
+			Node clear = Node.on(genesis);
 			Node onion = Node.on(genesis);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
@@ -149,7 +202,8 @@ class AnonymityZoneTest
 	@DisplayName("a transfer a command hands over counts as the node's own")
 	void aHandedOverTransfer_countsAsOwn() throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node clear = Node.on(genesis);
+		try (Socks5Server socks = Socks5Server.start();
+			Node clear = Node.on(genesis);
 			Node onion = Node.on(genesis);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
@@ -157,14 +211,13 @@ class AnonymityZoneTest
 			int port = node.listen(0);
 			node.connect("127.0.0.1", clear.listen(0));
 			node.connectAll(List.of(PeerAddress.parse(ONION + ":18480")));
-			await("both connected", () -> node.peers().size() == 1
-				&& node.anonymousPeers().size() == 1);
+			await("both connected",
+				() -> node.peers().size() == 1 && node.anonymousPeers().size() == 1);
 			SignedTransaction handed = transfer(0L);
 
 			Handover.send(new PeerAddress("127.0.0.1", port), genesis, handed);
 
-			await("the transfer at the onion peer",
-				() -> onion.pending().equals(List.of(handed)));
+			await("the transfer at the onion peer", () -> onion.pending().equals(List.of(handed)));
 			quietly();
 			assertEquals(List.of(), clear.pending());
 		}
@@ -174,8 +227,10 @@ class AnonymityZoneTest
 	@DisplayName("a transfer from a clearnet node is relayed in the clear, as before, and not into the zone")
 	void aTransferFromAClearnetNode_isRelayedInTheClear() throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node from = Node.on(genesis);
-			Node to = Node.on(genesis); Node onion = Node.on(genesis);
+		try (Socks5Server socks = Socks5Server.start();
+			Node from = Node.on(genesis);
+			Node to = Node.on(genesis);
+			Node onion = Node.on(genesis);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			socks.route(ONION, 18480, onion.listen(0));
@@ -183,8 +238,8 @@ class AnonymityZoneTest
 			from.connect("127.0.0.1", port);
 			node.connect("127.0.0.1", to.listen(0));
 			node.connectAll(List.of(PeerAddress.parse(ONION + ":18480")));
-			await("all connected", () -> node.peers().size() == 2
-				&& node.anonymousPeers().size() == 1);
+			await("all connected",
+				() -> node.peers().size() == 2 && node.anonymousPeers().size() == 1);
 			SignedTransaction relayed = transfer(0L);
 
 			from.submitTransfer(relayed);
@@ -200,7 +255,8 @@ class AnonymityZoneTest
 	@DisplayName("a transfer that arrives over the zone is admitted and relayed in the clear")
 	void aTransferFromTheZone_isRelayedInTheClear() throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node clear = Node.on(genesis);
+		try (Socks5Server socks = Socks5Server.start();
+			Node clear = Node.on(genesis);
 			Node onion = Node.on(genesis);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
@@ -223,7 +279,8 @@ class AnonymityZoneTest
 	void theZonesHello_linksNothing() throws Exception
 	{
 		List<BlockBody> longer = extended(extended(genesis, MINER, List.of()), MINER, List.of());
-		try (Socks5Server socks = Socks5Server.start(); ServerSocket fake = new ServerSocket(0);
+		try (Socks5Server socks = Socks5Server.start();
+			ServerSocket fake = new ServerSocket(0);
 			Node node = Node.on(longer).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			Hello clearnet = clearnetHelloOf(node);
@@ -245,7 +302,8 @@ class AnonymityZoneTest
 	@DisplayName("a zone peer that asks for the chain is disconnected, with the reason")
 	void aZonePeerThatAsksForTheChain_isDisconnected() throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); ServerSocket fake = new ServerSocket(0);
+		try (Socks5Server socks = Socks5Server.start();
+			ServerSocket fake = new ServerSocket(0);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			socks.route(ONION, 18480, fake.getLocalPort());
@@ -254,8 +312,8 @@ class AnonymityZoneTest
 			try (Socket socket = acceptAndShakeHands(fake))
 			{
 				Frames.write(new DataOutputStream(socket.getOutputStream()),
-					new Frame(MessageType.GET_CHAIN, Locator.of(List.of(Hello.of(genesis)
-						.genesisHash())).encode()));
+					new Frame(MessageType.GET_CHAIN,
+						Locator.of(List.of(Hello.of(genesis).genesisHash())).encode()));
 
 				DataInputStream in = new DataInputStream(socket.getInputStream());
 				assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME));
@@ -270,7 +328,8 @@ class AnonymityZoneTest
 	void blocks_doNotCrossTheZone() throws Exception
 	{
 		List<BlockBody> next = extended(genesis, MINER, List.of());
-		try (Socks5Server socks = Socks5Server.start(); ServerSocket fake = new ServerSocket(0);
+		try (Socks5Server socks = Socks5Server.start();
+			ServerSocket fake = new ServerSocket(0);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
 		{
 			socks.route(ONION, 18480, fake.getLocalPort());
@@ -298,7 +357,8 @@ class AnonymityZoneTest
 	@DisplayName("the zone takes at most as many peers as it was given")
 	void theZone_takesAtMostItsMaximum() throws Exception
 	{
-		try (Socks5Server socks = Socks5Server.start(); Node first = Node.on(genesis);
+		try (Socks5Server socks = Socks5Server.start();
+			Node first = Node.on(genesis);
 			Node second = Node.on(genesis);
 			Node node = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 1))
 		{
@@ -309,8 +369,10 @@ class AnonymityZoneTest
 				PeerAddress.parse(OTHER_ONION + ":18480")));
 
 			await("one zone peer", () -> node.anonymousPeers().size() == 1);
-			assertTrue(node.refusals().stream().anyMatch(reason -> reason.contains(OTHER_ONION)
-				&& reason.contains("1 anonymity")), node.refusals().toString());
+			assertTrue(
+				node.refusals().stream().anyMatch(
+					reason -> reason.contains(OTHER_ONION) && reason.contains("1 anonymity")),
+				node.refusals().toString());
 			// a refusal for the zone's own limit, not a failure of the address (#126)
 			NoRoom refused = assertThrows(NoRoom.class, () -> node.connect(OTHER_ONION, 18480));
 			assertTrue(refused.getMessage().contains("1 anonymity"), refused.getMessage());

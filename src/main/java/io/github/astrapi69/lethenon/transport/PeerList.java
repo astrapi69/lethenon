@@ -30,14 +30,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The payload of {@code PEERS}: addresses of nodes that listen, which the answering node has
- * itself been connected to
+ * The payload of {@code PEERS}: addresses of nodes that listen, which the answering node has itself
+ * been connected to
  *
  * @param addresses
  *            at most {@link #LIMIT} addresses
  */
-record PeerList(List<PeerAddress> addresses)
-{
+record PeerList(List<PeerAddress> addresses) {
 
 	/**
 	 * The most addresses one answer carries: Monero's {@code P2P_DEFAULT_PEERS_IN_HANDSHAKE 250}
@@ -48,8 +47,7 @@ record PeerList(List<PeerAddress> addresses)
 	/** The longest host name a DNS name can be */
 	private static final int HOST_LIMIT = 255;
 
-	PeerList
-	{
+	PeerList {
 		addresses = List.copyOf(addresses);
 	}
 
@@ -71,7 +69,8 @@ record PeerList(List<PeerAddress> addresses)
 		int count = Wire.readInt(in);
 		if (count < 0 || count > LIMIT)
 		{
-			throw new ProtocolViolation("PEERS with " + count + " addresses, outside 0 to " + LIMIT);
+			throw new ProtocolViolation(
+				"PEERS with " + count + " addresses, outside 0 to " + LIMIT);
 		}
 		List<PeerAddress> addresses = new ArrayList<>();
 		for (int index = 0; index < count; index++)
@@ -84,8 +83,8 @@ record PeerList(List<PeerAddress> addresses)
 			}
 			catch (IllegalArgumentException invalid)
 			{
-				throw new ProtocolViolation("PEERS carries an address that is none: "
-					+ invalid.getMessage());
+				throw new ProtocolViolation(
+					"PEERS carries an address that is none: " + invalid.getMessage());
 			}
 		}
 		Wire.requireEnd(in, "PEERS");

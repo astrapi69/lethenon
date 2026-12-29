@@ -35,6 +35,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -43,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
@@ -128,7 +130,8 @@ class HandshakeTest
 				() -> first.refusals().size() == 1 && second.refusals().size() == 1);
 			assertEquals(List.of(), first.peers());
 			assertEquals(List.of(), second.peers());
-			assertTrue(first.refusals().getFirst().contains("genesis"), first.refusals().toString());
+			assertTrue(first.refusals().getFirst().contains("genesis"),
+				first.refusals().toString());
 		}
 	}
 
@@ -188,6 +191,44 @@ class HandshakeTest
 		assertTrue(refused.getMessage().contains("LETHENON"), refused.getMessage());
 	}
 
+	@ParameterizedTest(name = "a payload of {0} is refused for what it lacks")
+	@MethodSource("hellosThatEndEarly")
+	void aHelloThatEndsEarly_isRefusedForWhatItLacks(final String description, final String payload,
+		final String reason)
+	{
+		ProtocolViolation refused = assertThrows(ProtocolViolation.class,
+			() -> Hello.decode(payload.getBytes(StandardCharsets.US_ASCII)));
+
+		assertEquals(reason, refused.getMessage());
+	}
+
+	static Stream<Arguments> hellosThatEndEarly()
+	{
+		return Stream.of(
+			Arguments.of("the magic without its last byte",
+				Hello.MAGIC.substring(0, Hello.MAGIC.length() - 1),
+				"a HELLO has to start with " + Hello.MAGIC),
+			Arguments.of("the magic and nothing after it", Hello.MAGIC,
+				"a payload ended where a number was expected"));
+	}
+
+	@ParameterizedTest(name = "a listening port of {0} is taken")
+	@ValueSource(ints = { 0, 1, 65_535 })
+	void aListeningPortFrom0To65535_isTaken(final int port)
+	{
+		assertEquals(port, Hello.of(chain, port, 1L).listenPort());
+	}
+
+	@ParameterizedTest(name = "a listening port of {0} is refused")
+	@ValueSource(ints = { -1, 65_536 })
+	void aListeningPortOutside0To65535_isRefused(final int port)
+	{
+		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+			() -> Hello.of(chain, port, 1L));
+
+		assertEquals("a listening port is 0 (none) to 65535, not " + port, refused.getMessage());
+	}
+
 	@Test
 	@DisplayName("a HELLO with bytes after its end is refused")
 	void aHelloWithTrailingBytes_isRefused()
@@ -214,8 +255,9 @@ class HandshakeTest
 	@DisplayName("a work value of any size survives the wire")
 	void aLargeWork_survivesTheWire() throws IOException
 	{
-		Hello large = new Hello(Hello.PROTOCOL_VERSION, Chain.TEST_IDENTIFIER, Bytes.of(new byte[32]),
-			7L, Bytes.of(new byte[32]), BigInteger.TWO.pow(256).multiply(BigInteger.valueOf(500_000)));
+		Hello large = new Hello(Hello.PROTOCOL_VERSION, Chain.TEST_IDENTIFIER,
+			Bytes.of(new byte[32]), 7L, Bytes.of(new byte[32]),
+			BigInteger.TWO.pow(256).multiply(BigInteger.valueOf(500_000)));
 
 		assertEquals(large, Hello.decode(large.encode()));
 	}
@@ -233,6 +275,26 @@ class HandshakeTest
 				Frames.read(in, Frames.MAXIMUM_FRAME);
 			}
 			await("the refusal", () -> node.refusals().size() == 1);
+			assertEquals(List.of(), node.peers());
+		}
+	}
+
+	@Test
+	@DisplayName("a peer whose first frame is not HELLO is disconnected, and the reason names the frame")
+	void aFirstFrameOtherThanHello_isRefused_andNamed() throws IOException
+	{
+		try (Node node = Node.on(chain); Socket socket = new Socket("127.0.0.1", node.listen(0)))
+		{
+			socket.setSoTimeout(10_000);
+			DataInputStream in = new DataInputStream(socket.getInputStream());
+			assertEquals(MessageType.HELLO, Frames.read(in, Frames.MAXIMUM_FRAME).type());
+
+			Frames.write(new DataOutputStream(socket.getOutputStream()),
+				new Frame(MessageType.GET_PEERS, new byte[0]));
+
+			assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME));
+			await(() -> "the reason, among " + node.refusals(), () -> node.refusals().stream()
+				.anyMatch(reason -> reason.endsWith(" sent GET_PEERS before HELLO")));
 			assertEquals(List.of(), node.peers());
 		}
 	}

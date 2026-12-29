@@ -73,7 +73,8 @@ class SigningPayloadTest
 	@DisplayName("the same transaction always gives the same bytes to sign")
 	void thePayload_isStable()
 	{
-		assertArrayEquals(SigningPayload.of(aTransfer(1L), SignatureSuite.ED25519), SigningPayload.of(aTransfer(1L), SignatureSuite.ED25519));
+		assertArrayEquals(SigningPayload.of(aTransfer(1L), SignatureSuite.ED25519),
+			SigningPayload.of(aTransfer(1L), SignatureSuite.ED25519));
 	}
 
 	@Test
@@ -81,7 +82,8 @@ class SigningPayloadTest
 	void aDifferentTransaction_givesADifferentPayload()
 	{
 		assertFalse(
-			Arrays.equals(SigningPayload.of(aTransfer(1L), SignatureSuite.ED25519), SigningPayload.of(aTransfer(2L), SignatureSuite.ED25519)),
+			Arrays.equals(SigningPayload.of(aTransfer(1L), SignatureSuite.ED25519),
+				SigningPayload.of(aTransfer(2L), SignatureSuite.ED25519)),
 			"otherwise one signature would pay twice");
 	}
 

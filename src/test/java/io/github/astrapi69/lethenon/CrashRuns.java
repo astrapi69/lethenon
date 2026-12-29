@@ -126,14 +126,13 @@ final class CrashRuns
 		final Map<String, String> environment, final Path errors, final Path nativeLibraries)
 		throws IOException, InterruptedException
 	{
-		List<String> command = new ArrayList<>(List.of(
-			ProcessHandle.current().info().command().orElseThrow(),
-			"--enable-native-access=ALL-UNNAMED", "-Xmx128m",
-			"-Dorg.sqlite.tmpdir=" + nativeLibraries.toAbsolutePath(), "-cp",
-			System.getProperty("java.class.path"), ChainWriterProcess.class.getName()));
+		List<String> command = new ArrayList<>(
+			List.of(ProcessHandle.current().info().command().orElseThrow(),
+				"--enable-native-access=ALL-UNNAMED", "-Xmx128m",
+				"-Dorg.sqlite.tmpdir=" + nativeLibraries.toAbsolutePath(), "-cp",
+				System.getProperty("java.class.path"), ChainWriterProcess.class.getName()));
 		command.addAll(arguments);
-		ProcessBuilder builder = new ProcessBuilder(command)
-			.redirectError(errors.toFile());
+		ProcessBuilder builder = new ProcessBuilder(command).redirectError(errors.toFile());
 		builder.environment().putAll(environment);
 		Process writer = builder.start();
 		List<String> lines = Collections.synchronizedList(new ArrayList<>());
@@ -154,10 +153,11 @@ final class CrashRuns
 	 * Kills a process with SIGKILL and waits until it is gone; what it wrote to its standard output
 	 * before stays readable to the end
 	 * <p>
-	 * Through its {@link ProcessHandle}, which only sends the signal. {@link Process#destroyForcibly()}
-	 * also closes the process's streams right after the signal (JDK 25,
-	 * {@code java.lang.ProcessImpl.destroy}), which drops whatever the reader had not read yet: the
-	 * test then saw a writer a step behind where it was, and called a whole chain broken (#240).
+	 * Through its {@link ProcessHandle}, which only sends the signal.
+	 * {@link Process#destroyForcibly()} also closes the process's streams right after the signal
+	 * (JDK 25, {@code java.lang.ProcessImpl.destroy}), which drops whatever the reader had not read
+	 * yet: the test then saw a writer a step behind where it was, and called a whole chain broken
+	 * (#240).
 	 *
 	 * @param process
 	 *            the process
@@ -221,8 +221,7 @@ final class CrashRuns
 	 * @param exitValue
 	 *            its exit value
 	 */
-	record Killed(List<String> lines, boolean exitedByItself, int exitValue)
-	{
+	record Killed(List<String> lines, boolean exitedByItself, int exitValue) {
 
 		/** @return the last step it began, 0 for none */
 		int lastBegun()
@@ -242,7 +241,9 @@ final class CrashRuns
 			return lastBegun() > lastDone();
 		}
 
-		/** @return whether its output could not be read to its end, so its last lines are unknown */
+		/**
+		 * @return whether its output could not be read to its end, so its last lines are unknown
+		 */
 		boolean outputCutShort()
 		{
 			return !lines.isEmpty() && lines.getLast().startsWith("output ended: ");

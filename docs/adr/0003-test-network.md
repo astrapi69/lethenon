@@ -123,9 +123,21 @@ How addresses travel:
 - A node keeps Monero's two lists: addresses it has itself been connected to, at most 1,000
   (`P2P_LOCAL_WHITE_PEERLIST_LIMIT`, `:138`), and addresses only heard of, at most 5,000
   (`P2P_LOCAL_GRAY_PEERLIST_LIMIT`, `:139`).
-- Only the first list is passed on, the newest 250. An address heard of becomes confirmed when a
-  connection to it succeeds, and is forgotten when one fails. An address that leads back to the
-  node itself is never dialled again.
+- Only the first list is passed on, the newest 250, and of it only addresses that are not waiting.
+  An address heard of becomes confirmed when a connection to it succeeds. A failed attempt, a dial
+  refused or a handshake that never completes, does not forget the address (#296): it waits before
+  it is tried again, 60 seconds after its first counted failure and twice as long after each
+  further one, at most an hour, and it is dropped only after 3 attempts without ever a success, or
+  after 10 counted failures with no success for 24 hours. The first failure counts; a further one
+  counts only once a connection to any address has succeeded since the last counted one, so an
+  outage on the node's own side counts once against each address instead of draining the book.
+  A success clears the count. A waiting address is neither dialled nor passed on; a dropped one is
+  gone at once and comes back only when a peer passes it on again, and hearing a known address
+  again leaves its count as it is. The values are Bitcoin Core's address manager
+  (`ADDRMAN_RETRIES` 3, `ADDRMAN_MAX_FAILURES` 10, `src/addrman.cpp`, v29.0) with its 7-day
+  `ADDRMAN_MIN_FAIL` scaled to 24 hours, because the book lives in memory and test nodes run for
+  days, and with Monero's hour as the longest wait (`P2P_FAILED_ADDR_FORGET_SECONDS`). An address
+  that leads back to the node itself is never dialled again.
 - While a node has room for outgoing connections, at most 12, it dials addresses from the lists.
   `--no-discovery` (`Node.discoverPeers(false)`) keeps it with the peers it was given, and it
   still answers `GET_PEERS`.
@@ -205,10 +217,10 @@ Transfers to a sender that are still waiting do not count towards its balance, t
 `Transfers.prepare`: then a sender's waiting transfers are valid in any block that carries them in
 their order, whatever else the block carries (#82).
 
-A node keeps its chain in `<chain>` and its pool in `<chain>.pending`, in the existing formats, so
-`balance` and the other readers keep working on a node's files. At start it offers every waiting
-transfer to the pool again, so a double spend or a transfer that no longer fits is dropped there
-and the file rewritten (#90).
+A node keeps its chain and its pool in the chain file it serves (ADR 0006), so `balance` and the
+other readers keep working on a node's file. At start it offers every waiting transfer to the pool
+again, so a double spend or a transfer that no longer fits is dropped there and the file rewritten
+(#90).
 
 `send` and `faucet` hand a transfer to a running node with `--node host:port` instead of writing
 the file (#90):
@@ -221,8 +233,23 @@ the file (#90):
   message. A node on another machine or another file keeps a pool the command cannot see, and that
   case fails closed rather than reporting a success it could not check.
 
-A file a node serves belongs to the node while it runs. `mine` and `sweep` on it would be
-overwritten by the node's next write; mining on a node is `node --mine`.
+A file a node serves is the node's while it runs, and since #299 the file says so, and the node
+takes in what is written past it:
+- A node that listens marks the file with the address a program on the same machine reaches it at
+  (the address it listens on, or 127.0.0.1 for every interface), its process id and the instant
+  that process started, and removes the mark when it stops. A mark a killed node leaves behind is
+  dead: no process of that id started at that instant.
+- `send` and `faucet` without `--node` hand the transfer to the node of a live mark, as `--node`
+  does. When that node does not take it, they fail with a message that names `--node`, and write
+  nothing. On a dead mark they write into the file and say so. A program that writes through
+  `ChainFile.writePending` asks `ChainFile.servedBy()` the same question first.
+- Before a node writes its pool over the waiting transfers of its file, it offers the pool every
+  waiting transfer in the file that it did not write there, in the same transaction. One the pool
+  admits is sent on as the node's own transfer; one it refuses is dropped, with a refusal on the
+  node's output. A transfer written past the node, by `sweep`, by a send on a dead mark or by a
+  program that did not ask, then waits for the block after the next instead of being written over.
+- `mine` on a served file is still overwritten by the node's next write; mining on a node is
+  `node --mine`.
 
 ### Limits
 
@@ -266,8 +293,9 @@ is the maintainer's decision, above all the allocation it carries.
 
 `lethenon node --chain <file> --listen <port> [--peer host:port ...] [--mine --wallet <file>] [--for <seconds>]`
 - It serves the chain file and relays.
-- With `--mine` it mines on its pool and pays the wallet. If the chain file is empty, it starts a
-  test chain, which is the same as `mine --testnet`. A block carries the longest prefix of the
+- With `--mine` it mines on its pool and pays the wallet. If the chain file is empty, it takes the
+  genesis block from a peer as below, and with `--no-default-peers` and no `--peer` it starts a test
+  chain, which is the same as `mine --testnet`. A block carries the longest prefix of the
   waiting transfers that fits the block size limit (#99). Mining runs in rounds of 100,000
   attempts; between rounds the node looks at its tip, so a block from a peer stops work on a tip
   that is no longer the tip (#94).
@@ -276,9 +304,14 @@ is the maintainer's decision, above all the allocation it carries.
   - It reads the peer's HELLO, shakes hands on the genesis hash announced there, asks for block 0,
     and checks that the block hashes to that announcement, is a test-chain genesis block, and
     verifies.
-  - This is trust on first use. The peers are a fixed list the operator chose, and it is a test
-    chain. Everything after the genesis block is verified as on any node. A node that should not
-    trust its peers for the genesis block starts from a chain file that has it (#94).
+  - A seed of the test network (`TestNetworkSeeds`, by its clearnet or onion address, whether
+    dialled by default or given with `--peer`) has to announce `TestNetworkSeeds.GENESIS_HASH` in
+    that HELLO; another hash is refused before block 0 is asked for, the refusal names both hashes,
+    and the next peer is tried (#342). The code knows what the seeds serve, and an address in the
+    seed list can outlive the server it named.
+  - Any other peer is trusted on first use. The peers are a fixed list the operator chose, and it is
+    a test chain. Everything after the genesis block is verified as on any node. A node that should
+    not trust its peers for the genesis block starts from a chain file that has it (#94).
 - `--for` stops it after that many seconds; without it, it runs until interrupted.
 
 ### A sync that stops (#107)
@@ -295,7 +328,8 @@ node, this is what a wallet, a script or the desktop plugin needs.
   writes nothing: the peer cannot be reached, refuses the handshake, breaks off, or has not handed
   over its tip within the time (default 300 s). The pending file is not touched.
 - An empty file starts as a node's does, from the anchor fixed in the code or, without one, from
-  the peer's genesis block (trust on first use).
+  the peer's genesis block: held to `TestNetworkSeeds.GENESIS_HASH` when the peer is a seed (#342),
+  trusted on first use otherwise.
 - It reads no wallet and asks for nothing but the chain. A balance is still computed from the file.
 
 ## Toward a main chain
@@ -310,6 +344,7 @@ decisions, not on code:
 | peer exchange | protocol version 2 (#102) | nothing chain-specific; a node still runs only on the test chain |
 | genesis block in the code | the mechanism, no anchor (#104) | the mechanism in 0.4.0, every genesis reward burned to `Genesis.NOBODY` (#148); the anchor of `lethenon-2` is mined on the start day and released as 1.0.0 (ADR 0005) |
 | a chain identifier of the rules from 0.4.0 on | `lethenon-test-2`; `lethenon-test-1` refused as started under the rules before 0.4.0 (#137) | `lethenon-2`; `lethenon-1` refused the same way, so no version computes another chain's balances without a word (#137) |
+| an address book that failed dials do not drain | a failed attempt waits and counts, an address is dropped only after repeated failures over time; the book lives in memory (#296, from 0.10.0) | a book that survives a restart, and Bitcoin Core's buckets by source group with its terrible-keeping, so that whoever answers fastest or makes dials fail for a while cannot shape what a node knows; option 3 of #296, a prerequisite before a node runs on the main chain |
 
 The limits apply to the main chain from height 0 since #109. For main chains mined before, the
 timestamp bound changes nothing, because the clock only moves on. The size limit rejects a main

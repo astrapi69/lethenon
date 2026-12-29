@@ -38,10 +38,11 @@ public final class Genesis
 
 	/**
 	 * Why no main chain exists before its genesis block is fixed in the code: what
-	 * {@link #start(String, String, long)} says when asked to start one, and what the replay says of
-	 * a main chain whose genesis block came from anywhere else (#161, ADR 0005)
+	 * {@link #start(String, String, long)} says when asked to start one, and what the replay says
+	 * of a main chain whose genesis block came from anywhere else (#161, ADR 0005)
 	 */
-	public static final String NO_MAIN_CHAIN_WITHOUT_ITS_ANCHOR = "the main chain '" + Chain.IDENTIFIER
+	public static final String NO_MAIN_CHAIN_WITHOUT_ITS_ANCHOR = "the main chain '"
+		+ Chain.IDENTIFIER
 		+ "' starts only from the genesis block fixed in the code, and this build has none: "
 		+ "the main chain starts with lethenon 1.0.0 (ADR 0005). A test chain starts with "
 		+ "--testnet";
@@ -53,8 +54,8 @@ public final class Genesis
 	 * bytes themselves: they decode as the public key of no signature suite, so no signature
 	 * verifies for them ({@code NobodyIsNoKeyTest} checks every suite)
 	 */
-	public static final Bytes NOBODY = Bytes.of(
-		"nobody holds the genesis reward of lethenon-2".getBytes(StandardCharsets.UTF_8));
+	public static final Bytes NOBODY = Bytes
+		.of("nobody holds the genesis reward of lethenon-2".getBytes(StandardCharsets.UTF_8));
 
 	/** How many puns mining a genesis block tries before giving up */
 	static final long ATTEMPTS = 10_000_000L;
@@ -117,8 +118,10 @@ public final class Genesis
 	public static BlockBody candidate(final String chainIdentifier, final String pun,
 		final long now)
 	{
-		return Blocks.mine(Mining.nextBlock(chainIdentifier, List.of(), NOBODY, List.of(), pun,
-			now), ATTEMPTS).orElseThrow(() -> new IllegalStateException(
+		return Blocks
+			.mine(Mining.nextBlock(chainIdentifier, List.of(), NOBODY, List.of(), pun, now),
+				ATTEMPTS)
+			.orElseThrow(() -> new IllegalStateException(
 				"no pun of " + ATTEMPTS + " attempts reached the genesis difficulty"));
 	}
 

@@ -49,8 +49,8 @@ class TransactionSignerTest
 	{
 		return new TransactionBody(Chain.IDENTIFIER, nonce,
 			TransactionSigner.asBytes(signer.getPublic()),
-			Destination.direct(Bytes.of(new byte[] { 7, 7 })),
-			Amount.ofLeth(3L), Amount.ofLethe(10L), "watching is not protecting");
+			Destination.direct(Bytes.of(new byte[] { 7, 7 })), Amount.ofLeth(3L),
+			Amount.ofLethe(10L), "watching is not protecting");
 	}
 
 	@Test

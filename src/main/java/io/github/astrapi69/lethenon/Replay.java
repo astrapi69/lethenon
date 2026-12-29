@@ -48,8 +48,7 @@ import java.util.Optional;
  * @param finalState
  *            the state after the last block
  */
-public record Replay(long blocks, long transactions, long signatures, ChainState finalState)
-{
+public record Replay(long blocks, long transactions, long signatures, ChainState finalState) {
 
 	/**
 	 * Replays a chain
@@ -99,16 +98,17 @@ public record Replay(long blocks, long transactions, long signatures, ChainState
 		BlockBody genesis = chain.getFirst();
 		Optional<String> retired = Chain.retiredBecause(genesis.chainIdentifier());
 		requireThat(retired.isEmpty(), "block 0: " + retired.orElse(""));
-		requireThat(Chain.isKnown(genesis.chainIdentifier()), "block 0 belongs to chain '"
-			+ genesis.chainIdentifier() + "', which is neither '" + Chain.IDENTIFIER + "' nor '"
-			+ Chain.TEST_IDENTIFIER + "'");
+		requireThat(Chain.isKnown(genesis.chainIdentifier()),
+			"block 0 belongs to chain '" + genesis.chainIdentifier() + "', which is neither '"
+				+ Chain.IDENTIFIER + "' nor '" + Chain.TEST_IDENTIFIER + "'");
 		Optional<BlockBody> anchor = rules.anchorFor(genesis.chainIdentifier());
 		if (anchor.isPresent())
 		{
-			requireThat(Blocks.hashOf(anchor.get()).equals(Blocks.hashOf(genesis)), "chain '"
-				+ genesis.chainIdentifier() + "' starts with the genesis block fixed in the code, "
-				+ Blocks.hashOf(anchor.get()) + ", and this chain starts with "
-				+ Blocks.hashOf(genesis));
+			requireThat(Blocks.hashOf(anchor.get()).equals(Blocks.hashOf(genesis)),
+				"chain '" + genesis.chainIdentifier()
+					+ "' starts with the genesis block fixed in the code, "
+					+ Blocks.hashOf(anchor.get()) + ", and this chain starts with "
+					+ Blocks.hashOf(genesis));
 		}
 		else
 		{
@@ -117,9 +117,10 @@ public record Replay(long blocks, long transactions, long signatures, ChainState
 			requireThat(!Chain.IDENTIFIER.equals(genesis.chainIdentifier()),
 				"block 0: " + Genesis.NO_MAIN_CHAIN_WITHOUT_ITS_ANCHOR);
 		}
-		requireThat(Genesis.NOBODY.equals(genesis.beneficiary()), "block 0 pays its reward to "
-			+ genesis.beneficiary() + ", and a genesis block pays it to the burn account "
-			+ Genesis.NOBODY + " (#148)");
+		requireThat(Genesis.NOBODY.equals(genesis.beneficiary()),
+			"block 0 pays its reward to " + genesis.beneficiary()
+				+ ", and a genesis block pays it to the burn account " + Genesis.NOBODY
+				+ " (#148)");
 		ChainState state = new ChainState(rules);
 		state.allocateGenesis(genesis);
 		long transactions = 0;
@@ -133,14 +134,16 @@ public record Replay(long blocks, long transactions, long signatures, ChainState
 			requireThat(genesis.chainIdentifier().equals(block.chainIdentifier()),
 				"block " + height + " belongs to chain '" + block.chainIdentifier()
 					+ "', and its genesis block to '" + genesis.chainIdentifier() + "'");
-			requireThat(previousHash.equals(block.previousHash()), "block " + height
-				+ " names " + block.previousHash() + " as the previous hash, and the block before "
-				+ "it hashes to " + previousHash);
+			requireThat(previousHash.equals(block.previousHash()),
+				"block " + height + " names " + block.previousHash()
+					+ " as the previous hash, and the block before " + "it hashes to "
+					+ previousHash);
 			requireRules(chain.subList(0, height), block);
 			requireLimits(rules.limitsFor(genesis.chainIdentifier()), block, now);
-			requireThat(Blocks.isMined(block), "block " + height + " is not mined: its hash carries "
-				+ Blocks.leadingZeroBits(Blocks.hashOf(block).toByteArray())
-				+ " leading zero bits and its difficulty asks for " + block.difficulty());
+			requireThat(Blocks.isMined(block),
+				"block " + height + " is not mined: its hash carries "
+					+ Blocks.leadingZeroBits(Blocks.hashOf(block).toByteArray())
+					+ " leading zero bits and its difficulty asks for " + block.difficulty());
 			if (height > 0)
 			{
 				// the genesis block carries the allocation rather than transfers
@@ -172,9 +175,9 @@ public record Replay(long blocks, long transactions, long signatures, ChainState
 	}
 
 	/**
-	 * The block limits of the chain, if it has any: a timestamp at most the future limit after
-	 * this node's clock (#96) - the clock only moves on, so a chain that met this once meets it
-	 * from then on - and a size at most the chain's maximum (#99)
+	 * The block limits of the chain, if it has any: a timestamp at most the future limit after this
+	 * node's clock (#96) - the clock only moves on, so a chain that met this once meets it from
+	 * then on - and a size at most the chain's maximum (#99)
 	 */
 	private static void requireLimits(final Optional<BlockLimits> limits, final BlockBody block,
 		final long now)
@@ -184,12 +187,13 @@ public record Replay(long blocks, long transactions, long signatures, ChainState
 			return;
 		}
 		long latest = now + limits.get().futureMillis();
-		requireThat(block.timestamp() <= latest, "block " + block.height() + " has timestamp "
-			+ block.timestamp() + ", " + (block.timestamp() - now) + " ms in the future, and the "
-			+ "chain allows " + limits.get().futureMillis() + " ms after this node's clock");
+		requireThat(block.timestamp() <= latest,
+			"block " + block.height() + " has timestamp " + block.timestamp() + ", "
+				+ (block.timestamp() - now) + " ms in the future, and the " + "chain allows "
+				+ limits.get().futureMillis() + " ms after this node's clock");
 		int size = CanonicalEncoding.blockSize(block);
-		requireThat(size <= limits.get().maximumBytes(), "block " + block.height() + " is "
-			+ size + " bytes, and the chain allows " + limits.get().maximumBytes());
+		requireThat(size <= limits.get().maximumBytes(), "block " + block.height() + " is " + size
+			+ " bytes, and the chain allows " + limits.get().maximumBytes());
 	}
 
 	private static void requireThat(final boolean held, final String reason)

@@ -38,9 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * A host that loads lethenon in a class loader of its own, as mystic-crypt-ui's plugin manager
- * does (#223): lethenon and sqlite-jdbc are visible to that loader, not to the application's
- * class loader the JDBC driver registry was set up from
+ * A host that loads lethenon in a class loader of its own, as mystic-crypt-ui's plugin manager does
+ * (#223): lethenon and sqlite-jdbc are visible to that loader, not to the application's class
+ * loader the JDBC driver registry was set up from
  */
 class ChainFileOwnClassLoaderTest
 {

@@ -41,9 +41,9 @@ import picocli.CommandLine.Option;
  * Mines a candidate genesis block and prints what would be filed as its anchor in the code: the
  * chain, the block's hash and its canonical bytes. It writes nothing (#104).
  * <p>
- * The block's words are a headline of the day it is mined, chosen by the maintainer that day
- * (#148, ADR 0005), so the block cannot have been mined before it. It pays its reward to the burn
- * account, like every genesis block, so no wallet is needed.
+ * The block's words are a headline of the day it is mined, chosen by the maintainer that day (#148,
+ * ADR 0005), so the block cannot have been mined before it. It pays its reward to the burn account,
+ * like every genesis block, so no wallet is needed.
  */
 @Command(name = "genesis", description = "Mine a candidate genesis block from a headline of the "
 	+ "day and print its hash and canonical bytes for a genesis anchor in the code. Its reward goes "
@@ -54,8 +54,7 @@ class GenesisCommand implements Callable<Integer>
 	@Option(names = "--testnet", description = "a genesis block of " + Chain.TEST_IDENTIFIER)
 	boolean testnet;
 
-	@Option(names = "--headline", required = true,
-		description = "a headline of the day the block is mined, the words mining varies")
+	@Option(names = "--headline", required = true, description = "a headline of the day the block is mined, the words mining varies")
 	String headline;
 
 	/**
@@ -72,8 +71,8 @@ class GenesisCommand implements Callable<Integer>
 		{
 			return run(System.out);
 		}
-		catch (ChainRejected | IllegalArgumentException | IllegalStateException
-			| SecurityException | IOException refused)
+		catch (ChainRejected | IllegalArgumentException | IllegalStateException | SecurityException
+			| IOException refused)
 		{
 			System.err.println(refused.getMessage());
 			return 1;
@@ -85,8 +84,8 @@ class GenesisCommand implements Callable<Integer>
 		String chain = testnet ? Chain.TEST_IDENTIFIER : Chain.IDENTIFIER;
 		if (ConsensusRules.LETHENON.anchorFor(chain).isPresent())
 		{
-			throw new IllegalStateException("chain '" + chain
-				+ "' has a genesis block fixed in the code already");
+			throw new IllegalStateException(
+				"chain '" + chain + "' has a genesis block fixed in the code already");
 		}
 		if (headline.isBlank())
 		{

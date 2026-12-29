@@ -24,7 +24,9 @@
  */
 package io.github.astrapi69.lethenon;
 
+import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * An amount of LETH, counted in lethe - the base unit, of which 10^8 make one LETH.
@@ -45,8 +47,17 @@ public final class Amount implements Comparable<Amount>
 	/** How many lethe make one LETH */
 	public static final long LETHE_PER_LETH = 100_000_000L;
 
-	/** How many digits the text form has after the point, which is what makes it sortable as text */
+	/**
+	 * How many digits the text form has after the point, which is what makes it sortable as text
+	 */
 	public static final int DECIMALS = 8;
+
+	/**
+	 * What {@link #toString()} writes and {@link #parse(String)} reads: the digits 0-9 without a
+	 * leading zero, a point and exactly {@link #DECIMALS} digits
+	 */
+	private static final Pattern WRITTEN = Pattern
+		.compile("(?:0|[1-9][0-9]*)\\.[0-9]{" + DECIMALS + "}");
 
 	/** Nothing */
 	public static final Amount ZERO = new Amount(0L);
@@ -88,29 +99,50 @@ public final class Amount implements Comparable<Amount>
 	}
 
 	/**
-	 * Reads back what {@link #toString()} wrote
+	 * Reads back what {@link #toString()} wrote, and nothing else
 	 *
 	 * @param text
-	 *            the amount as text, with exactly eight decimals
+	 *            the amount as text: the digits 0-9 without a leading zero, a point and exactly
+	 *            eight decimals
 	 * @return the amount
+	 * @throws IllegalArgumentException
+	 *             for a text {@link #toString()} does not write - a sign, other digits, no whole
+	 *             part, another number of decimals - or one beyond the largest amount, each with
+	 *             the text
+	 * @deprecated nothing calls it, neither this library nor the desktop plugin, and it goes in a
+	 *             later version: a program that keeps an amount keeps its lethe ({@link #lethe()},
+	 *             {@link #ofLethe(long)}), and {@link #parseLeth(String)} reads a typed amount and
+	 *             also what {@link #toString()} writes
 	 */
+	@Deprecated(since = "0.10.0")
 	public static Amount parse(final String text)
 	{
+		if (!WRITTEN.matcher(text).matches())
+		{
+			throw new IllegalArgumentException("an amount is written as toString writes it, the "
+				+ "digits 0-9 without a leading zero, a point and exactly " + DECIMALS
+				+ " decimals, unlike '" + text + "'");
+		}
 		int point = text.indexOf('.');
-		if (point < 0 || text.length() - point - 1 != DECIMALS)
+		try
+		{
+			long whole = Long.parseLong(text.substring(0, point));
+			long fraction = Long.parseLong(text.substring(point + 1));
+			return ofLethe(Math.addExact(Math.multiplyExact(whole, LETHE_PER_LETH), fraction));
+		}
+		catch (ArithmeticException | NumberFormatException beyondTheLargest)
 		{
 			throw new IllegalArgumentException(
-				"an amount is written with exactly " + DECIMALS + " decimals, unlike '" + text + "'");
+				"'" + text + "' is beyond the largest amount, " + ofLethe(Long.MAX_VALUE),
+				beyondTheLargest);
 		}
-		long whole = Long.parseLong(text.substring(0, point));
-		long fraction = Long.parseLong(text.substring(point + 1));
-		return ofLethe(Math.addExact(Math.multiplyExact(whole, LETHE_PER_LETH), fraction));
 	}
 
 	/**
-	 * An amount as a person types it - "12.5", "1984", "0.00000001" - turned into lethe exactly.
-	 * {@link #parse(String)} stays the strict form with all eight decimals; this is the forgiving
-	 * one for people, and it still never rounds (lethenon#32)
+	 * An amount as a person types it - "12.5", "1984", "0.00000001" - turned into lethe exactly. It
+	 * also reads what {@link #toString()} writes, which is why {@link #parse(String)}, the strict
+	 * form with all eight decimals, is deprecated; this is the forgiving one for people, and it
+	 * still never rounds (lethenon#32)
 	 *
 	 * @param text
 	 *            the amount in LETH
@@ -202,6 +234,7 @@ public final class Amount implements Comparable<Amount>
 	@Override
 	public String toString()
 	{
-		return lethe / LETHE_PER_LETH + "." + String.format("%08d", lethe % LETHE_PER_LETH);
+		return lethe / LETHE_PER_LETH + "."
+			+ String.format(Locale.ROOT, "%08d", lethe % LETHE_PER_LETH);
 	}
 }

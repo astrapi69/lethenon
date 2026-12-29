@@ -74,11 +74,84 @@ class SeedPhraseTest
 
 	@ParameterizedTest(name = "{0}")
 	@CsvFileSource(resources = "/bip39/vectors-english.csv", delimiter = '|')
+	void entropyBecomesTheWordsOfBip39_asCharacters(final String entropy, final String words)
+	{
+		assertArrayEquals(words.toCharArray(),
+			SeedPhrase.phraseChars(Bytes.ofHex(entropy).toByteArray()));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@CsvFileSource(resources = "/bip39/vectors-english.csv", delimiter = '|')
+	void theWordsAsCharactersGiveTheirEntropyBack(final String entropy, final String words)
+	{
+		char[] phrase = words.toCharArray();
+
+		assertArrayEquals(Bytes.ofHex(entropy).toByteArray(), SeedPhrase.toEntropy(phrase));
+		assertArrayEquals(words.toCharArray(), phrase, "the caller's array is left as it was");
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@CsvFileSource(resources = "/bip39/vectors-english.csv", delimiter = '|')
 	void theWordsAndThePassphraseGiveTheSeedOfBip39(final String entropy, final String words,
 		final String passphrase, final String seed)
 	{
-		assertEquals(Bytes.ofHex(seed),
-			Bytes.of(SeedPhrase.seed(SeedPhrase.parse(words), passphrase)));
+		char[] mnemonic = SeedPhrase.phraseChars(Bytes.ofHex(entropy).toByteArray());
+
+		assertEquals(Bytes.ofHex(seed), Bytes.of(SeedPhrase.seed(mnemonic, passphrase)));
+		assertArrayEquals(words.toCharArray(), mnemonic, "the words are left as they were");
+	}
+
+	/**
+	 * A phrase that is refused, as characters and as a String, with the same message: the reader of
+	 * characters is a second reader and has to refuse what the first refuses
+	 */
+	@ParameterizedTest(name = "{argumentSetName}")
+	@MethodSource("refusedPhrases")
+	void aRefusedPhrase_isRefusedAsCharacters_withTheMessageOfTheString(final String phrase,
+		final String reason)
+	{
+		IllegalArgumentException asString = assertThrows(IllegalArgumentException.class,
+			() -> SeedPhrase.toEntropy(SeedPhrase.parse(phrase)));
+		IllegalArgumentException asCharacters = assertThrows(IllegalArgumentException.class,
+			() -> SeedPhrase.toEntropy(phrase.toCharArray()));
+
+		assertTrue(asString.getMessage().contains(reason), asString.getMessage());
+		assertEquals(asString.getMessage(), asCharacters.getMessage());
+	}
+
+	/** Phrases that are refused, and what their refusal has to say */
+	static Stream<Arguments> refusedPhrases()
+	{
+		String twentyFour = String.join(" ", SeedPhrase.fromEntropy(new byte[32]));
+		String twelve = String.join(" ", SeedPhrase.fromEntropy(new byte[16]));
+		return Stream.of(
+			Arguments.argumentSet("a wrong last word",
+				twentyFour.substring(0, twentyFour.lastIndexOf(' ')) + " zoo", "checksum"),
+			Arguments.argumentSet("a word that is not in the list",
+				twelve.replaceFirst("abandon abandon abandon abandon abandon",
+					"abandon abandon abandon abandon lethenon"),
+				"word 5, 'lethenon'"),
+			Arguments.argumentSet("a word one letter short",
+				twelve.replaceFirst("abandon", "abando"), "word 1, 'abando'"),
+			Arguments.argumentSet("a word one letter long",
+				twelve.replaceFirst("abandon", "abandons"), "word 1, 'abandons'"),
+			Arguments.argumentSet("nothing", "", "this one has 0 words"),
+			Arguments.argumentSet("spaces and commas alone", " , , ", "this one has 0 words"),
+			Arguments.argumentSet("eleven words", twelve.substring(twelve.indexOf(' ') + 1),
+				"this one has 11 words"),
+			Arguments.argumentSet("thirteen words", "abandon " + twelve, "this one has 13 words"),
+			Arguments.argumentSet("twenty-five words", "abandon " + twentyFour,
+				"this one has 25 words"));
+	}
+
+	@ParameterizedTest(name = "{0} bytes of entropy are refused")
+	@ValueSource(ints = { 0, 12, 15, 17, 36 })
+	void entropyOfAnyOtherLength_isRefused_asCharactersToo(final int length)
+	{
+		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+			() -> SeedPhrase.phraseChars(new byte[length]));
+
+		assertTrue(refused.getMessage().contains(length + " bytes"), refused.getMessage());
 	}
 
 	@Test
@@ -163,20 +236,20 @@ class SeedPhraseTest
 		return Stream.of(
 			Arguments.argumentSet("separated by non-breaking spaces",
 				joined("\u00A0", (number, word) -> word)),
-			Arguments.argumentSet("numbered 1. on one line", joined(" ", (number, word) -> number
-				+ ". " + word)),
-			Arguments.argumentSet("numbered 1. one per line", joined("\n", (number, word) -> number
-				+ ". " + word)),
-			Arguments.argumentSet("numbered 1) on one line", joined(" ", (number, word) -> number
-				+ ") " + word)),
-			Arguments.argumentSet("numbered 01 one per line", joined("\n",
-				(number, word) -> String.format("%02d", number) + " " + word)),
-			Arguments.argumentSet("numbered 1: on one line", joined(" ", (number, word) -> number
-				+ ": " + word)),
-			Arguments.argumentSet("numbered with a bare number", joined(" ", (number, word) -> number
-				+ " " + word)),
-			Arguments.argumentSet("numbered 1. without a space", joined(" ", (number, word) -> number
-				+ "." + word)),
+			Arguments.argumentSet("numbered 1. on one line",
+				joined(" ", (number, word) -> number + ". " + word)),
+			Arguments.argumentSet("numbered 1. one per line",
+				joined("\n", (number, word) -> number + ". " + word)),
+			Arguments.argumentSet("numbered 1) on one line",
+				joined(" ", (number, word) -> number + ") " + word)),
+			Arguments.argumentSet("numbered 01 one per line",
+				joined("\n", (number, word) -> String.format("%02d", number) + " " + word)),
+			Arguments.argumentSet("numbered 1: on one line",
+				joined(" ", (number, word) -> number + ": " + word)),
+			Arguments.argumentSet("numbered with a bare number",
+				joined(" ", (number, word) -> number + " " + word)),
+			Arguments.argumentSet("numbered 1. without a space",
+				joined(" ", (number, word) -> number + "." + word)),
 			Arguments.argumentSet("comma and space", joined(", ", (number, word) -> word)),
 			Arguments.argumentSet("comma alone", joined(",", (number, word) -> word)));
 	}
@@ -221,10 +294,31 @@ class SeedPhraseTest
 			refused.getMessage());
 	}
 
+	/**
+	 * The reader of characters finds a word by halving the list, which finds it only in a list in
+	 * the order {@link String#compareTo(String)} sorts it, and of lower-case ASCII letters, which
+	 * is also why the words go into PBKDF2 without being normalized (#311)
+	 */
+	@Test
+	void theWordList_isSorted_andOfLowerCaseAsciiLettersOnly() throws Exception
+	{
+		byte[] published;
+		try (var stream = SeedPhrase.class.getResourceAsStream("bip39-english.txt"))
+		{
+			published = stream.readAllBytes();
+		}
+
+		List<String> words = SeedPhrase.checkedWordList(published);
+
+		assertEquals(words.stream().sorted().toList(), words);
+		assertEquals(List.of(), words.stream().filter(word -> !word.matches("[a-z]+")).toList());
+	}
+
 	@ParameterizedTest(name = "{0}")
 	@CsvSource(delimiter = '|', value = { "the first word of the list|abandon|true",
 			"the last word of the list|zoo|true", "a word in capitals|Abandon|true",
-			"a word with spaces around it|'  zoo '|true", "a word that is not in the list|lethenon|false",
+			"a word with spaces around it|'  zoo '|true",
+			"a word that is not in the list|lethenon|false",
 			"one letter short of a word|abando|false", "an empty word|''|false",
 			"two words of the list|abandon zoo|false", "a number alone|1.|false" })
 	void aWordIsKnownOnlyWhenItIsInTheList(final String name, final String word,
@@ -249,11 +343,9 @@ class SeedPhraseTest
 	static Stream<Arguments> enteredWords()
 	{
 		return Stream.of(
-			Arguments.argumentSet("a non-breaking space in front (U+00A0)", " abandon",
-				"abandon"),
+			Arguments.argumentSet("a non-breaking space in front (U+00A0)", " abandon", "abandon"),
 			Arguments.argumentSet("a figure space behind (U+2007)", "zoo ", "zoo"),
-			Arguments.argumentSet("narrow no-break spaces around (U+202F)", " abandon ",
-				"abandon"),
+			Arguments.argumentSet("narrow no-break spaces around (U+202F)", " abandon ", "abandon"),
 			Arguments.argumentSet("numbered 1. without a space", "1.abandon", "abandon"),
 			Arguments.argumentSet("numbered 1. with a space", "1. zoo", "zoo"),
 			Arguments.argumentSet("numbered 01", "01 abandon", "abandon"),
@@ -268,6 +360,7 @@ class SeedPhraseTest
 			assertTrue(SeedPhrase.isKnownWord(word), word);
 		}
 	}
+
 	@Test
 	void wordsStartingWith_givesTheWordsOfTheListThatStartSo_inTheOrderOfTheList()
 	{
@@ -277,8 +370,8 @@ class SeedPhraseTest
 	}
 
 	/**
-	 * What is typed is read as {@link SeedPhrase#parse} reads a word, so a program can hand over
-	 * a field as the person typed into it
+	 * What is typed is read as {@link SeedPhrase#parse} reads a word, so a program can hand over a
+	 * field as the person typed into it
 	 */
 	@ParameterizedTest(name = "{argumentSetName}")
 	@MethodSource("typedStarts")
@@ -318,8 +411,8 @@ class SeedPhraseTest
 	}
 
 	/**
-	 * BIP-39 lays its English list out so that the first four letters name one word: every word
-	 * of four letters or more is the only word its first four letters give, and every shorter word
+	 * BIP-39 lays its English list out so that the first four letters name one word: every word of
+	 * four letters or more is the only word its first four letters give, and every shorter word
 	 * comes first among the words it starts
 	 */
 	@Test

@@ -1,0 +1,22 @@
+dependencies {
+    // The chain consumes this family's own cryptography rather than reaching past it into the
+    // platform. That is the point of the teaching chain in the first place (issue #1): primitives
+    // that cannot carry a chain are not primitives, and the only way to find that out is to use
+    // them. Where the library has no answer, the gap is reported there rather than worked around
+    // here.
+    implementation libs.mystic.crypt
+    // declared although mystic-crypt brings it: the algorithm names and the hash algorithm are
+    // used here directly, and a dependency that is used is a dependency that is named
+    implementation libs.crypt.api
+    implementation libs.crypt.data
+    // the command line (lethenon#2, milestone 4) - the version mystic-crypt's own CLI uses, so the
+    // family runs one picocli. Declared directly because it is used directly
+    implementation libs.picocli
+    // the chain on disk (#202, ADR 0006): SQLite, for transactions that survive a killed process and
+    // a power cut. Not a family library: storage is not what the family offers, and the ADR records
+    // why this engine and this binding
+    implementation libs.sqlite.jdbc
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
+}

@@ -25,7 +25,9 @@
 package io.github.astrapi69.lethenon.transport;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Blocks;
@@ -56,6 +58,9 @@ final class Gossip
 	private final Refusals refusals;
 
 	private final Object writing = new Object();
+
+	/** The waiting transfers this node last wrote to its file, under {@link #writing} (#299) */
+	private List<SignedTransaction> written = List.of();
 
 	private final Discovery discovery;
 
@@ -92,8 +97,8 @@ final class Gossip
 	}
 
 	/**
-	 * Asks a peer that announced more cumulative work for its chain at once, instead of waiting
-	 * for its next block (ADR 0003, handshake); what it then sends is verified like any fetch
+	 * Asks a peer that announced more cumulative work for its chain at once, instead of waiting for
+	 * its next block (ADR 0003, handshake); what it then sends is verified like any fetch
 	 */
 	void askIfAhead(final Peer peer)
 	{
@@ -134,8 +139,8 @@ final class Gossip
 			case GET_CHAIN -> peer.send(new Frame(MessageType.CHAIN,
 				local.answer(Locator.decode(frame.payload())).encode()));
 			case CHAIN -> onChain(peer, ChainEntry.decode(frame.payload()));
-			case GET_BLOCKS -> peer.send(new Frame(MessageType.BLOCKS,
-				CanonicalEncoding.encodeChain(local.blocksFor(BlockRequest.decode(frame.payload())))));
+			case GET_BLOCKS -> peer.send(new Frame(MessageType.BLOCKS, CanonicalEncoding
+				.encodeChain(local.blocksFor(BlockRequest.decode(frame.payload())))));
 			case BLOCKS -> onBlocks(peer, decodeBlocks(frame.payload()));
 			case GET_PEERS -> discovery.answer(peer);
 			case PEERS -> discovery.learn(peer, PeerList.decode(frame.payload()));
@@ -153,8 +158,8 @@ final class Gossip
 		{
 			case TRANSFER -> admit(decodeTransfer(frame.payload()), peer);
 			case GET_PEERS -> zone.discovery().answer(peer);
-			case PEERS -> zone.discovery().learn(peer, new PeerList(PeerList
-				.decode(frame.payload()).addresses().stream().filter(PeerAddress::isOnion).toList()));
+			case PEERS -> zone.discovery().learn(peer, new PeerList(PeerList.decode(frame.payload())
+				.addresses().stream().filter(PeerAddress::isOnion).toList()));
 			case BLOCK -> {
 				// a node that does not know it is in an anonymity zone relays its blocks to every
 				// peer; the zone does not take part in the chain, so the block is passed over
@@ -207,19 +212,7 @@ final class Gossip
 		if (admission.outcome() == Outcome.ADMITTED)
 		{
 			writePool();
-			AnonymityZone anonymous = zone;
-			if (anonymous != null && originatesHere(source, anonymous))
-			{
-				if (!anonymous.send(transfer))
-				{
-					refusals.add("an own transfer waits for an anonymity peer and is not sent in "
-						+ "the clear (ADR 0004)");
-				}
-			}
-			else
-			{
-				relay(new Frame(MessageType.TRANSFER, CanonicalEncoding.encode(transfer)), source);
-			}
+			announce(transfer, source);
 		}
 		else if (admission.outcome() == Outcome.REFUSED)
 		{
@@ -227,6 +220,42 @@ final class Gossip
 				+ " transfer that was refused: " + admission.reason());
 		}
 		return admission;
+	}
+
+	/**
+	 * Counts the transfers read from the served file at start as written by this node, so that its
+	 * first write offers none of them to the pool a second time (#299)
+	 *
+	 * @param read
+	 *            the waiting transfers the file held when the node started
+	 */
+	void takeOver(final List<SignedTransaction> read)
+	{
+		synchronized (writing)
+		{
+			written = List.copyOf(read);
+		}
+	}
+
+	/**
+	 * Sends an admitted transfer on: an own one through the anonymity zone, when the node has one,
+	 * any other to every peer but the one it came from
+	 */
+	private void announce(final SignedTransaction transfer, final Peer source)
+	{
+		AnonymityZone anonymous = zone;
+		if (anonymous != null && originatesHere(source, anonymous))
+		{
+			if (!anonymous.send(transfer))
+			{
+				refusals.add("an own transfer waits for an anonymity peer and is not sent in "
+					+ "the clear (ADR 0004)");
+			}
+		}
+		else
+		{
+			relay(new Frame(MessageType.TRANSFER, CanonicalEncoding.encode(transfer)), source);
+		}
 	}
 
 	/**
@@ -346,45 +375,79 @@ final class Gossip
 	}
 
 	/**
-	 * Writes the chain and the pool to the served file; the snapshot is taken under the same lock
-	 * as the write, so the last write always carries the latest state
+	 * Writes the chain and the pool to the served file
 	 */
 	private void writeChain()
 	{
-		if (file == null)
-		{
-			return;
-		}
-		synchronized (writing)
-		{
-			try
-			{
-				file.write(local.blocks(), local.pool().waiting());
-			}
-			catch (IOException unwritable)
-			{
-				refusals.add("the chain could not be written: " + unwritable.getMessage());
-			}
-		}
+		write(true);
 	}
 
+	/**
+	 * Writes the pool to the served file
+	 */
 	void writePool()
+	{
+		write(false);
+	}
+
+	/**
+	 * Writes the pool, and with the chain when asked, to the served file. A waiting transfer the
+	 * file holds that this node did not write there is another program's, written past the node
+	 * (#299): it is offered to the pool first, in the same transaction, so that the write takes it
+	 * in instead of writing over it; one the pool refuses is dropped with a refusal, and one it
+	 * admits is sent on as an own transfer. The snapshot is taken under the same lock as the write,
+	 * so the last write always carries the latest state.
+	 */
+	private void write(final boolean withChain)
 	{
 		if (file == null)
 		{
 			return;
 		}
+		List<SignedTransaction> takenIn = new ArrayList<>();
 		synchronized (writing)
 		{
+			AtomicReference<List<SignedTransaction>> waiting = new AtomicReference<>();
 			try
 			{
-				file.writePending(local.pool().waiting());
+				file.writeMerging(withChain ? local.blocks() : null, held -> {
+					takenIn.clear();
+					for (SignedTransaction transfer : held)
+					{
+						if (!written.contains(transfer) && takeIn(transfer))
+						{
+							takenIn.add(transfer);
+						}
+					}
+					waiting.set(local.pool().waiting());
+					return waiting.get();
+				});
+				written = waiting.get();
 			}
 			catch (IOException unwritable)
 			{
-				refusals.add("the pool could not be written: " + unwritable.getMessage());
+				refusals.add("the " + (withChain ? "chain" : "pool") + " could not be written: "
+					+ unwritable.getMessage());
 			}
 		}
+		takenIn.forEach(transfer -> announce(transfer, null));
+	}
+
+	/**
+	 * Offers the pool a transfer another program wrote into the served file
+	 *
+	 * @return whether the pool admitted it; one it holds already is not admitted again, and a
+	 *         refusal is recorded
+	 */
+	private boolean takeIn(final SignedTransaction transfer)
+	{
+		Admission admission = local.pool().offer(transfer);
+		if (admission.outcome() == Outcome.REFUSED)
+		{
+			refusals.add("a transfer another program wrote into the served chain file was "
+				+ "dropped: " + admission.reason());
+		}
+		return admission.outcome() == Outcome.ADMITTED;
 	}
 
 	private void relay(final Frame frame, final Peer source)
@@ -406,8 +469,8 @@ final class Gossip
 		}
 		catch (IllegalArgumentException undecodable)
 		{
-			throw new ProtocolViolation("bytes that do not decode as blocks: "
-				+ undecodable.getMessage());
+			throw new ProtocolViolation(
+				"bytes that do not decode as blocks: " + undecodable.getMessage());
 		}
 	}
 
@@ -419,8 +482,8 @@ final class Gossip
 		}
 		catch (IllegalArgumentException undecodable)
 		{
-			throw new ProtocolViolation("bytes that do not decode as a transfer: "
-				+ undecodable.getMessage());
+			throw new ProtocolViolation(
+				"bytes that do not decode as a transfer: " + undecodable.getMessage());
 		}
 	}
 }

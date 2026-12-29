@@ -31,17 +31,22 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 
-import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
+import io.github.astrapi69.lethenon.AddressText;
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.ChainFile;
 import io.github.astrapi69.lethenon.ChainRejected;
+import io.github.astrapi69.lethenon.ServingNode;
+import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.Wallet;
 import io.github.astrapi69.lethenon.WalletFile;
 import io.github.astrapi69.lethenon.transport.PeerAddress;
+import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
+import io.github.astrapi69.mystic.crypt.secret.WipingCharWriter;
 import picocli.CommandLine.Option;
 
 /**
@@ -50,18 +55,24 @@ import picocli.CommandLine.Option;
  * <p>
  * The transfers waiting for a block live in the chain's database beside the blocks (ADR 0006), each
  * signed transfer in its canonical encoding. {@code send} adds to them, {@code mine} empties them
- * into a block, and writes the block and what still waits in one transaction. It is not part of the chain and nobody has to
- * trust it: a block made from it is replayed before it is written, and a transfer that does not
- * hold makes {@code mine} refuse rather than write a chain that would not verify.
+ * into a block, and writes the block and what still waits in one transaction. It is not part of the
+ * chain and nobody has to trust it: a block made from it is replayed before it is written, and a
+ * transfer that does not hold makes {@code mine} refuse rather than write a chain that would not
+ * verify.
  */
 abstract class ChainCommand implements Callable<Integer>
 {
 
+	/**
+	 * How many characters a secret line has room for before the writer collecting it grows: the
+	 * longest 24 words of the list with their spaces are 215
+	 */
+	private static final int LINE_CAPACITY = 256;
+
 	@Option(names = "--chain", required = true, description = "the chain file")
 	Path chain;
 
-	@Option(names = "--wallet", required = true,
-		description = "the wallet file; its password is read from the first line of standard input")
+	@Option(names = "--wallet", required = true, description = "the wallet file; its password is read from the first line of standard input")
 	Path wallet;
 
 	/**
@@ -74,8 +85,8 @@ abstract class ChainCommand implements Callable<Integer>
 		{
 			return run(System.out);
 		}
-		catch (ChainRejected | IllegalArgumentException | IllegalStateException
-			| SecurityException | IOException refused)
+		catch (ChainRejected | IllegalArgumentException | IllegalStateException | SecurityException
+			| IOException refused)
 		{
 			System.err.println(refused.getMessage());
 			return 1;
@@ -94,9 +105,44 @@ abstract class ChainCommand implements Callable<Integer>
 	abstract int run(PrintStream out) throws IOException;
 
 	/**
+	 * Opens the wallet, hands it to what the command does with it, and closes it once that is done,
+	 * on success and on failure, which overwrites its entropy and its seed (#311)
+	 *
+	 * @param use
+	 *            what the command does with the wallet
+	 * @return the exit code
+	 * @throws IOException
+	 *             if the wallet file, or a file the command reads or writes, cannot be read or
+	 *             written
+	 */
+	int withWallet(final WalletUse use) throws IOException
+	{
+		try (Wallet opened = openWallet())
+		{
+			return use.with(opened);
+		}
+	}
+
+	/**
+	 * The account a miner is paid to, the Ed25519 spend key of its wallet; the wallet is closed
+	 * once the key is taken from it, as the mining that follows needs nothing else of it (#311)
+	 *
+	 * @param miner
+	 *            the miner's wallet, closed when this returns
+	 * @return the account key
+	 */
+	static Bytes beneficiaryOf(final Wallet miner)
+	{
+		try (miner)
+		{
+			return miner.spendKey(SignatureSuite.ED25519);
+		}
+	}
+
+	/**
 	 * Opens the wallet with the password on the first line of standard input
 	 *
-	 * @return the wallet
+	 * @return the wallet, the caller's to close
 	 * @throws IOException
 	 *             if the wallet file cannot be read
 	 */
@@ -108,8 +154,8 @@ abstract class ChainCommand implements Callable<Integer>
 	/**
 	 * Opens the wallet with the given password and overwrites it afterwards, on success and on
 	 * failure. The array is this command's own, read from standard input; WalletFile reads it
-	 * without touching it, in either layout (#45), so this is the one wipe there is. Package-visible
-	 * so that the zeros can be asserted rather than assumed
+	 * without touching it, in either layout (#45), so this is the one wipe there is.
+	 * Package-visible so that the zeros can be asserted rather than assumed
 	 *
 	 * @param password
 	 *            the password, zero-filled when this returns
@@ -212,27 +258,85 @@ abstract class ChainCommand implements Callable<Integer>
 	}
 
 	/**
-	 * Reads the next line of standard input
+	 * The node that marked the chain file as the one it serves, running or not (#299)
+	 *
+	 * @return the mark, or none
+	 * @throws IOException
+	 *             if the file cannot be read
+	 */
+	Optional<ServingNode> servedBy() throws IOException
+	{
+		return chainFile().servedBy();
+	}
+
+	/**
+	 * Reads the next line of standard input, a secret - a password or the 24 words - as characters
+	 * that can be overwritten, with no String of it on the way (#311). The line ends where
+	 * {@link BufferedReader#readLine()} ends it, at a line feed, a carriage return, both, or the
+	 * end of the input, and is taken as it stands, spaces included. The reader's own buffer holds
+	 * the characters as well, out of reach of anything here
 	 *
 	 * @param input
 	 *            standard input, as {@link #standardInput()} gave it
 	 * @param what
 	 *            what the line is expected to hold, for the message when it is missing
-	 * @return the line
+	 * @return the line; the caller's, to be overwritten when it is no longer needed
 	 * @throws IllegalArgumentException
-	 *             when there is no line, or an empty one
+	 *             when there is no line, or a blank one
 	 * @throws IOException
 	 *             if standard input cannot be read
 	 */
-	static String nextLineOfStandardInput(final BufferedReader input, final String what)
+	static char[] nextLineOfStandardInput(final BufferedReader input, final String what)
 		throws IOException
 	{
-		String line = input.readLine();
-		if (line == null || line.isBlank())
+		return nextLineOfStandardInput(input, what, new WipingCharWriter(LINE_CAPACITY));
+	}
+
+	/**
+	 * {@link #nextLineOfStandardInput(BufferedReader, String)}, collecting the line in the given
+	 * writer, which is wiped before this returns, the line read or refused. Package-visible so that
+	 * the wipe can be asserted
+	 *
+	 * @param line
+	 *            the writer the characters are collected in
+	 */
+	static char[] nextLineOfStandardInput(final BufferedReader input, final String what,
+		final WipingCharWriter line) throws IOException
+	{
+		try
 		{
-			throw new IllegalArgumentException("expected " + what + " on standard input");
+			boolean blank = true;
+			int character = input.read();
+			while (character != -1 && character != '\n' && character != '\r')
+			{
+				blank = blank && Character.isWhitespace(character);
+				line.write(character);
+				character = input.read();
+			}
+			if (character == '\r')
+			{
+				skipALineFeed(input);
+			}
+			if (blank)
+			{
+				throw new IllegalArgumentException("expected " + what + " on standard input");
+			}
+			return line.toCharArray();
 		}
-		return line;
+		finally
+		{
+			line.wipe();
+		}
+	}
+
+	/** After a carriage return, the line feed of a Windows line ending, as readLine skips it */
+	private static void skipALineFeed(final BufferedReader input) throws IOException
+	{
+		input.mark(1);
+		if (input.read() != '\n')
+		{
+			input.reset();
+		}
 	}
 
 	/**
@@ -246,15 +350,30 @@ abstract class ChainCommand implements Callable<Integer>
 	}
 
 	/**
-	 * The hex of an account key, as every command prints and takes it
+	 * An account in its written form for a chain, as every command prints it and --to takes it: its
+	 * network, its key and a checksum (ADR 0007, #309)
 	 *
 	 * @param account
 	 *            the account key
-	 * @return its hex
+	 * @param chainIdentifier
+	 *            the chain the account is printed for
+	 * @return the written form
 	 */
-	static String hex(final Bytes account)
+	static String accountText(final Bytes account, final String chainIdentifier)
 	{
-		return account.toString();
+		return AddressText.ofAccount(account, chainIdentifier);
+	}
+
+	/**
+	 * The chain a list of blocks belongs to: the identifier of its genesis block
+	 *
+	 * @param blocks
+	 *            the chain, not empty
+	 * @return the chain identifier
+	 */
+	static String chainOf(final List<BlockBody> blocks)
+	{
+		return blocks.getFirst().chainIdentifier();
 	}
 
 	/**
@@ -284,11 +403,31 @@ abstract class ChainCommand implements Callable<Integer>
 
 	static char[] firstLineOfStandardInput() throws IOException
 	{
-		return nextLineOfStandardInput(standardInput(), "the wallet's password").toCharArray();
+		return nextLineOfStandardInput(standardInput(), "the wallet's password");
 	}
 
 	private ChainFile chainFile()
 	{
-		return new ChainFile(chain);
+		return new ChainFile(chain, migration -> System.out.println(MigrationLine.of(migration)),
+			lift -> System.out.println(LiftLine.of(lift)));
+	}
+
+	/**
+	 * What a command does with its wallet while it is open
+	 */
+	@FunctionalInterface
+	interface WalletUse
+	{
+
+		/**
+		 * Does it
+		 *
+		 * @param wallet
+		 *            the open wallet, closed once this returns
+		 * @return the exit code
+		 * @throws IOException
+		 *             if a file cannot be read or written
+		 */
+		int with(Wallet wallet) throws IOException;
 	}
 }

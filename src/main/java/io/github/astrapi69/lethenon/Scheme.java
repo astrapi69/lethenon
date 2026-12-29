@@ -31,8 +31,8 @@ import java.util.List;
  * A scheme that fills one {@link BuildingBlock} of a transfer, under an identifier that never
  * changes.
  * <p>
- * The identifier is part of the wire or of the signed bytes wherever the scheme is named there,
- * so it is this project's own and not an upstream enum's name. A scheme that changes in any way a
+ * The identifier is part of the wire or of the signed bytes wherever the scheme is named there, so
+ * it is this project's own and not an upstream enum's name. A scheme that changes in any way a
  * verifier could notice gets a new identifier rather than a new meaning for the old one -
  * {@code stealth-v1} and {@code stealth-v2} are the precedent (#21). Which scheme a chain admits,
  * and from which height, is the consensus rule's decision ({@link ConsensusRules}), not the

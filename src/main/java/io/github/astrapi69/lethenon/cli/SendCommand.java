@@ -38,8 +38,7 @@ import picocli.CommandLine.Option;
 class SendCommand extends TransferCommand
 {
 
-	@Option(names = "--amount", required = true,
-		description = "the amount in LETH, up to 8 decimals, e.g. 12.5")
+	@Option(names = "--amount", required = true, description = "the amount in LETH, up to 8 decimals, e.g. 12.5")
 	String amount;
 
 	@Option(names = "--memo", defaultValue = "", description = "the text signed with the transfer")
@@ -55,6 +54,6 @@ class SendCommand extends TransferCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		return transfer(out, openWallet(), requireChain(), amountOf(amount), memo);
+		return withWallet(sender -> transfer(out, sender, requireChain(), amountOf(amount), memo));
 	}
 }

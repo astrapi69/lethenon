@@ -51,8 +51,7 @@ class NoBalanceQueryTest
 {
 
 	/** The chain package, which is where a balance is computed */
-	private static final Path CHAIN_PACKAGE = Path
-		.of("src/main/java/io/github/astrapi69/lethenon");
+	private static final Path CHAIN_PACKAGE = Path.of("src/main/java/io/github/astrapi69/lethenon");
 
 	/**
 	 * What a balance must not be able to name. A transport package is on the list for the same
@@ -84,9 +83,10 @@ class NoBalanceQueryTest
 		}
 
 		assertEquals(List.of(), found, "a balance is computed, never requested: " + found);
-		assertTrue(sources.size() >= 10, "scanned " + sources.size()
-			+ " sources, which is too few to be the chain package - a check that cannot check "
-			+ "must not report green");
+		assertTrue(sources.size() >= 10,
+			"scanned " + sources.size()
+				+ " sources, which is too few to be the chain package - a check that cannot check "
+				+ "must not report green");
 	}
 
 	/**
@@ -95,9 +95,8 @@ class NoBalanceQueryTest
 	 */
 	private static List<Path> sources() throws IOException
 	{
-		assertTrue(Files.isDirectory(CHAIN_PACKAGE),
-			"no chain package at " + CHAIN_PACKAGE.toAbsolutePath()
-				+ "; this test runs from the project directory");
+		assertTrue(Files.isDirectory(CHAIN_PACKAGE), "no chain package at "
+			+ CHAIN_PACKAGE.toAbsolutePath() + "; this test runs from the project directory");
 		try (Stream<Path> entries = Files.list(CHAIN_PACKAGE))
 		{
 			return entries.filter(entry -> entry.getFileName().toString().endsWith(".java"))

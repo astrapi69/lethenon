@@ -63,7 +63,7 @@ Note B's `account (ed25519): ...` line, written below as `<B account>`.
 ## 3. Node A: mines, and is an onion service
 
 ```sh
-lethenon node --chain a.lethenon --listen 18431 --mine --wallet a.wallet \
+lethenon node --chain a.lethenon --listen 18431 --no-default-peers --mine --wallet a.wallet \
     --tx-proxy tor,127.0.0.1:9050 \
     --anonymous-inbound $ZONE:18484,127.0.0.1:18484 --for 1800
 ```
@@ -72,7 +72,7 @@ Expect, among other things:
 
 ```text
 mined the genesis block of lethenon-test-2
-node on lethenon-test-2, listening on 0.0.0.0 port 18431, 0 peer(s) configured, connecting direct, anonymity zone through the SOCKS5 proxy at 127.0.0.1:9050, at most 10 peer(s), onion service <ZONE>:18484 on 127.0.0.1 port 18484, at most 16 peer(s), mining for <A account>
+node on lethenon-test-2, listening on 0.0.0.0 port 18431, 0 peer(s) configured, connecting direct, anonymity zone through the SOCKS5 proxy at 127.0.0.1:9050, at most 10 peer(s), onion service <ZONE>:18484 on 127.0.0.1 port 18484, at most 16 peer(s), mining for <A account> on 1 thread(s)
 ```
 
 Let it mine a few blocks, so that A holds money to send. `--for` ends the node and prints its stop

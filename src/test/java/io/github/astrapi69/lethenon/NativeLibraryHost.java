@@ -141,8 +141,8 @@ public final class NativeLibraryHost
 			slf4j(first);
 			CyclicBarrier start = new CyclicBarrier(2);
 			List<Throwable> thrown = new CopyOnWriteArrayList<>();
-			Thread one = Thread.ofPlatform().start(
-				() -> writtenAfter(start, first, directory.resolve("one.lethenon"), thrown));
+			Thread one = Thread.ofPlatform()
+				.start(() -> writtenAfter(start, first, directory.resolve("one.lethenon"), thrown));
 			Thread two = Thread.ofPlatform().start(
 				() -> writtenAfter(start, second, directory.resolve("two.lethenon"), thrown));
 			one.join();
@@ -193,8 +193,8 @@ public final class NativeLibraryHost
 			long start = System.nanoTime();
 			long cpuStart = cpuNanos();
 			prepare(interrupted);
-			say("interrupted waited " + millisSince(start) + " cpu " + (cpuNanos() - cpuStart)
-				/ 1_000_000);
+			say("interrupted waited " + millisSince(start) + " cpu "
+				+ (cpuNanos() - cpuStart) / 1_000_000);
 			say("interrupt kept " + Thread.interrupted());
 			start = System.nanoTime();
 			written(patient, directory.resolve("patient.lethenon"));
@@ -257,8 +257,8 @@ public final class NativeLibraryHost
 	}
 
 	/**
-	 * Whether SLF4J is visible to the loader's sqlite-jdbc: then it logs there, where this host does
-	 * not listen, and a failure to load the library would go unseen
+	 * Whether SLF4J is visible to the loader's sqlite-jdbc: then it logs there, where this host
+	 * does not listen, and a failure to load the library would go unseen
 	 */
 	private static void slf4j(final ClassLoader loader)
 	{
@@ -313,7 +313,7 @@ public final class NativeLibraryHost
 		@Override
 		public void publish(final LogRecord logged)
 		{
-			if (logged.getThrown() instanceof UnsatisfiedLinkError refused)
+			if (logged.getThrown()instanceof UnsatisfiedLinkError refused)
 			{
 				failures.add(logged.getMessage() + ": " + refused.getMessage());
 			}

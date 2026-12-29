@@ -46,8 +46,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * One message is one frame: a 4-byte length, a type byte, the payload (ADR 0003). The length is
- * checked before anything is allocated, so a peer cannot make a node reserve memory by announcing
- * a large frame.
+ * checked before anything is allocated, so a peer cannot make a node reserve memory by announcing a
+ * large frame.
  */
 class FramesTest
 {
@@ -62,6 +62,37 @@ class FramesTest
 
 		assertEquals(MessageType.BLOCK, read.type());
 		assertArrayEquals(payload, read.payload());
+	}
+
+	static Stream<Arguments> framesAtTheEdgesOfTheLength()
+	{
+		return Stream.of(Arguments.of("the type alone, with no payload: a length of 1", 0, 64),
+			Arguments.of("a length of exactly the maximum the reader accepts", 63, 64),
+			Arguments.of("a length of exactly the limit a node writes and reads",
+				Frames.MAXIMUM_FRAME - 1, Frames.MAXIMUM_FRAME));
+	}
+
+	/**
+	 * Both ends of the valid length are frames: the type alone, as GET_PEERS is sent, and a frame
+	 * of exactly the maximum, written as well as read. The length counts the type byte
+	 */
+	@ParameterizedTest(name = "{0} is written and read")
+	@MethodSource("framesAtTheEdgesOfTheLength")
+	void aFrameAtAnEdgeOfTheLength_isWrittenAndRead(final String description,
+		final int payloadLength, final int maximum) throws IOException
+	{
+		byte[] payload = new byte[payloadLength];
+		for (int index = 0; index < payloadLength; index++)
+		{
+			payload[index] = (byte)index;
+		}
+
+		byte[] bytes = written(new Frame(MessageType.BLOCKS, payload));
+		Frame read = Frames.read(input(bytes), maximum);
+
+		assertEquals(payloadLength + 1, ByteBuffer.wrap(bytes).getInt(), description);
+		assertEquals(MessageType.BLOCKS, read.type(), description);
+		assertArrayEquals(payload, read.payload(), description);
 	}
 
 	@Test

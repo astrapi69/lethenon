@@ -90,8 +90,9 @@ class WalletTest
 		}
 		Wallet known = Wallet.restore(SecretSharing.split(entropy, 2, 2));
 
-		assertEquals("abandon amount liar amount expire adjust cage candy arch gather drum bullet "
-			+ "absurd math era live bid rhythm alien crouch range attend journey unaware",
+		assertEquals(
+			"abandon amount liar amount expire adjust cage candy arch gather drum bullet "
+				+ "absurd math era live bid rhythm alien crouch range attend journey unaware",
 			known.phrase());
 
 		assertEquals(
@@ -102,8 +103,8 @@ class WalletTest
 			last32(known.address().viewKey()));
 		assertEquals(
 			Bytes.ofHex("f25ed3a473f93af9ac8ff2769fd85f3f9e95afbaaee139bc43d8606321804624"),
-			Bytes.of(SigningPayload
-				.digestOf(known.spendKey(SignatureSuite.ML_DSA_65).toByteArray())));
+			Bytes.of(
+				SigningPayload.digestOf(known.spendKey(SignatureSuite.ML_DSA_65).toByteArray())));
 	}
 
 	@Test
@@ -123,11 +124,12 @@ class WalletTest
 	{
 		Wallet sender = Wallet.create();
 		Bytes senderKey = sender.spendKey(SignatureSuite.ED25519);
-		SignedTransaction payment = sender.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L, senderKey,
-			OneTimeAddresses.destinationFor(original.address(),
-				OneTimeAddresses.newEphemeralKeyPair()),
-			Amount.ofLeth(9L), Amount.ZERO, "paid before the wallet was lost"),
-			SignatureSuite.ED25519);
+		SignedTransaction payment = sender
+			.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L, senderKey,
+				OneTimeAddresses.destinationFor(original.address(),
+					OneTimeAddresses.newEphemeralKeyPair()),
+				Amount.ofLeth(9L), Amount.ZERO, "paid before the wallet was lost"),
+				SignatureSuite.ED25519);
 		List<BlockBody> chain = chainWith(senderKey, payment);
 		Wallet restored = Wallet.restore(List.of(shares.get(1), shares.get(2), shares.get(4)));
 
@@ -154,16 +156,79 @@ class WalletTest
 		assertEquals(original.address(), fromWords.address());
 	}
 
+	/**
+	 * A wallet of fixed entropy and not one of fresh randomness: for one wallet in 256 this very
+	 * change keeps the checksum, which is the next test, so a test that takes any wallet fails once
+	 * in 256 runs
+	 */
 	@Test
-	void aPhraseWithOneWrongWord_isRefused_ratherThanReadAsAnotherWallet()
+	void aPhraseWithOneWrongWord_isRefused_whenItsChecksumNoLongerHolds()
 	{
-		List<String> words = new ArrayList<>(SeedPhrase.parse(original.phrase()));
-		words.set(7, words.get(7).equals("zoo") ? "zebra" : "zoo");
+		Wallet wallet = Wallet.ofEntropy(new byte[Wallet.ENTROPY_LENGTH]);
+		List<String> words = new ArrayList<>(SeedPhrase.parse(wallet.phrase()));
+		assertNotEquals("zoo", words.get(7), "the premise: the eighth word is another one");
+		words.set(7, "zoo");
 
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 			() -> Wallet.fromPhrase(String.join(" ", words)));
 
 		assertTrue(refused.getMessage().contains("checksum"), refused.getMessage());
+	}
+
+	/**
+	 * The checksum of 24 words is eight bits, so of the phrases with one wrong word one in 256
+	 * still carries a checksum that holds, and nothing in the words says it is another wallet's.
+	 * The wallets tried are numbered, so the one found is the same in every run
+	 */
+	@Test
+	void aWrongWordThatKeepsTheChecksum_isReadAsAnotherWallet()
+	{
+		Wallet wallet = firstNumberedWalletWhoseEighthWordCanAlsoBe("zoo");
+		List<String> words = new ArrayList<>(SeedPhrase.parse(wallet.phrase()));
+		assertNotEquals("zoo", words.get(7), "the premise: the eighth word is another one");
+		words.set(7, "zoo");
+
+		Wallet read = Wallet.fromPhrase(String.join(" ", words));
+
+		assertNotEquals(wallet.address(), read.address());
+	}
+
+	/**
+	 * The first wallet, its entropy counted up from zero in the last two bytes, whose phrase still
+	 * carries a valid checksum with the given word in the eighth place
+	 */
+	private static Wallet firstNumberedWalletWhoseEighthWordCanAlsoBe(final String word)
+	{
+		for (int number = 0; number < 0x10000; number++)
+		{
+			byte[] entropy = new byte[Wallet.ENTROPY_LENGTH];
+			entropy[30] = (byte)(number >>> 8);
+			entropy[31] = (byte)number;
+			List<String> words = new ArrayList<>(SeedPhrase.fromEntropy(entropy));
+			if (!words.get(7).equals(word) && holdsItsChecksumWith(words, 7, word))
+			{
+				return Wallet.ofEntropy(entropy);
+			}
+		}
+		throw new AssertionError("none of 65536 numbered wallets keeps its checksum with '" + word
+			+ "' as the eighth word, where one in 256 is expected to");
+	}
+
+	private static boolean holdsItsChecksumWith(final List<String> words, final int place,
+		final String word)
+	{
+		List<String> changed = new ArrayList<>(words);
+		changed.set(place, word);
+		try
+		{
+			SeedPhrase.toEntropy(changed);
+			return true;
+		}
+		catch (IllegalArgumentException checksumDoesNotMatch)
+		{
+			// what 255 changed phrases in 256 do, and what this search is looking past
+			return false;
+		}
 	}
 
 	@Test
@@ -229,8 +294,8 @@ class WalletTest
 	{
 		TransactionBody body = new TransactionBody(Chain.TEST_IDENTIFIER, 0L,
 			original.spendKey(SignatureSuite.ED25519),
-			Destination.direct(Bytes.of(new byte[] { 1 })),
-			Amount.ofLeth(1L), Amount.ZERO, "the right wallet, the wrong suite");
+			Destination.direct(Bytes.of(new byte[] { 1 })), Amount.ofLeth(1L), Amount.ZERO,
+			"the right wallet, the wrong suite");
 
 		assertThrows(IllegalArgumentException.class,
 			() -> original.sign(body, SignatureSuite.ML_DSA_65));

@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.List;
 
+import io.github.astrapi69.lethenon.AddressText;
 import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
 import io.github.astrapi69.lethenon.Replay;
@@ -58,17 +59,22 @@ class BalanceCommand extends ChainCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet owner = openWallet();
+		return withWallet(owner -> report(out, owner));
+	}
+
+	private int report(final PrintStream out, final Wallet owner) throws IOException
+	{
 		List<BlockBody> blocks = requireChain();
 		Replay replay = Replay.verify(blocks);
 		out.println(replay.describe());
+		String chain = chainOf(blocks);
 		for (SignatureSuite suite : SignatureSuite.values())
 		{
 			Bytes account = owner.spendKey(suite);
-			out.println("account (" + suite.identifier() + "): " + hex(account) + " holds "
-				+ replay.finalState().balanceOf(account) + " LETH");
+			out.println("account (" + suite.identifier() + "): " + accountText(account, chain)
+				+ " holds " + replay.finalState().balanceOf(account) + " LETH");
 		}
-		out.println("address (publish this): " + owner.address().toText());
+		out.println("address (publish this): " + AddressText.of(owner.address(), chain));
 		out.println("one-time payments: " + WalletScan
 			.over(blocks, owner.address(), owner.viewKeyPair().getPrivate()).describe());
 		return 0;

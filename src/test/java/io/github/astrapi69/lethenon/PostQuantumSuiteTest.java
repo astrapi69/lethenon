@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.KeyPair;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -52,9 +51,8 @@ class PostQuantumSuiteTest
 	{
 		KeyPair signer = TransactionSigner.newKeyPair(suite);
 		TransactionBody body = new TransactionBody(Chain.TEST_IDENTIFIER, nonce,
-			TransactionSigner.asBytes(signer.getPublic()),
-			new Destination(AddressScheme.DIRECT, Bytes.of(new byte[] { 9 }), Bytes.of(new byte[0]),
-				0),
+			TransactionSigner.asBytes(signer.getPublic()), new Destination(AddressScheme.DIRECT,
+				Bytes.of(new byte[] { 9 }), Bytes.of(new byte[0]), 0),
 			Amount.ofLeth(1L), Amount.ZERO, "harvest now, decrypt later is a practice");
 		return TransactionSigner.sign(body, suite, signer.getPrivate());
 	}
@@ -84,10 +82,10 @@ class PostQuantumSuiteTest
 
 		int classicalSignature = classical.signature().length();
 		int postQuantumSignature = postQuantum.signature().length();
-		System.out.println("signature: ed25519 " + classicalSignature + " bytes, ml-dsa-65 "
-			+ postQuantumSignature + " bytes; sender key: ed25519 "
-			+ classical.body().sender().length() + " bytes, ml-dsa-65 "
-			+ postQuantum.body().sender().length() + " bytes");
+		System.out.println(
+			"signature: ed25519 " + classicalSignature + " bytes, ml-dsa-65 " + postQuantumSignature
+				+ " bytes; sender key: ed25519 " + classical.body().sender().length()
+				+ " bytes, ml-dsa-65 " + postQuantum.body().sender().length() + " bytes");
 
 		assertEquals(64, classicalSignature);
 		assertEquals(3309, postQuantumSignature,
@@ -142,9 +140,10 @@ class PostQuantumSuiteTest
 
 		List<BlockBody> funded = TestChains.funding(Chain.TEST_IDENTIFIER, holderKey,
 			1_759_000_000_000L);
-		BlockBody second = Blocks.mine(new BlockBody(Chain.TEST_IDENTIFIER, 2L,
-			Blocks.hashOf(funded.get(1)), miner, List.of(classical, postQuantum),
-			1_759_000_120_000L, 8, "two suites, one chain"), 1_000_000L).orElseThrow();
+		BlockBody second = Blocks.mine(
+			new BlockBody(Chain.TEST_IDENTIFIER, 2L, Blocks.hashOf(funded.get(1)), miner,
+				List.of(classical, postQuantum), 1_759_000_120_000L, 8, "two suites, one chain"),
+			1_000_000L).orElseThrow();
 
 		byte[] file = CanonicalEncoding.encodeChain(List.of(funded.get(0), funded.get(1), second));
 		System.out.println("a chain with one transfer of each suite is " + file.length + " bytes");

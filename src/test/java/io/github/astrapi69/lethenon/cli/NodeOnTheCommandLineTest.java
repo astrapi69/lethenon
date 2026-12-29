@@ -67,8 +67,9 @@ class NodeOnTheCommandLineTest extends AbstractCliTest
 		wallet = directory.resolve("holder.wallet").toString();
 		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
 		account = matchIn(ACCOUNT, out);
-		assertEquals(0, run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet",
-			wallet), err);
+		assertEquals(0,
+			run(password, "mine", "--testnet", "--chain", chain.toString(), "--wallet", wallet),
+			err);
 		// block 0 pays the burn account (#148), block 1 this wallet
 		assertEquals(0, run(password, "mine", "--chain", chain.toString(), "--wallet", wallet),
 			err);

@@ -36,10 +36,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Mining varies only the pun, so what it hashes per attempt must not grow with the transfers a
- * block carries (#151). The Merkle root was computed again for every attempt, which made a block
- * of 40 transfers about 40 times slower to mine than an empty one: 9,212 against 373,750 attempts
- * a second, measured on lethenon 0.3.0. On a test network with transfers arriving faster than
- * blocks, the waiting transfers then made every next block slower still, until none came.
+ * block carries (#151). The Merkle root was computed again for every attempt, which made a block of
+ * 40 transfers about 40 times slower to mine than an empty one: 9,212 against 373,750 attempts a
+ * second, measured on lethenon 0.3.0. On a test network with transfers arriving faster than blocks,
+ * the waiting transfers then made every next block slower still, until none came.
  */
 class MiningRateTest
 {
@@ -52,10 +52,12 @@ class MiningRateTest
 		List<SignedTransaction> signed = new ArrayList<>();
 		for (int nonce = 0; nonce < count; nonce++)
 		{
-			signed.add(TransactionSigner.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce,
-				sender, Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L),
-				Amount.ZERO, "a waiting transfer " + nonce), SignatureSuite.ED25519,
-				SENDER.getPrivate()));
+			signed
+				.add(TransactionSigner.sign(
+					new TransactionBody(Chain.TEST_IDENTIFIER, nonce, sender,
+						Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L),
+						Amount.ZERO, "a waiting transfer " + nonce),
+					SignatureSuite.ED25519, SENDER.getPrivate()));
 		}
 		return signed;
 	}
@@ -64,7 +66,8 @@ class MiningRateTest
 	private static BlockBody unmineable(final List<SignedTransaction> carried)
 	{
 		return new BlockBody(Chain.TEST_IDENTIFIER, 1L, Bytes.of(new byte[32]),
-			Bytes.of(new byte[] { 1 }), carried, 1_759_000_000_000L, DifficultyRule.MAXIMUM, "rate");
+			Bytes.of(new byte[] { 1 }), carried, 1_759_000_000_000L, DifficultyRule.MAXIMUM,
+			"rate");
 	}
 
 	private static double attemptsPerSecond(final BlockBody block, final long attempts)
@@ -82,9 +85,8 @@ class MiningRateTest
 		double empty = attemptsPerSecond(unmineable(List.of()), 100_000L);
 		double full = attemptsPerSecond(unmineable(transfers(40)), 100_000L);
 
-		assertTrue(full >= empty / 4,
-			String.format("%,.0f attempts a second with 40 transfers against %,.0f with none", full,
-				empty));
+		assertTrue(full >= empty / 4, String.format(
+			"%,.0f attempts a second with 40 transfers against %,.0f with none", full, empty));
 	}
 
 	@Test

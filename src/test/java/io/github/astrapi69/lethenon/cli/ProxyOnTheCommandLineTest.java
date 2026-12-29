@@ -49,8 +49,7 @@ import io.github.astrapi69.lethenon.transport.Socks5Server;
 class ProxyOnTheCommandLineTest extends AbstractCliTest
 {
 
-	private static final String ONION =
-		"lethenonlethenonlethenonlethenonlethenonlethenonlethenon.onion";
+	private static final String ONION = "lethenonlethenonlethenonlethenonlethenonlethenonlethenon.onion";
 
 	@TempDir
 	Path directory;
@@ -68,8 +67,8 @@ class ProxyOnTheCommandLineTest extends AbstractCliTest
 		assertEquals(0, run(password, "wallet", "create", "--wallet", wallet), err);
 		assertEquals(0, run(password, "mine", "--testnet", "--chain", servedFile.toString(),
 			"--wallet", wallet), err);
-		assertEquals(0, run(password, "mine", "--chain", servedFile.toString(), "--wallet",
-			wallet), err);
+		assertEquals(0, run(password, "mine", "--chain", servedFile.toString(), "--wallet", wallet),
+			err);
 		served = new ChainFile(servedFile).require();
 	}
 
@@ -99,9 +98,8 @@ class ProxyOnTheCommandLineTest extends AbstractCliTest
 		{
 			socks.route(ONION, 18480, peer.listen(0));
 
-			assertEquals(0, run("", "node", "--chain", empty.toString(), "--listen", "0",
-				"--peer", ONION + ":18480", "--proxy", socks.address().toString(), "--for", "2"),
-				err);
+			assertEquals(0, run("", "node", "--chain", empty.toString(), "--listen", "0", "--peer",
+				ONION + ":18480", "--proxy", socks.address().toString(), "--for", "2"), err);
 		}
 
 		assertEquals(served, new ChainFile(empty).require());
@@ -113,8 +111,8 @@ class ProxyOnTheCommandLineTest extends AbstractCliTest
 	@DisplayName("node --bind listens on the given address")
 	void nodeWithBind_listensThere()
 	{
-		assertEquals(0, run("", "node", "--chain", servedFile.toString(), "--listen", "0",
-			"--bind", "127.0.0.1", "--for", "1"), err);
+		assertEquals(0, run("", "node", "--chain", servedFile.toString(), "--listen", "0", "--bind",
+			"127.0.0.1", "--for", "1"), err);
 
 		assertTrue(out.contains("listening on 127.0.0.1 port"), out);
 	}
@@ -123,8 +121,8 @@ class ProxyOnTheCommandLineTest extends AbstractCliTest
 	@DisplayName("node refuses an onion peer it has no proxy for, and names the options")
 	void aNodeWithAnOnionPeerAndNoProxy_isRefused()
 	{
-		assertEquals(1, run("", "node", "--chain", servedFile.toString(), "--listen", "0",
-			"--peer", ONION + ":18480", "--for", "1"), out);
+		assertEquals(1, run("", "node", "--chain", servedFile.toString(), "--listen", "0", "--peer",
+			ONION + ":18480", "--for", "1"), out);
 
 		assertTrue(err.contains("--proxy") && err.contains("--tx-proxy"), err);
 	}

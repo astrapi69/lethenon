@@ -26,6 +26,7 @@ package io.github.astrapi69.lethenon.transport;
 
 import static io.github.astrapi69.lethenon.transport.Networks.await;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
+import static io.github.astrapi69.lethenon.transport.Networks.writersRunning;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.DataInputStream;
@@ -41,6 +42,7 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.Bytes;
 
 /**
@@ -48,6 +50,33 @@ import io.github.astrapi69.lethenon.Bytes;
  */
 class PeerWriterTest
 {
+
+	/**
+	 * A node runs every peer's writer on a thread of its own, which waits for the next frame to
+	 * send. When the connection ends the node stops the writer with the peer; a writer left behind
+	 * would hold its thread and its peer until the node closes, one for every connection that ended
+	 */
+	@Test
+	@DisplayName("the writer of a peer that disconnects ends with the connection")
+	void theWriterOfAPeerThatDisconnects_endsWithTheConnection() throws IOException
+	{
+		List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 }));
+		try (Node node = Node.on(genesis))
+		{
+			int port = node.listen(0);
+			long before = writersRunning();
+			try (RawPeer peer = new RawPeer(port, Hello.of(genesis)))
+			{
+				await("the peer connected", () -> node.peers().size() == 1);
+				await(() -> "its writer running; " + writersRunning() + " writers, " + before
+					+ " before", () -> writersRunning() == before + 1);
+			}
+
+			await(() -> "the peer gone; " + node.refusals(), () -> node.peers().isEmpty());
+			await(() -> "its writer ended; " + writersRunning() + " writers, " + before + " before",
+				() -> writersRunning() == before);
+		}
+	}
 
 	@Test
 	@DisplayName("a frame above the limit ends the connection, and the reason names its size")

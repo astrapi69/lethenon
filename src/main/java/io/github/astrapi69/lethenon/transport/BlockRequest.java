@@ -35,8 +35,7 @@ import java.nio.ByteBuffer;
  * @param count
  *            how many blocks, 1 to {@link #LIMIT}
  */
-record BlockRequest(long first, int count)
-{
+record BlockRequest(long first, int count) {
 
 	/** The most blocks one request may ask for: Monero's default of 20 (ADR 0003, limits) */
 	static final int LIMIT = 20;

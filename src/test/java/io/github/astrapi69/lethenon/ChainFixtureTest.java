@@ -73,8 +73,9 @@ class ChainFixtureTest
 			"the chain itself names who it paid - the key files only say whom to expect");
 		assertEquals(Emission.FIRST_REWARD, replay.finalState().balanceOf(Genesis.NOBODY),
 			"block 0 paid the burn account (#148)");
-		assertEquals(TestChains.rewardOfBlock(1).minus(Amount.ofLeth(42L))
-			.minus(Amount.ofLethe(100L)), replay.finalState().balanceOf(holder));
+		assertEquals(
+			TestChains.rewardOfBlock(1).minus(Amount.ofLeth(42L)).minus(Amount.ofLethe(100L)),
+			replay.finalState().balanceOf(holder));
 		assertEquals(3L, replay.blocks());
 		assertEquals(1L, replay.transactions());
 		assertEquals(Emission.GENESIS_SUPPLY, replay.finalState().total());

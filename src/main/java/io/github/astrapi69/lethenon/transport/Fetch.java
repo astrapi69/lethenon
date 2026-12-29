@@ -49,11 +49,9 @@ import io.github.astrapi69.lethenon.Bytes;
  *            whether the peer's CHAIN answer was full and a further GET_CHAIN is due after them
  */
 record Fetch(long base, Bytes baseHash, List<Bytes> expected, List<BlockBody> fetched,
-	boolean more)
-{
+	boolean more) {
 
-	Fetch
-	{
+	Fetch {
 		expected = List.copyOf(expected);
 		fetched = List.copyOf(fetched);
 	}

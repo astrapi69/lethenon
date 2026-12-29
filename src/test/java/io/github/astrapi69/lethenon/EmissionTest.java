@@ -160,4 +160,16 @@ class EmissionTest
 
 		assertTrue(refused.getMessage().contains("divided by 0"), refused.getMessage());
 	}
+
+	@Test
+	@DisplayName("a schedule with a divisor of exactly 1 exists and pays the whole pool")
+	void aDivisorOfOne_isTheSmallestThatExists_andPaysTheWholePool()
+	{
+		Amount pool = Amount.ofLeth(7L);
+
+		BlockReward reward = new EmissionSchedule(1L, Amount.ZERO).rewardFor(pool);
+
+		assertEquals(pool, reward.fromPool());
+		assertEquals(Amount.ZERO, reward.minted());
+	}
 }

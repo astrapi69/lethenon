@@ -1,0 +1,16 @@
+# The coverage badge of the README, and nothing more: only develop's report is uploaded
+# (.github/workflows/gradle.yml), the build has no floor for it, and Codecov sets no status and writes
+# no comment.
+#
+# max_report_age off: a JaCoCo report restored from Gradle's build cache carries the time of the run
+# that first produced it, and Codecov refuses a report older than 12 hours
+# (astrapi69/mystic-crypt-ui#503). The workflow names the report file, so no stale one is uploaded.
+codecov:
+  max_report_age: off
+
+coverage:
+  status:
+    project: off
+    patch: off
+
+comment: false

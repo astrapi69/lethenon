@@ -27,11 +27,15 @@ package io.github.astrapi69.lethenon;
 import java.security.KeyPair;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.function.Consumer;
 
 import io.github.astrapi69.crypt.api.algorithm.key.KeyPairGeneratorAlgorithm;
 import io.github.astrapi69.mystic.crypt.key.Ed25519ExpandedPrivateKey;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation;
 import io.github.astrapi69.mystic.crypt.key.SeedDerivation.Curve;
+import io.github.astrapi69.mystic.crypt.key.SeedDerivation.Node;
+import io.github.astrapi69.mystic.crypt.secret.SecretBuffers;
+import io.github.astrapi69.mystic.crypt.secret.SecretCopies;
 import io.github.astrapi69.mystic.crypt.secret.SecretShare;
 import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
 
@@ -58,8 +62,21 @@ import io.github.astrapi69.mystic.crypt.secret.SecretSharing;
  * The backup is {@link SecretSharing} from mystic-crypt - Shamir over the entropy, with every share
  * knowing its split and its threshold, so shares of two different wallets or too few of them are
  * refused instead of combining into wrong entropy and a wallet that is silently somebody else's.
+ * <p>
+ * The words go in and out as a character array, {@link #phraseChars()} and
+ * {@link #fromPhrase(char[])}, which the caller overwrites when it is done with it (#311). Every
+ * copy of the entropy or of the words a wallet makes on its way to being one - the fresh entropy,
+ * the entropy of the words or the shares, the words the seed is stretched from - is overwritten
+ * before it is dropped. What a wallet keeps, its entropy and its seed, it keeps until it is
+ * {@link #close() closed}: closing overwrites both, and from then on every use of the wallet is
+ * refused with an {@link IllegalStateException} rather than answered with the keys of a seed of
+ * zeros. The methods that read the two arrays hold the wallet's lock, as closing does, so a close
+ * waits for a key being derived instead of overwriting the seed under it. The 32 bytes each of its
+ * key pairs is made from are overwritten once the pair exists, and so is every node of the
+ * derivation they come from, the last one because the wallet closes it (mystic-crypt#422). Out of
+ * reach are the copies the JDK makes inside {@code Mac} and {@code SecretKeySpec}.
  */
-public final class Wallet
+public final class Wallet implements AutoCloseable
 {
 
 	/** How many bytes of entropy a wallet is: 24 words */
@@ -74,6 +91,8 @@ public final class Wallet
 	private final byte[] entropy;
 
 	private final byte[] seed;
+
+	private boolean closed;
 
 	/**
 	 * The wallet of some entropy, for the wallet file
@@ -92,11 +111,18 @@ public final class Wallet
 	 *
 	 * @return a copy the caller is expected to overwrite
 	 */
-	byte[] entropy()
+	synchronized byte[] entropy()
 	{
+		requireOpen();
 		return entropy.clone();
 	}
 
+	/**
+	 * The wallet of some entropy, its seed stretched from the words of the entropy
+	 *
+	 * @param entropy
+	 *            32 bytes; copied, not modified
+	 */
 	private Wallet(final byte[] entropy)
 	{
 		if (entropy.length != ENTROPY_LENGTH)
@@ -105,7 +131,11 @@ public final class Wallet
 				+ " bytes of entropy, 24 words, and this is " + entropy.length + " bytes");
 		}
 		this.entropy = entropy.clone();
-		this.seed = SeedPhrase.seed(SeedPhrase.fromEntropy(entropy), "");
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			char[] words = copies.hold(SeedPhrase.phraseChars(entropy));
+			this.seed = SeedPhrase.seed(words, "");
+		}
 	}
 
 	/**
@@ -115,9 +145,12 @@ public final class Wallet
 	 */
 	public static Wallet create()
 	{
-		byte[] entropy = new byte[ENTROPY_LENGTH];
-		new SecureRandom().nextBytes(entropy);
-		return new Wallet(entropy);
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			byte[] entropy = copies.hold(new byte[ENTROPY_LENGTH]);
+			new SecureRandom().nextBytes(entropy);
+			return new Wallet(entropy);
+		}
 	}
 
 	/**
@@ -132,18 +165,32 @@ public final class Wallet
 	 */
 	public static Wallet restore(final List<SecretShare> shares)
 	{
-		return new Wallet(SecretSharing.combine(shares));
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			return new Wallet(copies.hold(SecretSharing.combine(shares)));
+		}
 	}
 
 	/**
-	 * Splits the entropy into shares, any {@code threshold} of which bring the wallet back
+	 * The wallet that a phrase was written down for, from the phrase as characters (#311)
 	 *
-	 * @param threshold
-	 *            how many shares a restore needs, at least 2
-	 * @param shares
-	 *            how many shares to make
-	 * @return the shares, each one encodable as a line of text with {@link SecretShare#encode()}
+	 * @param phrase
+	 *            the 24 words, read as {@link SeedPhrase#toEntropy(char[])} reads them: separated
+	 *            by any space or commas, numbered or not, in any case; read, not modified and not
+	 *            kept, the caller's to overwrite
+	 * @return the wallet, with every key it had
+	 * @throws IllegalArgumentException
+	 *             for a word that is not in the list, a checksum that does not match, or a valid
+	 *             phrase of fewer words, which is not a wallet of this chain
 	 */
+	public static Wallet fromPhrase(final char[] phrase)
+	{
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			return new Wallet(copies.hold(SeedPhrase.toEntropy(phrase)));
+		}
+	}
+
 	/**
 	 * The wallet that a phrase was written down for
 	 *
@@ -153,20 +200,44 @@ public final class Wallet
 	 * @throws IllegalArgumentException
 	 *             for a word that is not in the list, a checksum that does not match, or a valid
 	 *             phrase of fewer words, which is not a wallet of this chain
+	 * @deprecated a String cannot be overwritten, so the words stay in memory after the wallet is
+	 *             made; {@link #fromPhrase(char[])} takes them as characters (#311)
 	 */
+	@Deprecated(since = "0.10.0")
 	public static Wallet fromPhrase(final String phrase)
 	{
-		return new Wallet(SeedPhrase.toEntropy(SeedPhrase.parse(phrase)));
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			return fromPhrase(copies.hold(phrase.toCharArray()));
+		}
+	}
+
+	/**
+	 * The 24 words to write down, as characters (#311)
+	 *
+	 * @return the phrase, words separated by single spaces; a new array on every call, the
+	 *         caller's, to be overwritten when it is no longer needed
+	 */
+	public synchronized char[] phraseChars()
+	{
+		requireOpen();
+		return SeedPhrase.phraseChars(entropy);
 	}
 
 	/**
 	 * The 24 words to write down
 	 *
 	 * @return the phrase, words separated by single spaces
+	 * @deprecated a String cannot be overwritten, so the words stay in memory until something else
+	 *             is written there; {@link #phraseChars()} gives them as characters (#311)
 	 */
+	@Deprecated(since = "0.10.0")
 	public String phrase()
 	{
-		return String.join(" ", SeedPhrase.fromEntropy(entropy));
+		try (SecretCopies copies = SecretCopies.open())
+		{
+			return new String(copies.hold(phraseChars()));
+		}
 	}
 
 	/**
@@ -179,8 +250,9 @@ public final class Wallet
 	 *            how many shares to make
 	 * @return the shares
 	 */
-	public List<SecretShare> split(final int threshold, final int shares)
+	public synchronized List<SecretShare> split(final int threshold, final int shares)
 	{
+		requireOpen();
 		return SecretSharing.split(entropy, threshold, shares);
 	}
 
@@ -213,11 +285,10 @@ public final class Wallet
 	 *
 	 * @return the X25519 key pair
 	 */
-	public KeyPair viewKeyPair()
+	public synchronized KeyPair viewKeyPair()
 	{
-		return DeterministicKeys.from(KeyPairGeneratorAlgorithm.X25519.getAlgorithm(),
-			Bytes.of(SeedDerivation.derive(Curve.CURVE25519, seed, PURPOSE, ACCOUNT, 1)
-				.privateKey()));
+		requireOpen();
+		return keyPairAt(KeyPairGeneratorAlgorithm.X25519.getAlgorithm(), Curve.CURVE25519, 1);
 	}
 
 	/**
@@ -265,15 +336,70 @@ public final class Wallet
 			spendKeyPair(SignatureSuite.ED25519).getPrivate());
 	}
 
-	private KeyPair spendKeyPair(final SignatureSuite suite)
+	/**
+	 * Overwrites the entropy and the seed this wallet keeps. From then on every use of it throws an
+	 * {@link IllegalStateException}; closing it again does nothing. What it handed out before - a
+	 * key pair, the words as characters, shares - is the caller's and stays as it is
+	 */
+	@Override
+	public void close()
 	{
+		close(copy -> {
+		});
+	}
+
+	/**
+	 * {@link #close()}, handing the entropy and then the seed to {@code held} before they are
+	 * overwritten. It exists for a test, which asserts what the two arrays held and that they are
+	 * zero-filled once this returns; {@link SecretCopies#watch} shows an array only once it is
+	 * overwritten, so it cannot tell whether it was the wallet's
+	 *
+	 * @param held
+	 *            given the two arrays the wallet keeps; nothing when it is already closed
+	 */
+	synchronized void close(final Consumer<Object> held)
+	{
+		if (closed)
+		{
+			return;
+		}
+		closed = true;
+		held.accept(entropy);
+		held.accept(seed);
+		SecretBuffers.wipe(entropy);
+		SecretBuffers.wipe(seed);
+	}
+
+	private void requireOpen()
+	{
+		if (closed)
+		{
+			throw new IllegalStateException("this wallet is closed: its entropy and its seed are "
+				+ "overwritten, and it gives out nothing any more");
+		}
+	}
+
+	private synchronized KeyPair spendKeyPair(final SignatureSuite suite)
+	{
+		requireOpen();
 		int role = switch (suite)
 		{
 			case ED25519 -> 0;
 			case ML_DSA_65 -> 2;
 		};
-		Bytes keySeed = Bytes.of(
-			SeedDerivation.derive(Curve.ED25519, seed, PURPOSE, ACCOUNT, role).privateKey());
-		return DeterministicKeys.from(suite.algorithm(), keySeed);
+		return keyPairAt(suite.algorithm(), Curve.ED25519, role);
+	}
+
+	/**
+	 * The key pair of this wallet at a role below its account. The node the key is taken from is
+	 * closed, which overwrites its private key and its chain code. The callers hold the wallet's
+	 * lock and have asked whether it is open, since this reads the seed
+	 */
+	private KeyPair keyPairAt(final String algorithm, final Curve curve, final int role)
+	{
+		try (Node node = SeedDerivation.derive(curve, seed, PURPOSE, ACCOUNT, role))
+		{
+			return DeterministicKeys.from(algorithm, node.privateKey());
+		}
 	}
 }

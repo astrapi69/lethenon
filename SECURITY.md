@@ -82,14 +82,20 @@ promised instead:
 ### Defects found by the maintainer
 
 A security defect found from the inside - during development, a review, or an audit of this
-project's own code - is tracked in a public issue like any other bug, because that is where its
-fix, its regression test and its discussion already live. The rule above is about a report from
-outside, which must not be public before a fix exists; it is not a reason to hide the maintainer's
-own findings from the people running the code.
+project's own code - is handled in private as well, until its advisory is published: in a draft
+advisory and its private fork, not in a public issue. A public issue would describe the defect
+before a single user of a published release could update.
 
-Both paths end in the same place: once the fixed release is out, the defect gets a published
-advisory naming the affected versions and the fixed one. The advisory follows the release, never
-precedes it.
+So there is one path, whoever found the defect: once the fixed release is out, the defect gets a
+published advisory naming the affected versions and the fixed one. The advisory follows the release
+on Maven Central, never precedes it.
+
+The release does not describe the defect ahead of the advisory either. Until the advisory is
+published, the fix carries no advisory id and no description of the defect in public: its commit
+and its pull request are worded neutrally, and the CHANGELOG carries one neutral line for it. The id
+and the description appear first in the advisory, which is published once the artifacts are verified
+on Maven Central, then in the text of the GitHub release and, as the id alone, in the CHANGELOG
+("Releasing" in the README has the steps).
 
 ## What is public by design
 

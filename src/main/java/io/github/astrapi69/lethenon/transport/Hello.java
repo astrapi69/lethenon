@@ -54,18 +54,16 @@ import io.github.astrapi69.lethenon.ChainWork;
  * @param work
  *            the cumulative work of its chain ({@link ChainWork})
  * @param listenPort
- *            the port the node listens on, 0 for none; in the anonymity zone, the port of its
- *            onion service
+ *            the port the node listens on, 0 for none; in the anonymity zone, the port of its onion
+ *            service
  * @param nodeId
  *            the node's random identity for this run, 0 for a command that is not a node
  * @param onionHost
- *            the node's onion address, announced only inside the anonymity zone (ADR 0004,
- *            step 3); empty everywhere else
+ *            the node's onion address, announced only inside the anonymity zone (ADR 0004, step 3);
+ *            empty everywhere else
  */
-public record Hello(int protocolVersion, String chainIdentifier, Bytes genesisHash,
-	long bestHeight, Bytes bestHash, BigInteger work, int listenPort, long nodeId,
-	String onionHost)
-{
+public record Hello(int protocolVersion, String chainIdentifier, Bytes genesisHash, long bestHeight,
+	Bytes bestHash, BigInteger work, int listenPort, long nodeId, String onionHost) {
 
 	/** The bytes every HELLO starts with */
 	public static final String MAGIC = "LETHENON";
@@ -85,8 +83,7 @@ public record Hello(int protocolVersion, String chainIdentifier, Bytes genesisHa
 	 *             for a listening port outside 0 to 65535, or an announced onion host that does not
 	 *             end in .onion
 	 */
-	public Hello
-	{
+	public Hello {
 		if (listenPort < 0 || listenPort > 65_535)
 		{
 			throw new IllegalArgumentException(
@@ -132,8 +129,8 @@ public record Hello(int protocolVersion, String chainIdentifier, Bytes genesisHa
 	}
 
 	/**
-	 * The HELLO of a caller that does not listen and has no node identity: a command handing over
-	 * a transfer, a node taking its genesis block, a test
+	 * The HELLO of a caller that does not listen and has no node identity: a command handing over a
+	 * transfer, a node taking its genesis block, a test
 	 *
 	 * @param protocolVersion
 	 *            the protocol the sender speaks
@@ -168,8 +165,8 @@ public record Hello(int protocolVersion, String chainIdentifier, Bytes genesisHa
 
 	/**
 	 * The HELLO a node sends: its chain, the port it listens on and its identity, so that a peer
-	 * can pass its address on and a node can tell a connection to itself (Monero's
-	 * {@code my_port} and {@code peer_id}, {@code src/p2p/p2p_protocol_defs.h:152-155})
+	 * can pass its address on and a node can tell a connection to itself (Monero's {@code my_port}
+	 * and {@code peer_id}, {@code src/p2p/p2p_protocol_defs.h:152-155})
 	 *
 	 * @param chain
 	 *            the chain, genesis first, not empty
@@ -236,7 +233,8 @@ public record Hello(int protocolVersion, String chainIdentifier, Bytes genesisHa
 		long nodeId = Wire.readLong(in);
 		// a version-2 HELLO ends here; it is decoded so that the handshake can refuse it by its
 		// version rather than as bytes that do not decode
-		String onion = in.hasRemaining() ? Wire.readText(in, ONION_HOST_LIMIT, "the onion address")
+		String onion = in.hasRemaining()
+			? Wire.readText(in, ONION_HOST_LIMIT, "the onion address")
 			: "";
 		Wire.requireEnd(in, "a HELLO");
 		try

@@ -44,8 +44,8 @@ final class TestChains
 	/**
 	 * Replays a chain the way a test of a rule means it, against this node's clock: a main chain
 	 * verifies only from its anchor (#161), so a main chain a test builds is replayed with its own
-	 * genesis block filed as the anchor, the way the start day files the real one (ADR 0005); a test
-	 * chain, which never gets an anchor, under {@link ConsensusRules#LETHENON} as it is
+	 * genesis block filed as the anchor, the way the start day files the real one (ADR 0005); a
+	 * test chain, which never gets an anchor, under {@link ConsensusRules#LETHENON} as it is
 	 *
 	 * @param chain
 	 *            the blocks, genesis first
@@ -133,14 +133,14 @@ final class TestChains
 	static List<BlockBody> funding(final String chainIdentifier, final Bytes holder,
 		final long time)
 	{
-		BlockBody genesis = Blocks
-			.mine(new BlockBody(chainIdentifier, 0L, Bytes.of(new byte[32]), Genesis.NOBODY,
+		BlockBody genesis = Blocks.mine(
+			new BlockBody(chainIdentifier, 0L, Bytes.of(new byte[32]), Genesis.NOBODY,
 				new ArrayList<>(), time, DifficultyRule.MINIMUM, "in the beginning was the pun"),
-				1_000_000L)
-			.orElseThrow();
+			1_000_000L).orElseThrow();
 		BlockBody first = Blocks
-			.mine(new BlockBody(chainIdentifier, 1L, Blocks.hashOf(genesis), holder,
-				new ArrayList<>(), time + 60_000L, DifficultyRule.MINIMUM, "the first reward"),
+			.mine(
+				new BlockBody(chainIdentifier, 1L, Blocks.hashOf(genesis), holder,
+					new ArrayList<>(), time + 60_000L, DifficultyRule.MINIMUM, "the first reward"),
 				1_000_000L)
 			.orElseThrow();
 		return List.of(genesis, first);
@@ -148,8 +148,8 @@ final class TestChains
 
 	/**
 	 * A chain made longer by empty blocks at the lowest difficulty, each paying {@link #MINER}: a
-	 * chain to store rather than to replay, cheap to mine by the hundred, and a fork when it extends
-	 * a prefix of another chain with other words
+	 * chain to store rather than to replay, cheap to mine by the hundred, and a fork when it
+	 * extends a prefix of another chain with other words
 	 *
 	 * @param chain
 	 *            the chain to extend, genesis first, not empty
@@ -166,11 +166,12 @@ final class TestChains
 		for (int added = 0; added < blocks; added++)
 		{
 			BlockBody previous = longer.getLast();
-			longer.add(Blocks
-				.mine(new BlockBody(previous.chainIdentifier(), previous.height() + 1L,
-					Blocks.hashOf(previous), MINER, List.of(), previous.timestamp() + 60_000L,
-					DifficultyRule.MINIMUM, puns + " " + longer.size()), 1_000_000L)
-				.orElseThrow());
+			longer
+				.add(Blocks
+					.mine(new BlockBody(previous.chainIdentifier(), previous.height() + 1L,
+						Blocks.hashOf(previous), MINER, List.of(), previous.timestamp() + 60_000L,
+						DifficultyRule.MINIMUM, puns + " " + longer.size()), 1_000_000L)
+					.orElseThrow());
 		}
 		return longer;
 	}
@@ -192,12 +193,11 @@ final class TestChains
 		for (SignedTransaction transfer : transfers)
 		{
 			BlockBody previous = chain.getLast();
-			chain.add(Blocks
-				.mine(new BlockBody(Chain.TEST_IDENTIFIER, previous.height() + 1L,
+			chain.add(Blocks.mine(
+				new BlockBody(Chain.TEST_IDENTIFIER, previous.height() + 1L,
 					Blocks.hashOf(previous), MINER, List.of(transfer),
 					1_759_000_000_000L + 60_000L * chain.size(), 8, "block " + chain.size()),
-					1_000_000L)
-				.orElseThrow());
+				1_000_000L).orElseThrow());
 		}
 		return chain;
 	}

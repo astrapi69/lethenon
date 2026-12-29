@@ -52,20 +52,19 @@ import org.sqlite.util.LibraryLoaderUtil;
  * {@code $XDG_CACHE_HOME/lethenon/native/<version>/<os>/}, or {@code ~/.cache/...} without
  * {@code XDG_CACHE_HOME}, and sqlite-jdbc is told through {@code org.sqlite.lib.path} and
  * {@code org.sqlite.lib.name} to load it from there, so it extracts nothing. A file already there
- * with the same bytes is kept as it is; a new one is written under a temporary name and moved
- * into place, so two processes starting at once do not race.
+ * with the same bytes is kept as it is; a new one is written under a temporary name and moved into
+ * place, so two processes starting at once do not race.
  * <p>
  * The two properties are set only while sqlite-jdbc loads the library, and taken back then. Every
- * sqlite-jdbc in the JVM reads them, and the JDK loads a native library into one class loader
- * only: a sqlite-jdbc in another class loader would fail on the file, log that as an error and
- * extract a copy of its own all the same. So only the first lethenon of a JVM points its
- * sqlite-jdbc at the cache, and it claims that in one step ({@code lethenon.sqlite.lib.claimed}).
- * A lethenon in another class loader, a plugin loaded again or one starting at the same moment,
- * waits until the first is done ({@code lethenon.sqlite.lib.prepared}) and leaves its sqlite-jdbc
- * to extract a copy as before. The claim stays for the life of the JVM, so a lethenon loaded after
- * the first one's class loader is gone extracts a copy of its own as well. A sqlite-jdbc that is
- * not lethenon's and loads its library in the milliseconds the properties are set still reads
- * them.
+ * sqlite-jdbc in the JVM reads them, and the JDK loads a native library into one class loader only:
+ * a sqlite-jdbc in another class loader would fail on the file, log that as an error and extract a
+ * copy of its own all the same. So only the first lethenon of a JVM points its sqlite-jdbc at the
+ * cache, and it claims that in one step ({@code lethenon.sqlite.lib.claimed}). A lethenon in
+ * another class loader, a plugin loaded again or one starting at the same moment, waits until the
+ * first is done ({@code lethenon.sqlite.lib.prepared}) and leaves its sqlite-jdbc to extract a copy
+ * as before. The claim stays for the life of the JVM, so a lethenon loaded after the first one's
+ * class loader is gone extracts a copy of its own as well. A sqlite-jdbc that is not lethenon's and
+ * loads its library in the milliseconds the properties are set still reads them.
  * <p>
  * A host that set {@code org.sqlite.lib.path} itself keeps its choice, and a name it set in
  * {@code org.sqlite.lib.name} is put back after the load. Where the directory cannot be written,
@@ -117,18 +116,19 @@ final class SqliteNativeLibrary
 			return;
 		}
 		prepared = true;
-		if (System.getProperty(PATH_PROPERTY) != null && System.getProperty(CLAIMED_PROPERTY) == null)
+		if (System.getProperty(PATH_PROPERTY) != null
+			&& System.getProperty(CLAIMED_PROPERTY) == null)
 		{
 			return;
 		}
 		String resourceFolder = LibraryLoaderUtil.getNativeLibResourcePath();
 		String name = LibraryLoaderUtil.getNativeLibName();
-		Path directory = cacheHome().resolve("lethenon").resolve("native")
-			.resolve(SQLiteJDBCLoader.getVersion())
+		Path directory = cacheHome(System.getenv("XDG_CACHE_HOME"), System.getProperty("user.home"))
+			.resolve("lethenon").resolve("native").resolve(SQLiteJDBCLoader.getVersion())
 			.resolve(resourceFolder.replaceFirst("^/org/sqlite/native/", ""));
 		if (System.getProperties().putIfAbsent(CLAIMED_PROPERTY, directory.toString()) != null)
 		{
-			awaitTheClaimant();
+			awaitTheClaimant(PREPARED_PROPERTY, CLAIMANT_WAIT);
 			return;
 		}
 		try
@@ -202,13 +202,19 @@ final class SqliteNativeLibrary
 	/**
 	 * Waits, {@link #CLAIMANT_WAIT} at most, until the lethenon that claimed the library is done,
 	 * so that this one's sqlite-jdbc does not read the two properties while they point at a file
-	 * that is loaded in another class loader; past that it goes on, at the cost of one logged error.
-	 * An interrupted thread does not wait: it goes on at once and keeps its interrupt
+	 * that is loaded in another class loader; past that it goes on, at the cost of one logged
+	 * error. An interrupted thread does not wait: it goes on at once and keeps its interrupt
+	 *
+	 * @param doneProperty
+	 *            the system property whose presence says the claimant is done:
+	 *            {@link #PREPARED_PROPERTY}, or one of a test's own
+	 * @param wait
+	 *            the longest it waits
 	 */
-	private static void awaitTheClaimant()
+	static void awaitTheClaimant(final String doneProperty, final Duration wait)
 	{
-		long giveUp = System.nanoTime() + CLAIMANT_WAIT.toNanos();
-		while (System.getProperty(PREPARED_PROPERTY) == null && System.nanoTime() - giveUp < 0
+		long giveUp = System.nanoTime() + wait.toNanos();
+		while (System.getProperty(doneProperty) == null && System.nanoTime() - giveUp < 0
 			&& !Thread.currentThread().isInterrupted())
 		{
 			LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
@@ -218,18 +224,35 @@ final class SqliteNativeLibrary
 	/**
 	 * The user's cache directory: {@code XDG_CACHE_HOME} when it names an absolute path, else
 	 * {@code .cache} in the home directory
+	 *
+	 * @param xdgCacheHome
+	 *            the environment's {@code XDG_CACHE_HOME}, null when it is not set
+	 * @param userHome
+	 *            the home directory, {@code user.home}
+	 * @return the cache directory
 	 */
-	static Path cacheHome()
+	static Path cacheHome(final String xdgCacheHome, final String userHome)
 	{
-		String xdg = System.getenv("XDG_CACHE_HOME");
-		if (xdg != null && !xdg.isBlank() && Path.of(xdg).isAbsolute())
+		if (xdgCacheHome != null && !xdgCacheHome.isBlank() && Path.of(xdgCacheHome).isAbsolute())
 		{
-			return Path.of(xdg);
+			return Path.of(xdgCacheHome);
 		}
-		return Path.of(System.getProperty("user.home"), ".cache");
+		return Path.of(userHome, ".cache");
 	}
 
-	private static void placed(final byte[] bytes, final Path target) throws IOException
+	/**
+	 * Puts the bytes at the target, unless a file there holds them already, which is then kept as
+	 * it is: written under a temporary name in the target's directory and moved into place, so that
+	 * a reader of the target finds the old file or the new one, never a part of it
+	 *
+	 * @param bytes
+	 *            the library
+	 * @param target
+	 *            where it belongs; its directory is created when it is missing
+	 * @throws IOException
+	 *             if the directory cannot be created or the file cannot be written or moved
+	 */
+	static void placed(final byte[] bytes, final Path target) throws IOException
 	{
 		if (Files.isRegularFile(target) && Files.size(target) == bytes.length
 			&& Arrays.equals(Files.readAllBytes(target), bytes))

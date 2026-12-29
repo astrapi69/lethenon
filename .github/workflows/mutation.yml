@@ -1,0 +1,196 @@
+# Mutation testing with PIT, in parts, and its floor (#327).
+#
+# Not in the build of a push: one PIT run over every class did not finish in 150 minutes, and the
+# transport package alone took more than four hours in one job. So the classes are cut into the
+# parts gradle/mutation-parts.json names, which run side by side (the longest took 1 h 41 min when
+# it was measured), and the last job adds their reports up and holds the sum to the floor that file
+# names. What the parts need from Maven Central is fetched once, by the job "dependencies of PIT",
+# and read from the Gradle cache by every part. Every part runs every test of the project once
+# before it mutates anything. The last job also
+# lists every mutation that was not detected, by part, class and line, in its log and its summary:
+# each is a test to write or a reason to give in docs/COVERAGE_EXCEPTIONS.md (#327).
+#
+# When it runs: every Monday, by hand, and on a pull request that changes the setup itself (this
+# file, the PIT settings, the parts or the script that adds them up), so that such a change shows
+# the floor on its own head. A pull request that changes sources or tests does not start it.
+#
+# The last job also writes the reports of the parts as one mutations.xml, and the mutation ratchet
+# (astrapi69/mutation-ratchet) holds that file to mutation-baseline.txt: every mutant that file lists
+# as detected has to stay detected (strictness lenient: a mutant that is gone or new fails nothing,
+# it is only said). The accepted state is a pull request's diff of the file. To write it, or to
+# accept a new one, start this workflow by hand with ratchet-mode update and take the file from the
+# artifact mutation-baseline of that run; so does a run whose check found a difference.
+#
+# A red run on develop is fixed before anything else: a part that is red, a part without a report,
+# a score below the floor and a mutant that is no longer detected all turn the job "floor" red.
+name: Mutation testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      ratchet-mode:
+        description: 'check compares the detected mutants with mutation-baseline.txt; update writes the file, to the artifact mutation-baseline'
+        type: choice
+        options: [ check, update ]
+        default: check
+  schedule:
+    - cron: '41 2 * * 1'
+  pull_request:
+    branches: [ develop ]
+    paths:
+      - '.github/workflows/mutation.yml'
+      - 'gradle/mutation-testing.gradle'
+      - 'gradle/mutation-parts.json'
+      - 'scripts/pit_floor.py'
+      - 'scripts/pit_floor_test.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  parts:
+    name: parts
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The tests of the script that adds the parts up
+        run: python3 -I scripts/pit_floor_test.py
+      - name: Every class is named by exactly one part
+        run: python3 -I scripts/pit_floor.py parts gradle/mutation-parts.json src/main/java
+      - name: The parts as the matrix of the next job
+        id: matrix
+        run: echo "matrix=$(python3 -I scripts/pit_floor.py matrix gradle/mutation-parts.json)" >> "$GITHUB_OUTPUT"
+
+  # Fetches what every part needs once and writes it to the Gradle cache, under the job name "pit"
+  # (GRADLE_BUILD_ACTION_CACHE_KEY_JOB, read by setup-gradle v5.0.2 in sources/src/caching/cache-key.ts).
+  # A part then finds this entry by its job name. Before, a part took the newest entry of any job,
+  # which was the build's, without PIT in it, and the parts fetched PIT from Maven Central all at
+  # once: the first attempt of run 48722754768 lost the part cli to "Received status code 429 from
+  # server: Too Many Requests" for pitest-command-line and pitest-junit5-plugin.
+  pit-dependencies:
+    name: dependencies of PIT
+    runs-on: ubuntu-latest
+    env:
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: pit
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        # v5.0.2, not v6: from v6 the action bundles a caching component under separate terms of use.
+        # It writes on every branch here, not only on develop: a run on a branch reads what it wrote.
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-read-only: false
+      - name: What the task pitest reads, without running PIT
+        run: ./gradlew pitestDependencies
+
+  pit:
+    name: pit (${{ matrix.part.name }})
+    needs: [ parts, pit-dependencies ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: pit
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.matrix) }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - name: Set up Gradle
+        # v5.0.2, not v6: from v6 the action bundles a caching component under separate terms of use
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-read-only: true
+      - name: PIT over the classes of this part
+        env:
+          PIT_TARGETS: ${{ matrix.part.targets }}
+          PIT_MUTATORS: ${{ matrix.part.mutators }}
+        run: |
+          pit() { ./gradlew pitest "-PpitTargets=$PIT_TARGETS" "-PpitMutators=$PIT_MUTATORS" > pitest.log 2>&1; }
+          if ! pit; then
+            if ! grep -q "did not pass without mutation" pitest.log; then
+              tail -150 pitest.log
+              exit 1
+            fi
+            # One more try, and only for this reason: PIT needs every test green before it mutates
+            # anything, and a test that fails now and then (#336) turned one part in twenty red in
+            # that first run. The second try is said in the summary of the job "floor".
+            sed -nE 's/.*testClass=([^,]+), name=.*\[(method|test-template):([^]]+)\].*did not pass without mutation\.$/\1.\3/p' pitest.log \
+              | tr -d ' ' | sort -u > second-try.txt
+            [ -s second-try.txt ] || echo "a-test-PIT-did-not-name" > second-try.txt
+            echo "::warning::the run before any mutation was red in $(tr '\n' ' ' < second-try.txt)- second try"
+            cp pitest.log pitest-first-try.log
+            pit || { tail -150 pitest.log; exit 1; }
+            cp second-try.txt pitest-first-try.log build/reports/pitest/
+          fi
+      - name: What PIT printed
+        if: always()
+        run: |
+          [ -f pitest.log ] || { echo "no pitest.log"; exit 0; }
+          grep -E ">> |Calculated coverage|BUILD " pitest.log | grep -v "Minion exited abnormally" | tail -25 || true
+          echo "minions that timed out: $(grep -c 'Minion exited abnormally due to TIMED_OUT' pitest.log || true)"
+      - name: Keep the report of this part
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pit-${{ matrix.part.name }}
+          path: build/reports/pitest
+          if-no-files-found: ignore
+          retention-days: 14
+
+  floor:
+    name: floor
+    needs: [ parts, pit ]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The reports of the parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pit-*
+          path: reports
+      - name: The sum of the parts against the floor
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p reports
+          code=0
+          python3 -I scripts/pit_floor.py floor gradle/mutation-parts.json reports merged/mutations.xml > floor.txt || code=$?
+          cat floor.txt
+          { echo '```'; cat floor.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      # Only when the parts were added up without a problem: the file is then complete. A run of the
+      # schedule or of a pull request has no input, so it checks.
+      - name: The mutation ratchet on the merged report
+        if: ${{ !cancelled() && hashFiles('merged/mutations.xml') != '' }}
+        uses: astrapi69/mutation-ratchet@73b13e8e7999ef593ebf4256f7496010f63b0521 # v1.3.0
+        with:
+          report: merged/mutations.xml
+          baseline: mutation-baseline.txt
+          mode: ${{ inputs.ratchet-mode || 'check' }}
+          strictness: lenient
+          artifact-name: mutation-baseline

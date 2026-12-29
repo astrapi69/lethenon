@@ -49,9 +49,8 @@ package io.github.astrapi69.lethenon;
  *            the text that is signed with the transfer - the protest is inside the chain, not
  *            beside it
  */
-public record TransactionBody(String chainIdentifier, long nonce, Bytes sender, Destination recipient,
-	Amount amount, Amount fee, String memo)
-{
+public record TransactionBody(String chainIdentifier, long nonce, Bytes sender,
+	Destination recipient, Amount amount, Amount fee, String memo) {
 
 	/**
 	 * How long a memo may be. A block carries many transactions, and a memo nobody bounded is a
@@ -76,16 +75,15 @@ public record TransactionBody(String chainIdentifier, long nonce, Bytes sender, 
 	 * @throws IllegalArgumentException
 	 *             for a negative nonce or a memo longer than {@value #MEMO_LIMIT} characters
 	 */
-	public TransactionBody
-	{
+	public TransactionBody {
 		if (nonce < 0L)
 		{
 			throw new IllegalArgumentException("a nonce counts upwards from zero, unlike " + nonce);
 		}
 		if (memo.length() > MEMO_LIMIT)
 		{
-			throw new IllegalArgumentException(
-				"a memo is at most " + MEMO_LIMIT + " characters, and this one is " + memo.length());
+			throw new IllegalArgumentException("a memo is at most " + MEMO_LIMIT
+				+ " characters, and this one is " + memo.length());
 		}
 	}
 }

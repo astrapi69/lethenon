@@ -34,9 +34,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A wait that runs out says what the time was spent on (#212): on the maintainer's machine a wait of
- * ten seconds failed after 56 minutes, and nothing the run kept could tell a hang from a machine that
- * slept.
+ * A wait that runs out says what the time was spent on (#212): on the maintainer's machine a wait
+ * of ten seconds failed after 56 minutes, and nothing the run kept could tell a hang from a machine
+ * that slept.
  */
 class NetworksTest
 {

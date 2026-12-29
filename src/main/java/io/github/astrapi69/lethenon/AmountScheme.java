@@ -27,10 +27,10 @@ package io.github.astrapi69.lethenon;
 /**
  * How a transfer carries its amount.
  * <p>
- * Version 1 of the transaction encoding carries the amount and the fee as numbers in the clear,
- * and names no amount scheme on the wire: {@link #PLAIN} is implied by that version. A scheme that
- * hides the amount needs a transaction version that names it, which is a format decision of its
- * own (phase C).
+ * Version 1 of the transaction encoding carries the amount and the fee as numbers in the clear, and
+ * names no amount scheme on the wire: {@link #PLAIN} is implied by that version. A scheme that
+ * hides the amount needs a transaction version that names it, which is a format decision of its own
+ * (phase C).
  */
 public enum AmountScheme implements Scheme
 {

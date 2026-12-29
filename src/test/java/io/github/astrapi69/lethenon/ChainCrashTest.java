@@ -48,8 +48,8 @@ import org.junit.jupiter.api.io.TempDir;
  * verifies and holds the change whole or not at all - the blocks and the transfers waiting beside
  * them together.
  * <p>
- * A kill takes the process, not the operating system: what was written reached the system's
- * buffers and survives, so this test cannot see whether anything is synced to the disk. That is
+ * A kill takes the process, not the operating system: what was written reached the system's buffers
+ * and survives, so this test cannot see whether anything is synced to the disk. That is
  * {@link PowerCutTest}'s job.
  */
 class ChainCrashTest
@@ -256,8 +256,8 @@ class ChainCrashTest
 			outputCutShort += killed.outputCutShort() ? 1 : 0;
 			if (problem != null)
 			{
-				broken.add(unit.substring(0, unit.length() - 1) + " " + runs + " (begun " + killed.lastBegun() + ", done "
-					+ killed.lastDone() + "): " + problem);
+				broken.add(unit.substring(0, unit.length() - 1) + " " + runs + " (begun "
+					+ killed.lastBegun() + ", done " + killed.lastDone() + "): " + problem);
 			}
 		}
 
@@ -270,8 +270,8 @@ class ChainCrashTest
 			assertEquals(0, outputCutShort, "a run whose output was cut short cannot tell a whole "
 				+ "chain from a broken one (#240): " + summary);
 			assertEquals(List.of(), broken, summary);
-			assertTrue(insideAWrite * 2 >= runs, "a test that rarely kills inside a write proves "
-				+ "little: " + summary);
+			assertTrue(insideAWrite * 2 >= runs,
+				"a test that rarely kills inside a write proves " + "little: " + summary);
 		}
 	}
 }

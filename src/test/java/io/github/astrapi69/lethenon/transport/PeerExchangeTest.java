@@ -24,10 +24,12 @@
  */
 package io.github.astrapi69.lethenon.transport;
 
+import static io.github.astrapi69.lethenon.transport.Networks.announcedAtTheHub;
 import static io.github.astrapi69.lethenon.transport.Networks.await;
 import static io.github.astrapi69.lethenon.transport.Networks.connectedInTurn;
 import static io.github.astrapi69.lethenon.transport.Networks.testGenesis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,10 +38,12 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -59,12 +63,14 @@ import io.github.astrapi69.lethenon.TransactionBody;
 import io.github.astrapi69.lethenon.Wallet;
 
 /**
- * Peer exchange after Monero's handshake (ADR 0003): a node passes on the addresses of nodes it
- * has itself been connected to, learns addresses from its peers, and connects to them while it
- * has room
+ * Peer exchange after Monero's handshake (ADR 0003): a node passes on the addresses of nodes it has
+ * itself been connected to, learns addresses from its peers, and connects to them while it has room
  */
 class PeerExchangeTest
 {
+
+	/** How long a test watches for a dial that must not come: well inside the handshake time */
+	private static final long QUIET_MILLIS = 700L;
 
 	private final Wallet holder = Wallet.create();
 
@@ -117,19 +123,89 @@ class PeerExchangeTest
 		}
 	}
 
+	/**
+	 * A peer can pass a node its own address: the hub here has confirmed it, from a connection that
+	 * announced the newcomer's port, and from the newcomer's own HELLO. The dial ends at the
+	 * newcomer's own listener and is recognised by the node identity at both ends. Discovery then
+	 * forgets the address for good (#205), rather than keeping it as one that failed and waits to
+	 * be tried again
+	 */
+	@Test
+	@DisplayName("a learnt address that turns out to be this node is forgotten, not kept to wait")
+	void aLearntAddressThatIsThisNode_isForgotten() throws IOException
+	{
+		try (Node hub = Node.on(genesis).discoverPeers(false).keepingLocalAddresses();
+			Node newcomer = Node.on(genesis).keepingLocalAddresses())
+		{
+			int hubPort = hub.listen(0);
+			PeerAddress itself = new PeerAddress("127.0.0.1", newcomer.listen(0));
+			try (Socket announcing = announcedAtTheHub(genesis, hubPort, itself.port()))
+			{
+				await("the address confirmed at the hub", () -> hub.peers().size() == 1);
+
+				newcomer.connect("127.0.0.1", hubPort);
+
+				await(
+					() -> "the dial of its own address recognised at both ends, and ended; "
+						+ newcomer.refusals(),
+					() -> newcomer.refusals().stream()
+						.filter(reason -> reason.endsWith(" is this node itself")).count() == 2
+						&& !newcomer.handshakingAddresses().contains(itself));
+				assertFalse(newcomer.heardOf().contains(itself),
+					() -> "heard of " + newcomer.heardOf());
+				assertFalse(newcomer.waitingAddresses().contains(itself),
+					() -> "waiting " + newcomer.waitingAddresses());
+			}
+		}
+	}
+
+	/**
+	 * A node told to stay with its peers still learns the addresses a peer passes on, and dials
+	 * none of them. The learnt address here listens and never accepts, so a dial of it would stay
+	 * in its handshake for {@link Node#HANDSHAKE_MILLIS}, longer than the test looks
+	 */
+	@Test
+	@DisplayName("a node told to stay with its peers learns an address and does not dial it")
+	void aNodeThatStaysWithItsPeers_learnsAnAddress_andDoesNotDialIt() throws Exception
+	{
+		try (Node hub = Node.on(genesis).discoverPeers(false).keepingLocalAddresses();
+			Node staying = Node.on(genesis).discoverPeers(false).keepingLocalAddresses();
+			ServerSocket listening = new ServerSocket(0, 50, InetAddress.getLoopbackAddress()))
+		{
+			int hubPort = hub.listen(0);
+			PeerAddress learnt = new PeerAddress("127.0.0.1", listening.getLocalPort());
+			try (Socket announcing = announcedAtTheHub(genesis, hubPort, learnt.port()))
+			{
+				await("the address confirmed at the hub", () -> hub.peers().size() == 1);
+
+				staying.connect("127.0.0.1", hubPort);
+
+				await(() -> "the address learnt; heard of " + staying.heardOf(),
+					() -> staying.heardOf().contains(learnt));
+				Thread.sleep(QUIET_MILLIS);
+				assertEquals(1, staying.outgoingConnections(),
+					() -> "outgoing connections, the hub's alone; in a handshake with "
+						+ staying.handshakingAddresses());
+				assertEquals(Set.of(), staying.handshakingAddresses());
+			}
+		}
+	}
+
 	@Test
 	@DisplayName("a command that handed over a transfer is never passed on as a peer")
 	void aCommandThatHandedOverATransfer_isNeverPassedOn() throws IOException
 	{
-		try (Node node = Node.on(genesis).keepingLocalAddresses(); Node listening = Node.on(genesis))
+		try (Node node = Node.on(genesis).keepingLocalAddresses();
+			Node listening = Node.on(genesis))
 		{
 			int port = node.listen(0);
 			int listeningPort = listening.listen(0);
 			listening.connect("127.0.0.1", port);
-			Handover.send(new PeerAddress("127.0.0.1", port), genesis, holder.sign(
-				new TransactionBody(Chain.TEST_IDENTIFIER, 0L, holder.spendKey(
-					SignatureSuite.ED25519), Destination.direct(Bytes.of(new byte[] { 7 })),
-					Amount.ofLeth(1L), Amount.ZERO, ""), SignatureSuite.ED25519));
+			Handover.send(new PeerAddress("127.0.0.1", port), genesis,
+				holder.sign(new TransactionBody(Chain.TEST_IDENTIFIER, 0L,
+					holder.spendKey(SignatureSuite.ED25519),
+					Destination.direct(Bytes.of(new byte[] { 7 })), Amount.ofLeth(1L), Amount.ZERO,
+					""), SignatureSuite.ED25519));
 			await("the transfer", () -> node.pending().size() == 1);
 
 			List<PeerAddress> passedOn = askForPeers(port);
@@ -146,7 +222,7 @@ class PeerExchangeTest
 
 	/**
 	 * Whether a node that has only the hub has learnt the hub's addresses: from then on it holds
-	 * another peer, still hears of an address, or has forgotten one with its refusal recorded.
+	 * another peer, still hears of an address, or has a failed one with its refusal recorded.
 	 * Before the PEERS answer it has none of these, and would look settled
 	 */
 	private static boolean hasLearnt(final Node node)
@@ -156,19 +232,28 @@ class PeerExchangeTest
 
 	/**
 	 * Whether a node has stopped dialling: twelve peers, or no address left to dial and no
-	 * handshake open. A learnt address whose dial fails is forgotten (ADR 0003), so a node can end
-	 * below twelve with nothing heard of, under load as well as with an address that refuses (#278)
+	 * handshake open. A learnt address whose dial fails waits (ADR 0003, #296), so a node can end
+	 * below twelve with only waiting addresses heard of, under load as well as with an address that
+	 * refuses (#278)
 	 */
 	private static boolean hasSettled(final Node node)
 	{
 		return node.peers().size() == Node.MAXIMUM_OUTGOING
-			|| node.heardOf().isEmpty() && node.outgoingConnections() == node.peers().size();
+			|| dialable(node).isEmpty() && node.outgoingConnections() == node.peers().size();
+	}
+
+	/** The addresses a node has heard of and could dial now: those that do not wait (#296) */
+	private static List<PeerAddress> dialable(final Node node)
+	{
+		List<PeerAddress> waiting = node.waitingAddresses();
+		return node.heardOf().stream().filter(address -> !waiting.contains(address)).toList();
 	}
 
 	private static String stateOf(final Node node)
 	{
-		return node.peers().size() + " peers, " + node.outgoingConnections() + " outgoing, heard of "
-			+ node.heardOf() + ", refusals " + node.refusals();
+		return node.peers().size() + " peers, " + node.outgoingConnections()
+			+ " outgoing, heard of " + node.heardOf() + ", waiting " + node.waitingAddresses()
+			+ ", refusals " + node.refusals();
 	}
 
 	static Stream<Arguments> learntAddressesThatRefuse()
@@ -205,12 +290,17 @@ class PeerExchangeTest
 			assertTrue(newcomer.outgoingConnections() <= Node.MAXIMUM_OUTGOING,
 				() -> "more than twelve outgoing; " + stateOf(newcomer));
 			assertTrue(
-				newcomer.heardOf().isEmpty()
-					|| newcomer.peers().size() == Node.MAXIMUM_OUTGOING,
-				() -> "below twelve while an address is still heard of; " + stateOf(newcomer));
+				dialable(newcomer).isEmpty() || newcomer.peers().size() == Node.MAXIMUM_OUTGOING,
+				() -> "below twelve while an address could still be dialled; " + stateOf(newcomer));
 			assertTrue(!newcomer.refusals().isEmpty() || newcomer.heardOf().size() == NOT_DIALLED,
 				() -> "with no dial failed, the addresses beyond the twelve are not all heard of; "
 					+ stateOf(newcomer));
+			// discovery counts the outgoing connections before it takes an address, so it never
+			// dials one this node has no room for: no refusal for the node's own limit
+			assertTrue(
+				newcomer.refusals().stream()
+					.noneMatch(refusal -> refusal.contains("learnt from a peer, was not dialled")),
+				() -> "an address taken while the node was full; " + stateOf(newcomer));
 		}
 		finally
 		{
@@ -225,8 +315,9 @@ class PeerExchangeTest
 		try (Node node = Node.on(genesis); Socket socket = handshake(node.listen(0)))
 		{
 			DataInputStream in = new DataInputStream(socket.getInputStream());
-			Frames.write(new DataOutputStream(socket.getOutputStream()), new Frame(
-				MessageType.PEERS, new PeerList(List.of(new PeerAddress("127.0.0.1", 1))).encode()));
+			Frames.write(new DataOutputStream(socket.getOutputStream()),
+				new Frame(MessageType.PEERS,
+					new PeerList(List.of(new PeerAddress("127.0.0.1", 1))).encode()));
 
 			assertThrows(EOFException.class, () -> Frames.read(in, Frames.MAXIMUM_FRAME));
 			await("the reason", () -> node.refusals().stream()
@@ -302,9 +393,10 @@ class PeerExchangeTest
 					new Frame(MessageType.HELLO, Hello.of(genesis, 18480, 42L).encode()));
 				readUntil(in, MessageType.GET_PEERS);
 
-				Frames.write(out, new Frame(MessageType.PEERS,
-					new PeerList(List.of(new PeerAddress("127.0.0.1", 18481),
-						new PeerAddress("10.0.0.1", 18482), reachable)).encode()));
+				Frames.write(out,
+					new Frame(MessageType.PEERS,
+						new PeerList(List.of(new PeerAddress("127.0.0.1", 18481),
+							new PeerAddress("10.0.0.1", 18482), reachable)).encode()));
 
 				await("the reachable address", () -> node.heardOf().contains(reachable));
 				assertEquals(List.of(reachable), node.heardOf());

@@ -53,8 +53,7 @@ class UntrustedBytesTest
 
 	static Stream<Arguments> bytesThatLie()
 	{
-		return Stream.of(
-			Arguments.of("a negative length prefix", prefixed(-1, 8)),
+		return Stream.of(Arguments.of("a negative length prefix", prefixed(-1, 8)),
 			Arguments.of("a length prefix larger than the bytes left", prefixed(1_000_000, 8)),
 			Arguments.of("a length prefix of the largest int", prefixed(Integer.MAX_VALUE, 8)),
 			Arguments.of("bytes that end in the middle",
@@ -74,8 +73,8 @@ class UntrustedBytesTest
 
 	static Stream<Arguments> everyReaderAndEveryLie()
 	{
-		return readers().flatMap(reader -> bytesThatLie().map(lie -> Arguments.of(reader.get()[0],
-			reader.get()[1], lie.get()[0], lie.get()[1])));
+		return readers().flatMap(reader -> bytesThatLie().map(
+			lie -> Arguments.of(reader.get()[0], reader.get()[1], lie.get()[0], lie.get()[1])));
 	}
 
 	@ParameterizedTest(name = "{0} from {2} is refused")

@@ -33,12 +33,14 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -82,12 +84,26 @@ class ConsensusRulesTest
 		assertTrue(ConsensusRules.LETHENON.admits(chain, scheme, height));
 	}
 
+	@ParameterizedTest(name = "a line from height 10 until 20 admits height {0}: {1}")
+	@CsvSource({ "0, false", "9, false", "10, true", "19, true", "20, false",
+			"9223372036854775807, false" })
+	@DisplayName("a chain admits a scheme only inside the range its line names, not before and not from its end on (#327)")
+	void aLineWithARange_admitsOnlyInsideIt(final long height, final boolean admitted)
+	{
+		ConsensusRules tenUntilTwenty = new ConsensusRules(List.of(
+			SchemeActivation.between(Chain.TEST_IDENTIFIER, AddressScheme.STEALTH_V1, 10L, 20L)));
+
+		assertEquals(admitted,
+			tenUntilTwenty.admits(Chain.TEST_IDENTIFIER, AddressScheme.STEALTH_V1, height));
+	}
+
 	@ParameterizedTest(name = "{0} never admits stealth-v1")
 	@MethodSource("bothChains")
 	void theTable_neverAdmitsTheFirstStealthScheme(final String chain)
 	{
 		assertFalse(ConsensusRules.LETHENON.admits(chain, AddressScheme.STEALTH_V1, 0L));
-		assertFalse(ConsensusRules.LETHENON.admits(chain, AddressScheme.STEALTH_V1, Long.MAX_VALUE));
+		assertFalse(
+			ConsensusRules.LETHENON.admits(chain, AddressScheme.STEALTH_V1, Long.MAX_VALUE));
 	}
 
 	static Stream<String> bothChains()
@@ -114,6 +130,23 @@ class ConsensusRulesTest
 	}
 
 	@Test
+	@DisplayName("all schemes are every scheme of every building block, each once, and every building block has one")
+	void all_isEverySchemeOfEveryBuildingBlock_once()
+	{
+		List<Scheme> known = new ArrayList<>();
+		known.addAll(List.of(SignatureSuite.values()));
+		known.addAll(List.of(AddressScheme.values()));
+		known.addAll(List.of(AmountScheme.values()));
+
+		List<Scheme> all = Scheme.all();
+
+		assertEquals(Set.copyOf(known), Set.copyOf(all));
+		assertEquals(known.size(), all.size(), "each once");
+		assertEquals(Set.of(BuildingBlock.values()),
+			all.stream().map(Scheme::block).collect(Collectors.toSet()));
+	}
+
+	@Test
 	@DisplayName("no two schemes of one building block share an identifier")
 	void identifiers_areUniqueWithinABuildingBlock()
 	{
@@ -129,8 +162,8 @@ class ConsensusRulesTest
 	@DisplayName("a version 1 transfer carries its amount in the clear")
 	void aVersionOneTransfer_hasThePlainAmountScheme()
 	{
-		SignedTransaction transfer = holder.sign(new TransactionBody(Chain.IDENTIFIER, 0L, holderKey,
-			Destination.direct(MINER), Amount.ofLeth(1L), Amount.ZERO, "plain"),
+		SignedTransaction transfer = holder.sign(new TransactionBody(Chain.IDENTIFIER, 0L,
+			holderKey, Destination.direct(MINER), Amount.ofLeth(1L), Amount.ZERO, "plain"),
 			SignatureSuite.ED25519);
 
 		assertEquals(AmountScheme.PLAIN, transfer.body().amountScheme());
@@ -151,7 +184,8 @@ class ConsensusRulesTest
 			+ Chain.TEST_IDENTIFIER + "' admits from height 3", refused.getMessage());
 
 		List<BlockBody> waited = minedOnto(chain, List.of());
-		Replay replay = TestChains.replay(minedOnto(waited, List.of(aTransfer(waited))), ed25519FromThree);
+		Replay replay = TestChains.replay(minedOnto(waited, List.of(aTransfer(waited))),
+			ed25519FromThree);
 		assertEquals(1L, replay.transactions());
 	}
 
@@ -166,8 +200,8 @@ class ConsensusRulesTest
 
 		assertEquals(1L, TestChains.replay(early, ed25519UntilThree).transactions());
 
-		ChainRejected refused = assertThrows(ChainRejected.class,
-			() -> TestChains.replay(minedOnto(early, List.of(aTransfer(early))), ed25519UntilThree));
+		ChainRejected refused = assertThrows(ChainRejected.class, () -> TestChains
+			.replay(minedOnto(early, List.of(aTransfer(early))), ed25519UntilThree));
 		assertEquals("block 3 carries a transfer whose authorization scheme 'ed25519' chain '"
 			+ Chain.TEST_IDENTIFIER + "' admitted until height 3", refused.getMessage());
 	}
@@ -176,11 +210,11 @@ class ConsensusRulesTest
 	@DisplayName("a recipient scheme the chain does not admit is refused")
 	void aRecipientSchemeNotAdmitted_isRefused()
 	{
-		ConsensusRules withoutStealth = new ConsensusRules(ConsensusRules.LETHENON.activations()
-			.stream()
-			.filter(activation -> !(activation.chainIdentifier().equals(Chain.TEST_IDENTIFIER)
-				&& activation.scheme() == AddressScheme.STEALTH_V2))
-			.toList());
+		ConsensusRules withoutStealth = new ConsensusRules(
+			ConsensusRules.LETHENON.activations().stream()
+				.filter(activation -> !(activation.chainIdentifier().equals(Chain.TEST_IDENTIFIER)
+					&& activation.scheme() == AddressScheme.STEALTH_V2))
+				.toList());
 		List<BlockBody> chain = testChain();
 		Destination oneTime = OneTimeAddresses.destinationFor(Wallet.create().address(),
 			OneTimeAddresses.newEphemeralKeyPair());
@@ -197,15 +231,15 @@ class ConsensusRulesTest
 	@DisplayName("an amount scheme the chain does not admit is refused")
 	void anAmountSchemeNotAdmitted_isRefused()
 	{
-		ConsensusRules withoutPlainAmounts = new ConsensusRules(ConsensusRules.LETHENON.activations()
-			.stream()
-			.filter(activation -> !(activation.chainIdentifier().equals(Chain.TEST_IDENTIFIER)
-				&& activation.scheme() == AmountScheme.PLAIN))
-			.toList());
+		ConsensusRules withoutPlainAmounts = new ConsensusRules(
+			ConsensusRules.LETHENON.activations().stream()
+				.filter(activation -> !(activation.chainIdentifier().equals(Chain.TEST_IDENTIFIER)
+					&& activation.scheme() == AmountScheme.PLAIN))
+				.toList());
 		List<BlockBody> chain = testChain();
 
-		ChainRejected refused = assertThrows(ChainRejected.class,
-			() -> TestChains.replay(minedOnto(chain, List.of(aTransfer(chain))), withoutPlainAmounts));
+		ChainRejected refused = assertThrows(ChainRejected.class, () -> TestChains
+			.replay(minedOnto(chain, List.of(aTransfer(chain))), withoutPlainAmounts));
 		assertEquals("block 2 carries a transfer whose amount scheme 'plain' chain '"
 			+ Chain.TEST_IDENTIFIER + "' does not admit", refused.getMessage());
 	}
@@ -221,25 +255,26 @@ class ConsensusRulesTest
 			holderKey, Destination.direct(MINER), Amount.ofLeth(1L), Amount.ZERO, "a transfer"),
 			SignatureSuite.ED25519);
 
-		assertEquals(1L, TestChains.replay(minedOnto(main, List.of(transfer)),
-			ed25519FromTwoOnTheTestChain).transactions());
+		assertEquals(1L,
+			TestChains.replay(minedOnto(main, List.of(transfer)), ed25519FromTwoOnTheTestChain)
+				.transactions());
 	}
 
 	static Stream<Arguments> activationsThatCannotBe()
 	{
 		return Stream.of(
 			Arguments.of("a negative first height",
-				(Runnable)() -> SchemeActivation.between(Chain.IDENTIFIER, SignatureSuite.ED25519, -1L,
-					5L)),
+				(Runnable)() -> SchemeActivation.between(Chain.IDENTIFIER, SignatureSuite.ED25519,
+					-1L, 5L)),
 			Arguments.of("an end not after the start",
-				(Runnable)() -> SchemeActivation.between(Chain.IDENTIFIER, SignatureSuite.ED25519, 5L,
-					5L)),
+				(Runnable)() -> SchemeActivation.between(Chain.IDENTIFIER, SignatureSuite.ED25519,
+					5L, 5L)),
 			Arguments.of("a chain that does not exist",
 				(Runnable)() -> SchemeActivation.from("lethenon-3", SignatureSuite.ED25519, 0L)),
 			Arguments.of("two activations of one scheme on one chain",
-				(Runnable)() -> new ConsensusRules(List.of(
-					SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ED25519, 0L),
-					SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ED25519, 9L)))));
+				(Runnable)() -> new ConsensusRules(
+					List.of(SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ED25519, 0L),
+						SchemeActivation.from(Chain.IDENTIFIER, SignatureSuite.ED25519, 9L)))));
 	}
 
 	@ParameterizedTest(name = "{0} is refused")

@@ -48,8 +48,8 @@ class FaucetCommand extends TransferCommand
 {
 
 	/**
-	 * What the faucet hands out: less than one reward of block 1, which pays 1,983.998016 LETH under
-	 * the declining reward (#133), so that the faucet works once block 1 is mined (#148)
+	 * What the faucet hands out: less than one reward of block 1, which pays 1,983.998016 LETH
+	 * under the declining reward (#133), so that the faucet works once block 1 is mined (#148)
 	 */
 	static final String AMOUNT_TEXT = "1000";
 
@@ -63,7 +63,11 @@ class FaucetCommand extends TransferCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet holder = openWallet();
+		return withWallet(holder -> pay(out, holder));
+	}
+
+	private int pay(final PrintStream out, final Wallet holder) throws IOException
+	{
 		List<BlockBody> blocks = requireChain();
 		if (blocks.size() < 2)
 		{
@@ -74,7 +78,8 @@ class FaucetCommand extends TransferCommand
 		if (!firstMiner.equals(holder.spendKey(SignatureSuite.ED25519)))
 		{
 			throw new IllegalArgumentException("the faucet pays from the first miner's account "
-				+ hex(firstMiner) + ", and this wallet is not that account");
+				+ accountText(firstMiner, chainOf(blocks))
+				+ ", and this wallet is not that account");
 		}
 		return transfer(out, holder, blocks, amountOf(AMOUNT_TEXT), "from the faucet");
 	}

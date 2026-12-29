@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -88,8 +89,7 @@ class ChainIdentifierTest
 
 	@ParameterizedTest(name = "nothing is mined onto a chain under {0}")
 	@MethodSource("retiredIdentifiers")
-	void aChainUnderARetiredIdentifier_isNotMinedOnto(final String retired,
-		final String successor)
+	void aChainUnderARetiredIdentifier_isNotMinedOnto(final String retired, final String successor)
 	{
 		List<BlockBody> chain = List.of(underARetiredIdentifier(retired));
 
@@ -99,9 +99,26 @@ class ChainIdentifierTest
 		assertSaysStartedBefore040(refused.getMessage(), retired, successor);
 	}
 
+	@ParameterizedTest(name = "the reason for {0} names {1} as the {2} chain")
+	@CsvSource({ "lethenon-1, lethenon-2, main", "lethenon-test-1, lethenon-test-2, test" })
+	void theReason_namesWhichOfTheTwoChainsTookThePlace(final String retired,
+		final String successor, final String which)
+	{
+		assertEquals(Optional.of("chain '" + retired
+			+ "' was started under the rules before lethenon 0.4.0; under the rules from 0.4.0 on the "
+			+ which + " chain is '" + successor + "'"), Chain.retiredBecause(retired));
+	}
+
+	@ParameterizedTest(name = "{0} was never retired")
+	@ValueSource(strings = { "lethenon-2", "lethenon-test-2", "lethenon-0" })
+	void anIdentifierThatWasNeverRetired_hasNoReason(final String identifier)
+	{
+		assertEquals(Optional.empty(), Chain.retiredBecause(identifier));
+	}
+
 	/**
-	 * The decided refusal (#137): the chain was started under the rules before 0.4.0, and the message
-	 * names both the retired identifier and the one that took its place
+	 * The decided refusal (#137): the chain was started under the rules before 0.4.0, and the
+	 * message names both the retired identifier and the one that took its place
 	 */
 	static void assertSaysStartedBefore040(final String message, final String retired,
 		final String successor)
@@ -117,16 +134,16 @@ class ChainIdentifierTest
 	 */
 	private BlockBody underARetiredIdentifier(final String retired)
 	{
-		return Blocks.mine(new BlockBody(retired, 0L, Bytes.of(new byte[32]), holderKey,
-			List.of(), NOW, DifficultyRule.MINIMUM, "in the beginning"), 1_000_000L).orElseThrow();
+		return Blocks.mine(new BlockBody(retired, 0L, Bytes.of(new byte[32]), holderKey, List.of(),
+			NOW, DifficultyRule.MINIMUM, "in the beginning"), 1_000_000L).orElseThrow();
 	}
 
 	@Test
 	@DisplayName("a genesis block mined for the test chain carries its identifier")
 	void aTestGenesis_carriesTheTestIdentifier()
 	{
-		BlockBody genesis = Mining.nextBlock(Chain.TEST_IDENTIFIER, List.of(), holderKey,
-			List.of(), "a test", NOW);
+		BlockBody genesis = Mining.nextBlock(Chain.TEST_IDENTIFIER, List.of(), holderKey, List.of(),
+			"a test", NOW);
 
 		assertEquals(Chain.TEST_IDENTIFIER, genesis.chainIdentifier());
 	}
@@ -152,7 +169,7 @@ class ChainIdentifierTest
 
 	@ParameterizedTest(name = "a block for {1} on a chain whose genesis says {0} is refused")
 	@CsvSource({ Chain.IDENTIFIER + ", " + Chain.TEST_IDENTIFIER,
-		Chain.TEST_IDENTIFIER + ", " + Chain.IDENTIFIER })
+			Chain.TEST_IDENTIFIER + ", " + Chain.IDENTIFIER })
 	void aBlockForTheOtherChain_isRefusedBeforeMining(final String genesisIdentifier,
 		final String asked)
 	{
@@ -167,7 +184,8 @@ class ChainIdentifierTest
 	}
 
 	@ParameterizedTest(name = "the identifier \"{0}\" names no chain")
-	@ValueSource(strings = { "", "lethenon-3", "lethenon-test-3", "Lethenon-2", "lethenon-test-2 " })
+	@ValueSource(strings = { "", "lethenon-3", "lethenon-test-3", "Lethenon-2",
+			"lethenon-test-2 " })
 	void anUnknownIdentifier_isRefused(final String unknown)
 	{
 		IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
@@ -181,7 +199,8 @@ class ChainIdentifierTest
 	void aGenesisForAnUnknownChain_isRefusedByTheReplay(final String unknown)
 	{
 		BlockBody genesis = Blocks.mine(new BlockBody(unknown, 0L, Bytes.of(new byte[32]),
-			holderKey, List.of(), NOW, DifficultyRule.MINIMUM, "nowhere"), 1_000_000L).orElseThrow();
+			holderKey, List.of(), NOW, DifficultyRule.MINIMUM, "nowhere"), 1_000_000L)
+			.orElseThrow();
 
 		ChainRejected refused = assertThrows(ChainRejected.class,
 			() -> TestChains.replay(List.of(genesis)));
@@ -218,8 +237,8 @@ class ChainIdentifierTest
 		chain = minedOnto(chain, List.of(Transfers.prepare(holder, SignatureSuite.ED25519, chain,
 			List.of(), paid, Amount.ofLeth(4L), Amount.ZERO, "to an address")));
 
-		List<SignedTransaction> sweep = Sweeps.prepare(payee, chain, new ArrayList<>(),
-			Amount.ZERO, "swept");
+		List<SignedTransaction> sweep = Sweeps.prepare(payee, chain, new ArrayList<>(), Amount.ZERO,
+			"swept");
 
 		assertEquals(Chain.TEST_IDENTIFIER, sweep.getFirst().body().chainIdentifier());
 		Replay replay = TestChains.replay(minedOnto(chain, sweep));
@@ -229,14 +248,16 @@ class ChainIdentifierTest
 
 	@ParameterizedTest(name = "block 1 for {1} after a genesis for {0} is refused")
 	@CsvSource({ Chain.IDENTIFIER + ", " + Chain.TEST_IDENTIFIER,
-		Chain.TEST_IDENTIFIER + ", " + Chain.IDENTIFIER })
+			Chain.TEST_IDENTIFIER + ", " + Chain.IDENTIFIER })
 	void aBlockOfTheOtherChain_isRefusedByTheReplay(final String genesisIdentifier,
 		final String foreign)
 	{
 		List<BlockBody> chain = new ArrayList<>(chainOf(genesisIdentifier).subList(0, 1));
 		BlockBody genesis = chain.getFirst();
-		chain.add(Blocks.mine(new BlockBody(foreign, 1L, Blocks.hashOf(genesis), MINER, List.of(),
-			NOW + 60_000L, DifficultyRule.requiredFor(chain), "smuggled"), 1_000_000L).orElseThrow());
+		chain.add(Blocks
+			.mine(new BlockBody(foreign, 1L, Blocks.hashOf(genesis), MINER, List.of(),
+				NOW + 60_000L, DifficultyRule.requiredFor(chain), "smuggled"), 1_000_000L)
+			.orElseThrow());
 
 		ChainRejected refused = assertThrows(ChainRejected.class, () -> TestChains.replay(chain));
 
@@ -246,7 +267,7 @@ class ChainIdentifierTest
 
 	@ParameterizedTest(name = "a transfer signed for {1} inside a {0} chain is refused")
 	@CsvSource({ Chain.IDENTIFIER + ", " + Chain.TEST_IDENTIFIER,
-		Chain.TEST_IDENTIFIER + ", " + Chain.IDENTIFIER })
+			Chain.TEST_IDENTIFIER + ", " + Chain.IDENTIFIER })
 	void aTransferSignedForTheOtherChain_isRefusedByTheReplay(final String genesisIdentifier,
 		final String foreign)
 	{

@@ -79,7 +79,8 @@ class OneNativeLibraryPerUserTest
 		assertEquals(0, librariesIn(temporary), "no copy is left in the temporary directory");
 		assertEquals(library, theOnlyLibraryIn(cache), "one copy, in the same place");
 		assertEquals(written, Files.getLastModifiedTime(library), "reused, not written again");
-		assertTrue(library.startsWith(cache.resolve("lethenon").resolve("native")), library.toString());
+		assertTrue(library.startsWith(cache.resolve("lethenon").resolve("native")),
+			library.toString());
 	}
 
 	private static Path theOnlyLibraryIn(final Path root) throws IOException
@@ -109,8 +110,7 @@ class OneNativeLibraryPerUserTest
 	{
 		try (Stream<Path> files = Files.walk(root))
 		{
-			return files.filter(Files::isRegularFile)
-				.map(file -> file.getFileName().toString())
+			return files.filter(Files::isRegularFile).map(file -> file.getFileName().toString())
 				.filter(name -> name.contains("sqlitejdbc") && !name.endsWith(".lck")).count();
 		}
 	}

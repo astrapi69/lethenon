@@ -37,8 +37,7 @@ package io.github.astrapi69.lethenon;
  * @param maximumBytes
  *            the largest a block may be, as {@link CanonicalEncoding#blockSize} counts it
  */
-public record BlockLimits(String chainIdentifier, long futureMillis, int maximumBytes)
-{
+public record BlockLimits(String chainIdentifier, long futureMillis, int maximumBytes) {
 
 	/** Two hours, Monero's value, at the same two-minute target block time */
 	public static final long TWO_HOURS = 2L * 60L * 60L * 1_000L;
@@ -56,8 +55,7 @@ public record BlockLimits(String chainIdentifier, long futureMillis, int maximum
 	 * @throws IllegalArgumentException
 	 *             for a negative limit
 	 */
-	public BlockLimits
-	{
+	public BlockLimits {
 		if (futureMillis < 0L)
 		{
 			throw new IllegalArgumentException(

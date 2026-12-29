@@ -59,11 +59,10 @@ class BlocksTest
 	private static SignedTransaction aTransfer(final long nonce)
 	{
 		KeyPair signer = DeterministicKeys.from(SignatureSuite.ED25519.algorithm(),
-			Bytes.of(new byte[DeterministicKeys.SEED_LENGTH]));
+			new byte[DeterministicKeys.SEED_LENGTH]);
 		TransactionBody body = new TransactionBody(Chain.IDENTIFIER, nonce,
-			TransactionSigner.asBytes(signer.getPublic()),
-			new Destination(AddressScheme.DIRECT, Bytes.of(new byte[] { 3 }), Bytes.of(new byte[0]),
-				0),
+			TransactionSigner.asBytes(signer.getPublic()), new Destination(AddressScheme.DIRECT,
+				Bytes.of(new byte[] { 3 }), Bytes.of(new byte[0]), 0),
 			Amount.ofLeth(1L), Amount.ZERO, "watching is not protecting");
 		return TransactionSigner.sign(body, SignatureSuite.ED25519, signer.getPrivate());
 	}
@@ -201,5 +200,27 @@ class BlocksTest
 	{
 		assertThrows(IllegalArgumentException.class,
 			() -> aBlock(0, "x".repeat(BlockBody.PUN_LIMIT + 1), new ArrayList<>()));
+	}
+
+	@Test
+	@DisplayName("a pun of exactly the limit is taken")
+	void aPunOfExactlyTheLimit_isTaken()
+	{
+		assertEquals(BlockBody.PUN_LIMIT,
+			aBlock(0, "x".repeat(BlockBody.PUN_LIMIT), new ArrayList<>()).pun().length());
+	}
+
+	@Test
+	@DisplayName("mining takes a counter that brings the pun exactly to its limit, and none beyond it")
+	void aCounterThatReachesTheLimitExactly_isStillMined()
+	{
+		String reachesTheLimit = "x".repeat(BlockBody.PUN_LIMIT - " #0".length());
+
+		Optional<BlockBody> mined = Blocks.mine(aBlock(0, reachesTheLimit, new ArrayList<>()), 1L,
+			0L, 1);
+
+		assertEquals(BlockBody.PUN_LIMIT, mined.orElseThrow().pun().length());
+		assertTrue(
+			Blocks.mine(aBlock(0, reachesTheLimit + "x", new ArrayList<>()), 1L, 0L, 1).isEmpty());
 	}
 }

@@ -106,8 +106,8 @@ final class Client implements Closeable
 	}
 
 	/**
-	 * Closes this direction and reads whatever the node still sends, a relayed block for
-	 * instance, until it closes the other
+	 * Closes this direction and reads whatever the node still sends, a relayed block for instance,
+	 * until it closes the other
 	 */
 	void closeInOrder() throws IOException
 	{

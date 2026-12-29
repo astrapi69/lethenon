@@ -98,8 +98,9 @@ class MiningTest
 		SignedTransaction waiting = Transfers.prepare(holder, SignatureSuite.ED25519, chain,
 			List.of(), Destination.direct(MINER), Amount.ofLeth(3L), Amount.ZERO, "to the miner");
 
-		chain.add(Blocks.mine(Mining.nextBlock(chain, MINER, List.of(waiting), "a pun", NOW),
-			1_000_000L).orElseThrow());
+		chain.add(
+			Blocks.mine(Mining.nextBlock(chain, MINER, List.of(waiting), "a pun", NOW), 1_000_000L)
+				.orElseThrow());
 
 		Replay replay = Replay.verify(chain);
 		assertEquals(Amount.ofLeth(3L).plus(TestChains.rewardOfBlock(2)),
@@ -116,8 +117,9 @@ class MiningTest
 		// genesis and the holder's block 1 come first, so 28 transfer blocks make 30 blocks
 		for (long nonce = 0; nonce < DifficultyRule.INTERVAL - 2; nonce++)
 		{
-			transfers.add(holder.sign(new TransactionBody(Chain.TEST_IDENTIFIER, nonce, holderKey,
-				Destination.direct(MINER), Amount.ofLeth(1L), Amount.ZERO, "block " + nonce),
+			transfers.add(holder.sign(
+				new TransactionBody(Chain.TEST_IDENTIFIER, nonce, holderKey,
+					Destination.direct(MINER), Amount.ofLeth(1L), Amount.ZERO, "block " + nonce),
 				SignatureSuite.ED25519));
 		}
 		List<BlockBody> chain = TestChains.chainWith(holderKey,

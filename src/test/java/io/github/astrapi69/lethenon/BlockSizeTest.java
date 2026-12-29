@@ -60,8 +60,7 @@ class BlockSizeTest
 	 * A chain whose holder funded its ML-DSA-65 account, and 60 ML-DSA-65 transfers from it, more
 	 * than one block takes: 60 times 5,380 bytes is past 300,000
 	 */
-	private record Funded(List<BlockBody> chain, List<SignedTransaction> postQuantum)
-	{
+	private record Funded(List<BlockBody> chain, List<SignedTransaction> postQuantum) {
 	}
 
 	private static Funded funded(final String chainIdentifier)
@@ -74,17 +73,19 @@ class BlockSizeTest
 		Wallet holder = Wallet.create();
 		Bytes classical = holder.spendKey(SignatureSuite.ED25519);
 		Bytes pq = holder.spendKey(SignatureSuite.ML_DSA_65);
-		List<BlockBody> chain = new ArrayList<>(List.of(Blocks.mine(Mining.nextBlock(
-			chainIdentifier, List.of(), classical, List.of(), "genesis", GENESIS_TIME),
-			1_000_000L).orElseThrow()));
-		SignedTransaction funding = holder.sign(new TransactionBody(chainIdentifier, 0L,
-			classical, Destination.direct(pq), Amount.ofLeth(1_000L), Amount.ZERO, ""),
+		List<BlockBody> chain = new ArrayList<>(
+			List.of(Blocks.mine(Mining.nextBlock(chainIdentifier, List.of(), classical, List.of(),
+				"genesis", GENESIS_TIME), 1_000_000L).orElseThrow()));
+		SignedTransaction funding = holder.sign(new TransactionBody(chainIdentifier, 0L, classical,
+			Destination.direct(pq), Amount.ofLeth(1_000L), Amount.ZERO, ""),
 			SignatureSuite.ED25519);
 		// the genesis block pays the burn account (#148): block 1 pays the holder
-		chain.add(Blocks.mine(Mining.nextBlock(chain, classical, List.of(), "first reward",
-			GENESIS_TIME + STEP), 1_000_000L).orElseThrow());
-		chain.add(Blocks.mine(Mining.nextBlock(chain, MINER, List.of(funding), "funding",
-			GENESIS_TIME + 2 * STEP), 1_000_000L).orElseThrow());
+		chain.add(Blocks.mine(
+			Mining.nextBlock(chain, classical, List.of(), "first reward", GENESIS_TIME + STEP),
+			1_000_000L).orElseThrow());
+		chain.add(Blocks.mine(
+			Mining.nextBlock(chain, MINER, List.of(funding), "funding", GENESIS_TIME + 2 * STEP),
+			1_000_000L).orElseThrow());
 		List<SignedTransaction> postQuantum = new ArrayList<>();
 		for (long nonce = 0; nonce < 60; nonce++)
 		{
@@ -101,8 +102,8 @@ class BlockSizeTest
 		BlockBody unmined = Mining.nextBlock(Chain.TEST_IDENTIFIER, List.of(), MINER, List.of(), "",
 			0L);
 		BlockBody next = new BlockBody(chainIdentifier, funded.size(),
-			Blocks.hashOf(funded.getLast()), MINER,
-			transfers, GENESIS_TIME + 3 * STEP, unmined.difficulty(), "too large");
+			Blocks.hashOf(funded.getLast()), MINER, transfers, GENESIS_TIME + 3 * STEP,
+			unmined.difficulty(), "too large");
 		List<BlockBody> chain = new ArrayList<>(funded);
 		chain.add(Blocks.mine(next, 1_000_000L).orElseThrow());
 		return List.copyOf(chain);
@@ -157,8 +158,8 @@ class BlockSizeTest
 
 		assertEquals(4L,
 			TestChains.replay(chain, rulesWithLimit(chainIdentifier, size), GENESIS_TIME).blocks());
-		assertThrows(ChainRejected.class,
-			() -> TestChains.replay(chain, rulesWithLimit(chainIdentifier, size - 1), GENESIS_TIME));
+		assertThrows(ChainRejected.class, () -> TestChains.replay(chain,
+			rulesWithLimit(chainIdentifier, size - 1), GENESIS_TIME));
 	}
 
 	private static ConsensusRules rulesWithLimit(final String chainIdentifier, final int bytes)
@@ -182,8 +183,9 @@ class BlockSizeTest
 		assertTrue(carried > 0 && carried < postQuantum.size(), carried + " carried");
 		assertEquals(postQuantum.subList(0, carried), mined.transactions());
 		assertTrue(CanonicalEncoding.blockSize(mined) <= BlockLimits.MAXIMUM_BLOCK_BYTES);
-		assertTrue(CanonicalEncoding.blockSize(mined) + CanonicalEncoding.sizeInBlock(
-			postQuantum.get(carried)) > BlockLimits.MAXIMUM_BLOCK_BYTES - Mining.MINING_SUFFIX_BYTES,
+		assertTrue(CanonicalEncoding.blockSize(mined) + CanonicalEncoding
+			.sizeInBlock(postQuantum.get(carried)) > BlockLimits.MAXIMUM_BLOCK_BYTES
+				- Mining.MINING_SUFFIX_BYTES,
 			"the next transfer would not have fitted");
 		List<BlockBody> chain = new ArrayList<>(funded);
 		chain.add(mined);
@@ -195,8 +197,8 @@ class BlockSizeTest
 	void aTransferIsCarried_onlyWithRoomForTheMiningSuffix()
 	{
 		List<SignedTransaction> postQuantum = postQuantum(Chain.TEST_IDENTIFIER);
-		BlockBody empty = Mining.nextBlock(funded(Chain.TEST_IDENTIFIER).chain(), MINER,
-			List.of(), "a pun", GENESIS_TIME + 3 * STEP);
+		BlockBody empty = Mining.nextBlock(funded(Chain.TEST_IDENTIFIER).chain(), MINER, List.of(),
+			"a pun", GENESIS_TIME + 3 * STEP);
 		SignedTransaction first = postQuantum.getFirst();
 		int exactly = CanonicalEncoding.blockSize(empty) + CanonicalEncoding.sizeInBlock(first)
 			+ Mining.MINING_SUFFIX_BYTES;

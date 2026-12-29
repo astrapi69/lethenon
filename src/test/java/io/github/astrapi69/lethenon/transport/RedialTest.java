@@ -33,10 +33,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -50,9 +52,9 @@ import io.github.astrapi69.lethenon.Bytes;
 
 /**
  * A configured peer that could not be reached is dialled again, after a pause that grows with every
- * failed attempt, as Monero keeps redialling its priority peers (#128). An attempt this node refused
- * for its own limit is no failure of the peer: its pause stays, and it is dialled on the next round
- * (#177).
+ * failed attempt, as Monero keeps redialling its priority peers (#128). An attempt this node
+ * refused for its own limit is no failure of the peer: its pause stays, and it is dialled on the
+ * next round (#177).
  */
 class RedialTest
 {
@@ -64,16 +66,87 @@ class RedialTest
 	private final List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 }));
 
 	/**
-	 * A port held without listening: a dial to it is refused, and no outgoing connection is given it
-	 * as its local port, which a port bound once and released could be while the node dials it
+	 * A port held without listening: a dial to it is refused, and no outgoing connection is given
+	 * it as its local port, which a port bound once and released could be while the node dials it
 	 * (#247). With SO_REUSEADDR, so that a node binds the port beside it before it is released.
 	 */
 	private static Socket aHeldPort() throws IOException
 	{
+		return aHeldPort(0);
+	}
+
+	/** The given port held the same way, or any free one for 0 */
+	private static Socket aHeldPort(final int port) throws IOException
+	{
 		Socket held = new Socket();
 		held.setReuseAddress(true);
-		held.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+		held.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
 		return held;
+	}
+
+	/** The refusals that record a failed dial of the configured address */
+	private static long notConnected(final Node node, final PeerAddress address)
+	{
+		return node.refusals().stream()
+			.filter(refusal -> refusal.startsWith(address + " was not connected: ")).count();
+	}
+
+	/**
+	 * A connection starts the count of a configured peer's failures afresh: after it ends, the
+	 * first failure is the first again and is recorded, as the first one before the connection was
+	 */
+	@Test
+	@DisplayName("a configured peer that was connected records its next failure again")
+	void aConfiguredPeerThatWasConnected_recordsItsNextFailureAgain() throws IOException
+	{
+		Socket held = aHeldPort();
+		int port = held.getLocalPort();
+		PeerAddress address = new PeerAddress("127.0.0.1", port);
+		try (Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST))
+		{
+			node.connectAll(List.of(address));
+			assertEquals(1, notConnected(node, address), node.refusals().toString());
+			try (Node peer = Node.on(genesis))
+			{
+				assertEquals(port, peer.listen(port));
+				held.close();
+				await("the configured peer, connected", () -> node.peers().size() == 1);
+			}
+			held = aHeldPort(port);
+
+			await(() -> "the failure after the connection, recorded; " + node.refusals(),
+				() -> notConnected(node, address) == 2);
+		}
+		finally
+		{
+			held.close();
+		}
+	}
+
+	/** The same for a configured onion address, connected through the anonymity zone */
+	@Test
+	@DisplayName("a configured onion address that was connected records its next failure again")
+	void aConfiguredOnionAddressThatWasConnected_recordsItsNextFailureAgain() throws IOException
+	{
+		PeerAddress onion = PeerAddress
+			.parse("dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.onion:18484");
+		try (Socks5Server socks = Socks5Server.start();
+			Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST)
+				.anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			node.connectAll(List.of(onion));
+			assertEquals(1, notConnected(node, onion),
+				"the proxy has no route to it yet: " + node.refusals());
+			try (Node peer = Node.on(genesis).anonymityZone(Outbound.through(socks.address()), 10))
+			{
+				socks.route(onion.host(), onion.port(), peer.listenAnonymously(onion, 0, 16));
+				await("the configured onion address, connected",
+					() -> node.anonymousPeers().size() == 1);
+			}
+
+			await(() -> "the failure after the connection, recorded; " + node.refusals(),
+				() -> notConnected(node, onion) == 2);
+		}
 	}
 
 	@Test
@@ -104,11 +177,89 @@ class RedialTest
 		}
 	}
 
+	/**
+	 * A configured peer whose connections open and end before its HELLO has failed, as one that
+	 * cannot be reached has: each attempt waits a longer pause than the one before. A connection
+	 * that ended after its handshake is no failure, and counting it as one, or this as none, would
+	 * dial the peer again after the first pause every time
+	 */
+	@Test
+	@DisplayName("a configured peer that ends every handshake waits longer each time")
+	void aConfiguredPeerThatEndsEveryHandshake_waitsLongerEachTime() throws Exception
+	{
+		try (ServerSocket closing = closingServer();
+			Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST))
+		{
+			assertTheFourthAttemptWaitsThePauseAfterThree(node,
+				new PeerAddress("127.0.0.1", closing.getLocalPort()), closing);
+		}
+	}
+
+	/** The same for a configured onion address, dialled through the anonymity zone */
+	@Test
+	@DisplayName("a configured onion address that ends every handshake waits longer each time")
+	void aConfiguredOnionAddressThatEndsEveryHandshake_waitsLongerEachTime() throws Exception
+	{
+		PeerAddress onion = PeerAddress
+			.parse("cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.onion:18484");
+		try (ServerSocket closing = closingServer();
+			Socks5Server socks = Socks5Server.start();
+			Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST)
+				.anonymityZone(Outbound.through(socks.address()), 10))
+		{
+			socks.route(onion.host(), onion.port(), closing.getLocalPort());
+
+			assertTheFourthAttemptWaitsThePauseAfterThree(node, onion, closing);
+		}
+	}
+
+	/** A listener that closes every connection as soon as it has accepted it, before any HELLO */
+	private static ServerSocket closingServer() throws IOException
+	{
+		return new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+	}
+
+	/**
+	 * Configures the peer, notes when each attempt reaches the closing listener, and checks the gap
+	 * between the third and the fourth: the failure is recorded after the accept and the next
+	 * attempt is due a pause later, so the gap is at least the pause after three failures (400 ms
+	 * here, against 100 ms when the attempts were not counted as failures)
+	 */
+	private static void assertTheFourthAttemptWaitsThePauseAfterThree(final Node node,
+		final PeerAddress peer, final ServerSocket closing) throws IOException
+	{
+		List<Long> accepted = new CopyOnWriteArrayList<>();
+		Thread.ofVirtual().start(() -> {
+			while (!closing.isClosed())
+			{
+				try (Socket socket = closing.accept())
+				{
+					accepted.add(System.nanoTime());
+				}
+				catch (IOException closed)
+				{
+					return;
+				}
+			}
+		});
+		node.connectAll(List.of(peer));
+
+		await("four attempts", () -> accepted.size() >= 4);
+
+		long pauseAfterThree = new Redials(FIRST, LONGEST).pauseAfter(3).toMillis();
+		long thirdToFourth = (accepted.get(3) - accepted.get(2)) / 1_000_000L;
+		assertTrue(thirdToFourth >= pauseAfterThree - 5L,
+			"between the third and the fourth " + "attempt " + thirdToFourth
+				+ " ms, the pause after three failures is " + pauseAfterThree + " ms; "
+				+ node.refusals());
+	}
+
 	@Test
 	@DisplayName("a configured peer that disconnects is dialled again")
 	void aConfiguredPeerThatDisconnects_isDialledAgain() throws IOException
 	{
-		try (Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST); Node peer = Node.on(genesis))
+		try (Node node = Node.on(genesis).redialingAfter(FIRST, LONGEST);
+			Node peer = Node.on(genesis))
 		{
 			int port = peer.listen(0);
 			node.connectAll(List.of(new PeerAddress("127.0.0.1", port)));
@@ -128,8 +279,7 @@ class RedialTest
 		{
 			PeerAddress itself = new PeerAddress("127.0.0.1", node.listen(0));
 			node.connectAll(List.of(itself));
-			await("the first attempt, recognised as this node",
-				() -> countItself(node) == 2);
+			await("the first attempt, recognised as this node", () -> countItself(node) == 2);
 
 			// long enough for five rounds of the pauses, which grow from 100 to 800 ms
 			Thread.sleep(LONGEST.multipliedBy(3).toMillis());
@@ -175,8 +325,7 @@ class RedialTest
 	}
 
 	/** A sequence of attempts and the pause before each next one, in milliseconds */
-	record Attempts(String name, List<Outcome> outcomes, List<Long> pauses)
-	{
+	record Attempts(String name, List<Outcome> outcomes, List<Long> pauses) {
 		@Override
 		public String toString()
 		{
@@ -190,13 +339,14 @@ class RedialTest
 			new Attempts("unreachable three times: the pause grows, 100, 200, 400 ms",
 				List.of(Outcome.UNREACHABLE, Outcome.UNREACHABLE, Outcome.UNREACHABLE),
 				List.of(100L, 200L, 400L)),
-			new Attempts("unreachable twice, then this node is full: dialled on the next round, and the pause does not grow",
+			new Attempts(
+				"unreachable twice, then this node is full: dialled on the next round, and the pause does not grow",
 				List.of(Outcome.UNREACHABLE, Outcome.UNREACHABLE, Outcome.FULL,
 					Outcome.UNREACHABLE),
 				List.of(100L, 200L, 0L, 400L)),
-			new Attempts("full twice, then unreachable: the first real failure waits the first pause",
-				List.of(Outcome.FULL, Outcome.FULL, Outcome.UNREACHABLE),
-				List.of(0L, 0L, 100L)));
+			new Attempts(
+				"full twice, then unreachable: the first real failure waits the first pause",
+				List.of(Outcome.FULL, Outcome.FULL, Outcome.UNREACHABLE), List.of(0L, 0L, 100L)));
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -242,6 +392,41 @@ class RedialTest
 		assertTrue(redials.full(peer, 0L), "the first refusal is recorded");
 		redials.due(0L);
 		assertFalse(redials.full(peer, 1L), "the next one on the next round is not");
+	}
+
+	@Test
+	@DisplayName("the longest pause may be the first one: every pause is then the first")
+	void theLongestPause_mayBeTheFirst()
+	{
+		Redials redials = new Redials(FIRST, FIRST);
+
+		assertEquals(List.of(FIRST, FIRST, FIRST),
+			List.of(redials.pauseAfter(1), redials.pauseAfter(2), redials.pauseAfter(3)));
+	}
+
+	@ParameterizedTest(name = "a first pause of {0} ms: the loop looks again after {1} ms")
+	@CsvSource({ "100, 100", "1000, 1000", "5000, 1000" })
+	void theLoop_looksAgainAfterTheFirstPause_butAtLeastEverySecond(final long firstMillis,
+		final long tickMillis)
+	{
+		assertEquals(Duration.ofMillis(tickMillis),
+			new Redials(Duration.ofMillis(firstMillis), Redials.LONGEST).tick());
+	}
+
+	@Test
+	@DisplayName("a configured peer whose connection ended is due again after the first pause, not before")
+	void aPeerWhoseConnectionEnded_isDueAfterTheFirstPause()
+	{
+		Redials redials = new Redials(FIRST, LONGEST);
+		PeerAddress peer = new PeerAddress("127.0.0.1", 18480);
+		redials.dialling(peer);
+		redials.connected(peer);
+		long now = 1_000_000L;
+
+		redials.disconnected(peer, now);
+
+		assertEquals(List.of(), redials.due(now + FIRST.toMillis() - 1));
+		assertEquals(List.of(peer), redials.due(now + FIRST.toMillis()));
 	}
 
 	@Test

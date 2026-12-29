@@ -29,18 +29,17 @@ package io.github.astrapi69.lethenon;
  * <p>
  * A block pays one {@link #divisor()}-th of the mining pool, so the reward falls as the pool
  * empties, after Monero's {@code (MONEY_SUPPLY - already_generated_coins) >> emission_speed_factor}
- * ({@code get_block_reward}, {@code src/cryptonote_basic/cryptonote_basic_impl.cpp}). It never
- * pays less than {@link #tailReward()}, Monero's tail emission: where the pool's share is below it,
- * the difference is minted. A fee goes into the pool, so it reaches the miners of the following
- * blocks a share at a time and, in the tail, lowers what is minted.
+ * ({@code get_block_reward}, {@code src/cryptonote_basic/cryptonote_basic_impl.cpp}). It never pays
+ * less than {@link #tailReward()}, Monero's tail emission: where the pool's share is below it, the
+ * difference is minted. A fee goes into the pool, so it reaches the miners of the following blocks
+ * a share at a time and, in the tail, lowers what is minted.
  *
  * @param divisor
  *            what the pool is divided by, at least 1
  * @param tailReward
  *            the least a block pays
  */
-public record EmissionSchedule(long divisor, Amount tailReward)
-{
+public record EmissionSchedule(long divisor, Amount tailReward) {
 
 	/**
 	 * Checks the schedule
@@ -48,8 +47,7 @@ public record EmissionSchedule(long divisor, Amount tailReward)
 	 * @throws IllegalArgumentException
 	 *             when the divisor is below 1
 	 */
-	public EmissionSchedule
-	{
+	public EmissionSchedule {
 		if (divisor < 1L)
 		{
 			throw new IllegalArgumentException(

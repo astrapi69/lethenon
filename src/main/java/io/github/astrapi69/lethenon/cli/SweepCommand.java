@@ -30,11 +30,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.astrapi69.lethenon.Amount;
+import io.github.astrapi69.lethenon.BlockBody;
 import io.github.astrapi69.lethenon.SignatureSuite;
 import io.github.astrapi69.lethenon.SignedTransaction;
 import io.github.astrapi69.lethenon.Sweeps;
 import io.github.astrapi69.lethenon.Wallet;
-
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
@@ -46,20 +46,17 @@ import picocli.CommandLine.Option;
  * whoever reads the chain afterwards knows they belong to one holder. Receiving is unlinkable;
  * spending is the moment that ends (#37).
  */
-@Command(name = "sweep",
-	description = "Move what was paid to this wallet's one-time destinations onto its own "
-		+ "account, one transfer per destination. This publishes the link between those "
-		+ "destinations and the account, which is what spending them costs.")
+@Command(name = "sweep", description = "Move what was paid to this wallet's one-time destinations onto its own "
+	+ "account, one transfer per destination. This publishes the link between those "
+	+ "destinations and the account, which is what spending them costs.")
 class SweepCommand extends ChainCommand
 {
 
-	@Option(names = "--fee", defaultValue = "0",
-		description = "the fee of each transfer in LETH, taken out of what that destination "
-			+ "holds; default: 0")
+	@Option(names = "--fee", defaultValue = "0", description = "the fee of each transfer in LETH, taken out of what that destination "
+		+ "holds; default: 0")
 	String fee;
 
-	@Option(names = "--memo", defaultValue = "swept from a one-time destination",
-		description = "the text signed with each transfer")
+	@Option(names = "--memo", defaultValue = "swept from a one-time destination", description = "the text signed with each transfer")
 	String memo;
 
 	SweepCommand()
@@ -69,9 +66,14 @@ class SweepCommand extends ChainCommand
 	@Override
 	int run(final PrintStream out) throws IOException
 	{
-		Wallet wallet = openWallet();
+		return withWallet(owner -> sweep(out, owner));
+	}
+
+	private int sweep(final PrintStream out, final Wallet wallet) throws IOException
+	{
 		List<SignedTransaction> waiting = new ArrayList<>(readPending());
-		List<SignedTransaction> sweep = Sweeps.prepare(wallet, requireChain(), waiting,
+		List<BlockBody> blocks = requireChain();
+		List<SignedTransaction> sweep = Sweeps.prepare(wallet, blocks, waiting,
 			Amount.parseLeth(fee), memo);
 		if (sweep.isEmpty())
 		{
@@ -87,7 +89,8 @@ class SweepCommand extends ChainCommand
 		waiting.addAll(sweep);
 		writePending(waiting);
 		out.println("signed " + sweep.size() + " transfer" + (sweep.size() == 1 ? "" : "s")
-			+ " sweeping " + total + " LETH onto " + hex(wallet.spendKey(SignatureSuite.ED25519))
+			+ " sweeping " + total + " LETH onto "
+			+ accountText(wallet.spendKey(SignatureSuite.ED25519), chainOf(blocks))
 			+ "; they wait for the next block (" + waiting.size() + " waiting)");
 		out.println("the chain will show those destinations and this account together - that is "
 			+ "what spending a one-time payment costs");

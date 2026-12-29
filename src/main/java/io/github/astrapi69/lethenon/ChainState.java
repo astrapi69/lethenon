@@ -41,8 +41,8 @@ public final class ChainState
 {
 
 	/** The account the genesis block puts the mining pool into */
-	public static final Bytes POOL = Bytes.of("lethenon-mining-pool".getBytes(
-		java.nio.charset.StandardCharsets.UTF_8));
+	public static final Bytes POOL = Bytes
+		.of("lethenon-mining-pool".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
 	private final Map<Bytes, Amount> balances = new HashMap<>();
 
@@ -167,9 +167,9 @@ public final class ChainState
 	 * @param spent
 	 *            what its waiting transfers spend, amounts and fees
 	 * @param transfers
-	 *            how many are waiting; they were admitted against this state, so the balance
-	 *            covers what they spend, and {@link Amount#minus} refuses a negative balance if it
-	 *            ever did not
+	 *            how many are waiting; they were admitted against this state, so the balance covers
+	 *            what they spend, and {@link Amount#minus} refuses a negative balance if it ever
+	 *            did not
 	 */
 	void reserve(final Bytes account, final Amount spent, final long transfers)
 	{
@@ -178,11 +178,11 @@ public final class ChainState
 	}
 
 	/**
-	 * Puts the genesis allocation in place: the whole supply into the mining pool, and out of it the
-	 * ordinary block reward to the burn account {@link Genesis#NOBODY}, which the genesis block has
-	 * to name as its beneficiary (#148). Its balance counts in every sum like any other, so the
-	 * burned reward is part of the supply and can be seen in it, but it never moves again. The same on both chains, so the test chain tests the main chain's rule
-	 * (#111)
+	 * Puts the genesis allocation in place: the whole supply into the mining pool, and out of it
+	 * the ordinary block reward to the burn account {@link Genesis#NOBODY}, which the genesis block
+	 * has to name as its beneficiary (#148). Its balance counts in every sum like any other, so the
+	 * burned reward is part of the supply and can be seen in it, but it never moves again. The same
+	 * on both chains, so the test chain tests the main chain's rule (#111)
 	 *
 	 * @param genesis
 	 *            the genesis block
@@ -213,8 +213,8 @@ public final class ChainState
 		if (!supply().equals(total()))
 		{
 			throw new ChainRejected("the supply moved: " + total() + " instead of " + supply()
-				+ " (" + Emission.GENESIS_SUPPLY + " at genesis plus " + minted + " minted) at height "
-				+ block.height());
+				+ " (" + Emission.GENESIS_SUPPLY + " at genesis plus " + minted
+				+ " minted) at height " + block.height());
 		}
 	}
 
@@ -233,9 +233,8 @@ public final class ChainState
 		TransactionBody body = transaction.body();
 		if (!chainIdentifier.equals(body.chainIdentifier()))
 		{
-			throw new ChainRejected(
-				"a transfer for chain '" + body.chainIdentifier() + "' in a " + chainIdentifier
-					+ " block");
+			throw new ChainRejected("a transfer for chain '" + body.chainIdentifier() + "' in a "
+				+ chainIdentifier + " block");
 		}
 		if (AddressScheme.STEALTH_V1.equals(body.recipient().scheme()))
 		{
@@ -249,8 +248,9 @@ public final class ChainState
 		}
 		if (Genesis.NOBODY.equals(body.sender()))
 		{
-			throw new ChainRejected("a transfer from the burn account, which block 0 paid its reward "
-				+ "to and which no transfer may spend (#148)");
+			throw new ChainRejected(
+				"a transfer from the burn account, which block 0 paid its reward "
+					+ "to and which no transfer may spend (#148)");
 		}
 		rules.requireAdmitted(chainIdentifier, transaction.suite(), height);
 		rules.requireAdmitted(chainIdentifier, body.recipient().scheme(), height);

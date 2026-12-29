@@ -28,11 +28,11 @@ package io.github.astrapi69.lethenon;
  * Where a transfer goes: the recipient field of the signed transaction (lethenon#2).
  * <p>
  * One-time addresses are in the format from the first block, because a format is a hard fork to
- * change later. A destination therefore always carries the scheme it was formed under, the
- * sender's ephemeral key and the one-byte view tag - empty and zero for a {@link
- * AddressScheme#DIRECT direct} destination, required for a {@link AddressScheme#STEALTH_V1
- * stealth} one. The view tag lets a wallet discard about 255 of 256 foreign outputs before the
- * expensive derivation, as Monero and ERC-5564 do.
+ * change later. A destination therefore always carries the scheme it was formed under, the sender's
+ * ephemeral key and the one-byte view tag - empty and zero for a {@link AddressScheme#DIRECT
+ * direct} destination, required for a {@link AddressScheme#STEALTH_V1 stealth} one. The view tag
+ * lets a wallet discard about 255 of 256 foreign outputs before the expensive derivation, as Monero
+ * and ERC-5564 do.
  *
  * @param scheme
  *            how the destination was formed
@@ -43,8 +43,7 @@ package io.github.astrapi69.lethenon;
  * @param viewTag
  *            one byte of the shared secret, 0 to 255, zero for a direct destination
  */
-public record Destination(AddressScheme scheme, Bytes key, Bytes ephemeralKey, int viewTag)
-{
+public record Destination(AddressScheme scheme, Bytes key, Bytes ephemeralKey, int viewTag) {
 
 	/** The largest view tag: it is one byte on the wire */
 	public static final int VIEW_TAG_LIMIT = 255;
@@ -52,8 +51,7 @@ public record Destination(AddressScheme scheme, Bytes key, Bytes ephemeralKey, i
 	/**
 	 * Checks the shape the scheme allows
 	 */
-	public Destination
-	{
+	public Destination {
 		if (key.length() == 0)
 		{
 			throw new IllegalArgumentException("a destination needs the key the funds go to");
@@ -68,8 +66,9 @@ public record Destination(AddressScheme scheme, Bytes key, Bytes ephemeralKey, i
 			case DIRECT -> {
 				if (ephemeralKey.length() != 0 || viewTag != 0)
 				{
-					throw new IllegalArgumentException("a direct destination carries no ephemeral key"
-						+ " and view tag 0, not " + ephemeralKey.length() + " bytes and " + viewTag);
+					throw new IllegalArgumentException(
+						"a direct destination carries no ephemeral key" + " and view tag 0, not "
+							+ ephemeralKey.length() + " bytes and " + viewTag);
 				}
 			}
 			case STEALTH_V1, STEALTH_V2 -> {

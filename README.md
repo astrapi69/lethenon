@@ -2,9 +2,18 @@
 
 <div align="center">
 
-[![Java CI with Gradle](https://github.com/astrapi69/lethenon/actions/workflows/gradle.yml/badge.svg)](https://github.com/astrapi69/lethenon/actions/workflows/gradle.yml)
+[![Java CI with Gradle](https://github.com/astrapi69/lethenon/actions/workflows/gradle.yml/badge.svg?branch=develop)](https://github.com/astrapi69/lethenon/actions/workflows/gradle.yml)
+[![CodeQL](https://github.com/astrapi69/lethenon/actions/workflows/codeql.yml/badge.svg?branch=develop)](https://github.com/astrapi69/lethenon/actions/workflows/codeql.yml)
+[![Reproducible build](https://github.com/astrapi69/lethenon/actions/workflows/reproducible.yml/badge.svg?branch=develop)](https://github.com/astrapi69/lethenon/actions/workflows/reproducible.yml)
+[![Coverage Status](https://codecov.io/gh/astrapi69/lethenon/branch/develop/graph/badge.svg)](https://codecov.io/gh/astrapi69/lethenon)
+[![Mutation score](https://img.shields.io/badge/mutation%20score-96%25-brightgreen)](docs/COVERAGE_EXCEPTIONS.md#the-numbers)
 [![Open Issues](https://img.shields.io/github/issues/astrapi69/lethenon.svg?style=flat)](https://github.com/astrapi69/lethenon/issues)
-[![MIT license](http://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat)](http://opensource.org/licenses/MIT)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.astrapi69/lethenon.svg?label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.astrapi69/lethenon)
+[![Javadoc](https://www.javadoc.io/badge/io.github.astrapi69/lethenon.svg)](https://www.javadoc.io/doc/io.github.astrapi69/lethenon)
+[![MIT license](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat)](https://opensource.org/licenses/MIT)
+[![Java](https://img.shields.io/badge/Java-25-orange)](https://openjdk.org/projects/jdk/25/)
+[![Donate](https://img.shields.io/badge/donate-PayPal-ff2244.svg)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=MJ7V43GU2H386)
+[![Hits Of Code](https://hitsofcode.com/github/astrapi69/lethenon?branch=develop)](https://hitsofcode.com/github/astrapi69/lethenon/view?branch=develop)
 
 </div>
 
@@ -15,49 +24,112 @@ address, and its test network can run over Tor. It does not hide who pays or how
 amount of every transfer are public on the chain, because no proven post-quantum way to hide them
 exists yet ([Privacy, and its honest label](#privacy-and-its-honest-label)).
 
+The chain is called Lethenon, from
+[Lethe](https://en.wikipedia.org/wiki/Lethe), the river of forgetting. The name is the aim, not a
+description: the chain is a permanent record like any other, and it keeps the sender and the amount
+of every transfer. The name was checked against GitHub, Maven Central, npm, PyPI, crates.io and
+the coin listings before it was picked, because a name collision is cheaper to avoid than to fix.
+
+## Table of contents
+
+- [Status](#status)
+- [Installation](#installation)
+- [Command line](#command-line)
+- [A test network](#a-test-network)
+- [What it is not](#what-it-is-not)
+- [What it demonstrates](#what-it-demonstrates)
+- [The coin](#the-coin)
+- [Privacy, and its honest label](#privacy-and-its-honest-label)
+- [The shape](#the-shape)
+- [Documentation](#documentation)
+- [Verifying the release signatures](#verifying-the-release-signatures)
+- [Rebuilding a release](#rebuilding-a-release)
+- [Releasing](#releasing)
+- [How this project is made](#how-this-project-is-made)
+- [Want to help?](#want-to-help)
+
 ## Status
 
-Milestones 1 to 3 of [#2](https://github.com/astrapi69/lethenon/issues/2) are built - canonical
-encoding, Ed25519 and ML-DSA-65 signatures, proof of pun, a replay that verifies a chain from its
-bytes alone, one-time destinations and a balance computed from the chain - and milestone 4, a
-wallet that can be recovered, comes with a command line (below). Money paid to a one-time
-destination can now be spent again as well
-([#21](https://github.com/astrapi69/lethenon/issues/21)): the destination is the one-time public
-key `P = S + H(s)*B`, so a transfer out of it is verified by the same rule as any other, and only
-the holder of the spend key can sign it. Remaining gaps are open issues. The plan and the decisions behind it are
-in the issues: [#1](https://github.com/astrapi69/lethenon/issues/1) is the brainstorm with the
-reasoning, [#2](https://github.com/astrapi69/lethenon/issues/2) the cut into five milestones.
+The latest release is 0.10.0. The five milestones the project was cut into are built
+([#1](https://github.com/astrapi69/lethenon/issues/1) is the brainstorm with the reasoning,
+[#2](https://github.com/astrapi69/lethenon/issues/2) the cut):
+
+1. one signed transaction, one block, and a replay that verifies a chain from its bytes alone, with
+   one-time addresses in the format from the start, because an address format is a hard fork to
+   change later
+2. the same chain, post-quantum: Ed25519 and ML-DSA-65 signatures in one chain
+3. recipient unlinkability: one-time destinations that can be received on and spent from again
+   ([#21](https://github.com/astrapi69/lethenon/issues/21)), a balance computed from the chain, Tor as a
+   transport
+4. a wallet that can be recovered, from its 24 words or, in the library, from its Shamir shares
+   alone, and a command line for all of it
+5. a plugin for the desktop application [mystic-crypt-ui](https://github.com/astrapi69/mystic-crypt-ui)
+   ("Plugins > Lethenon"), which consumes exactly this library
+
+Beyond them there is a test network. There is no main chain yet: it starts with 1.0.0
+([ADR 0005](docs/adr/0005-main-chain-genesis.md)). What is left is in the
+[open issues](https://github.com/astrapi69/lethenon/issues); what is postponed, and why, is in
+[Privacy, and its honest label](#privacy-and-its-honest-label).
+
+Coming from 0.9.0 or earlier: the first write of 0.10.0 lifts a chain database to a format those
+versions refuse, and they refuse its `tleth1:` addresses too. The [change log](CHANGELOG.md) says what
+that means for going back, and what else each release brought.
+
+## Installation
+
+Lethenon needs **Java 25 or newer**, the library and the command line both.
 
 The **library** is on Maven Central; the **coin** is not sold and will not be - nobody can buy it,
 there is no liquidity pool and no listing, and a tradeable joke is a financial product with real
 losers.
 
+Gradle:
+
 ```groovy
-implementation "io.github.astrapi69:lethenon:0.8.1"
+implementation "io.github.astrapi69:lethenon:0.10.0"
 ```
 
-Milestone 5, the desktop plugin, lives in
-[mystic-crypt-ui#450](https://github.com/astrapi69/mystic-crypt-ui/issues/450) and consumes exactly
-this library.
+Maven:
 
-### Command line
+```xml
+<dependency>
+    <groupId>io.github.astrapi69</groupId>
+    <artifactId>lethenon</artifactId>
+    <version>0.10.0</version>
+</dependency>
+```
 
-`./gradlew installDist` builds `build/install/lethenon/bin/lethenon`. Two kinds of file: the chain
-file, which anybody can replay, and a wallet file, which only its password opens. A password is
-never an argument; it is the first line of standard input.
+The **command line** comes as a signed zip and tar.gz with every
+[GitHub release](https://github.com/astrapi69/lethenon/releases);
+[docs/testnet.md](docs/testnet.md) goes from the download to a running node, and
+[Verifying the release signatures](#verifying-the-release-signatures) says how to check it. From a
+clone, `./gradlew installDist` builds it as `build/install/lethenon/bin/lethenon`.
+
+## Command line
+
+Two kinds of file: the chain file, which anybody can replay, and a wallet file, which only its
+password opens. A password is never an argument; it is the first line of standard input.
 
 ```
-lethenon wallet create  --wallet holder.wallet          # prints the account and the 24 words
+lethenon wallet create  --wallet holder.wallet          # prints the account, the address and the 24 words
 lethenon wallet restore --wallet again.wallet           # stdin: the 24 words, then a new password
 lethenon mine    --testnet --chain test.lethenon --wallet holder.wallet   # block 0 of a test chain, its reward burned
 lethenon mine    --chain test.lethenon --wallet holder.wallet   # block 1, paying this wallet
 lethenon faucet  --chain test.lethenon --wallet holder.wallet --to <account>   # 1,000 LETH from the wallet block 1 paid
 lethenon send    --chain chain.lethenon --wallet w.wallet --to <account> --amount 12.5 --memo "..."
-lethenon send    --chain chain.lethenon --wallet w.wallet --to-address <view:spend> --amount 12.5
+lethenon send    --chain chain.lethenon --wallet w.wallet --to-address <address> --amount 12.5
 lethenon sweep   --chain chain.lethenon --wallet w.wallet       # one-time payments onto the account
 lethenon balance --chain chain.lethenon --wallet w.wallet       # replays the chain, asks nobody
+lethenon history --chain chain.lethenon --wallet w.wallet       # every movement of the wallet's money, the waiting ones last
 lethenon export  --chain chain.lethenon --to old.lethenon       # the chain as 0.5.0 reads it, waiting transfers too
 ```
+
+An account and a published address are written with their chain and a checksum,
+`tleth1:` on the test chain and `leth1:` on the main chain
+([ADR 0007](docs/adr/0007-address-format.md)): a mistyped or truncated one is refused before
+anything is signed, and one of the other chain too.
+`wallet create` prints both forms of each, because a wallet has the same keys on both chains; the
+old forms without a checksum are still taken on the test chain, with a notice.
 
 `--to` names an account and the chain shows who was paid; `--to-address` names the published
 address that `wallet create` and `balance` print, and the transfer then goes to a one-time
@@ -78,20 +150,20 @@ block pays its reward to a burn account, `Genesis.NOBODY`, from which no transfe
 nobody holds anything before somebody mines block 1 ([ADR 0005](docs/adr/0005-main-chain-genesis.md)).
 The main chain is never mined anew: its genesis block is fixed in the code on its start day and
 released as 1.0.0, and until then `mine` without `--testnet` refuses to start one. On a test chain
-block 1 pays the first wallet that mines on it, which is where the faucet pays from. A chain under `lethenon-1` or `lethenon-test-1`, the identifiers
-before 0.4.0, is refused with a message that names its successor (#137). A new
+block 1 pays the first wallet that mines on it, which is where the faucet pays from. A new
 cryptographic scheme runs on the test chain first ([ADR 0001](docs/adr/0001-new-cryptographic-constructions.md)).
 
 `send`, `faucet` and `sweep` sign transfers that wait beside the chain, in the same file; the next
 `mine` puts every waiting transfer into a block, replays the result and only then writes it. Since
 0.6.0 the chain file is an SQLite database, written one transaction per change and verified on
 every read, and a chain file of an earlier version is migrated on first use and kept as
-`<chain>.legacy` ([ADR 0006](docs/adr/0006-chain-database.md)). That copy is the chain as it was
+`<chain>.legacy` ([ADR 0006](docs/adr/0006-chain-database.md)); the command that migrates it says
+so in a line of its own, before anything else it prints about the chain (#219). That copy is the chain as it was
 then; `export` writes the chain as it is now as a chain file of 0.5.0, with its waiting transfers in
 `<file>.pending`, byte for byte what 0.5.0 writes, and overwrites nothing (#224). Exit codes: 0
 done, 1 refused with the reason on standard error, 2 a command line that was not understood.
 
-### A test network
+## A test network
 
 To run a node on it, without building anything: [docs/testnet.md](docs/testnet.md), "Join the
 testnet" - download and check, first start, Tor, mining with a test wallet, and a section for the
@@ -109,7 +181,8 @@ chain. There is no message that asks a node for a balance; a wallet still comput
 a chain file.
 
 ```
-lethenon node --chain a.lethenon --listen 18431 --mine --wallet miner.wallet   # starts a test chain and mines
+lethenon node --chain a.lethenon --listen 18431 --no-default-peers \
+    --mine --wallet miner.wallet                                                # starts a test chain and mines
 lethenon node --chain b.lethenon --listen 18432 --peer 127.0.0.1:18431         # takes the chain from a
 lethenon send --chain a.lethenon --wallet w.wallet --to <account> --amount 7 --node 127.0.0.1:18431
 lethenon balance --chain b.lethenon --wallet friend.wallet                      # from b's own copy
@@ -120,19 +193,22 @@ lethenon node --chain d.lethenon --listen 18431 --tx-proxy tor,127.0.0.1:9050 \
     --anonymous-inbound <56 characters>.onion:18484,127.0.0.1:18484   # own transfers only over Tor, reachable as an onion service
 ```
 
+There is no seed node at present, so a new node needs `--peer`. Without it, a node with an empty chain
+file or a copy of the test network's chain dials the seed nodes in the code, and holds the genesis
+block it takes from them to the hash it knows; it says so when it knows none.
+`--no-default-peers` turns that off, for a test chain of one's own. `--mine` mines on one thread, and
+`--threads N` lets it mine on N.
+
 A node keeps its chain file, and the transfers waiting in it, up to date while it runs.
-`send --node` hands the transfer to the node that serves the file named by `--chain`. A node
+`send --node` hands the transfer to the node that serves the file named by `--chain`. Without
+`--node`, `send` and `faucet` find that node in the file, which a listening node marks, and hand
+the transfer to it while it runs; a transfer written into the file past a node, by `sweep` or by
+another program, is taken into the node's pool at its next block (#299). A node
 with an empty file takes the genesis block from the first peer that answers; everything after
 it is verified block by block. The longer chain by cumulative work wins, and a fork is followed
 up to 500 blocks deep. While it runs, a node prints a status line once a minute (`--status-every`,
 0 for none): height, tip, peers, waiting transfers and the number of refusals, without their
 addresses.
-
-The chain is called Lethenon, from
-[Lethe](https://en.wikipedia.org/wiki/Lethe), the river of forgetting. The name is the aim, not a
-description: the chain is a permanent record like any other, and it keeps the sender and the amount
-of every transfer. The name was checked against GitHub, Maven Central, npm, PyPI, crates.io and
-the coin listings before it was picked, because a name collision is cheaper to avoid than to fix.
 
 ## What it is not
 
@@ -182,7 +258,8 @@ sign-up, no identity check, no telemetry.
 
 **Built of that so far:** the one-time destinations, spendable as well as receivable, and a balance
 that is computed instead of requested. `WalletScan` replays the chain and recognises its own
-payments with the view private key alone; `Wallet.oneTimeKey` blinds the spend key into the key
+payments with the view private key alone, and `WalletHistory` lists every movement of a wallet's
+money the same way (#266); `Wallet.oneTimeKey` blinds the spend key into the key
 that moves such a payment, which is the additive construction Monero uses, built in mystic-crypt
 rather than here (#21); and `NoBalanceQueryTest` keeps the whole chain package unable to name a
 networking type, so the property holds for every run rather than for one captured one. The Tor
@@ -223,7 +300,7 @@ against privacy: the literature survey records, for every candidate, which rule 
 not yet meet. The direction that would join the two halves is post-quantum proofs with a quantum
 proof model, and that is a research programme rather than a milestone.
 
-## The planned shape
+## The shape
 
 Decided in [#1](https://github.com/astrapi69/lethenon/issues/1), with the reasoning there:
 
@@ -240,15 +317,15 @@ Built on the libraries this family already publishes - [mystic-crypt](https://gi
 crypt-data and crypt-api over Bouncy Castle. This project writes formats and rules, and invents no
 primitives; when it uses a new construction, [ADR 0001](docs/adr/0001-new-cryptographic-constructions.md) says on what terms.
 
-## Milestones
+## Documentation
 
-1. one signed transaction, one block, and a replay that proves it - with one-time addresses in the
-   format from the start, because an address format is a hard fork to change later
-2. the same chain, post-quantum: both suites in one chain, with their measured sizes
-3. recipient unlinkability: one-time addresses end to end, no balance lookups, Tor transport
-4. a wallet that can be recovered from its Shamir shares alone
-5. an internal plugin for [mystic-crypt-ui](https://github.com/astrapi69/mystic-crypt-ui), once
-   milestone 4 is green
+- [Specification](docs/launch/specification.md) - what lethenon is, with the place in the code for each statement
+- [Join the testnet](docs/testnet.md) - from the download to a running node, a miner or a Raspberry Pi
+- [Two nodes over Tor](docs/tor.md) - the runbook for the Tor transport
+- [Architecture decision records](docs/adr) - new cryptography, privacy, network, Tor, genesis, chain database, addresses
+- [Post-quantum privacy, the literature](docs/research/pq-privacy-literature.md) - what was looked at, and which rule each candidate misses
+- [Coverage and mutation exceptions](docs/COVERAGE_EXCEPTIONS.md) - the mutation score, and every mutant that stays with its reason
+- [Security policy](SECURITY.md) and [change log](CHANGELOG.md)
 
 ## Verifying the release signatures
 
@@ -271,7 +348,7 @@ Maven Central:
 
 ```sh
 gpg --keyserver hkps://keys.openpgp.org --recv-keys 5B2FA6B11E298BC09287F423D8C403518C49CA75
-gpg --verify lethenon-0.4.0.jar.asc lethenon-0.4.0.jar
+gpg --verify lethenon-0.10.0.jar.asc lethenon-0.10.0.jar
 ```
 
 From 0.5.0 on, the GitHub release of every version also carries the command line, the content of
@@ -279,8 +356,8 @@ From 0.5.0 on, the GitHub release of every version also carries the command line
 (`.asc`) and a SHA-256 and a SHA-512 file next to it:
 
 ```sh
-gpg --verify lethenon-0.5.0.tar.gz.asc lethenon-0.5.0.tar.gz
-sha256sum -c lethenon-0.5.0.tar.gz.sha256
+gpg --verify lethenon-0.10.0.tar.gz.asc lethenon-0.10.0.tar.gz
+sha256sum -c lethenon-0.10.0.tar.gz.sha256
 ```
 
 gpg answers `Good signature` and prints the `Primary key fingerprint`, for a release signed by the
@@ -288,14 +365,53 @@ subkey also the `Subkey fingerprint`. Both have to be the ones above. The warnin
 not certified with a trusted signature" only says that you have not marked the key as trusted in your
 own keyring; the fingerprints are what to compare.
 
+## Rebuilding a release
+
+A signature says who released the files, not what they were built from. The five archives of a
+release - the jar, its `-sources.jar` and `-javadoc.jar`, and the command line's zip
+and tar.gz - can be rebuilt from the tag, with a JDK 25, and come out byte for byte the same
+(#314, #310):
+
+```sh
+git clone --branch RELEASE-0.10.0 https://github.com/astrapi69/lethenon.git
+cd lethenon
+./gradlew jar sourcesJar javadocJar distZip distTar -x test
+```
+
+Then compare the jars with the SHA-512 that Maven Central keeps next to each file, and the archives
+with the `.sha256` files of the GitHub release:
+
+```sh
+v=0.10.0
+for c in "" -sources -javadoc; do
+  echo "$(curl -fsS https://repo1.maven.org/maven2/io/github/astrapi69/lethenon/$v/lethenon-$v$c.jar.sha512)  build/libs/lethenon-$v$c.jar" | sha512sum -c
+done
+cd build/distributions
+for a in zip tar.gz; do
+  curl -fsSLO https://github.com/astrapi69/lethenon/releases/download/RELEASE-$v/lethenon-$v.$a.sha256
+  sha256sum -c lethenon-$v.$a.sha256
+done
+```
+
+Every line has to say `OK`. Nothing in the archives depends on the time of the build, the time zone,
+the language, the directory or the umask, and the build does not have to be the same JDK build as
+the one the release was made with: 0.9.0, the first release checked this way, rebuilt with Ubuntu's
+OpenJDK 25.0.5.1 gave all five files of the release, which CI built with Temurin. The workflow
+`reproducible.yml` builds every push and pull request twice in that way and fails when one archive
+differs.
+
 ## Releasing
 
 What a release consists of, in the order it is run (0.2.0 was the first one run this way):
 
 1. **One pull request** from `release/X.Y.Z` with `projectVersion` without `-SNAPSHOT`, the CHANGELOG
-   heading without "(unreleased)", the README's dependency line, and a FORMAT section that says what the
-   previous release does with what this one writes - measured against the published previous release,
-   not assumed.
+   heading without "(unreleased)", the version in the README's "Status" and "Installation" and in
+   docs/testnet.md, which `ReadmeTest` holds to the newest one of the CHANGELOG, the README's marks of
+   what was new on `develop` taken out, and a FORMAT section that says what the previous release does
+   with what this one writes - measured against the published previous release, not assumed. For the fix of a security advisory that is not published yet, the CHANGELOG entry
+   carries one neutral SECURITY line and nothing else: no advisory id and no description of the defect
+   or of its fix, for example "Fixes a security issue; its advisory follows once this release is on
+   Maven Central." The id and the description appear first in the advisory itself (step 6).
 2. **The consumer, against the candidate**: mystic-crypt-ui built against the candidate laid into
    `~/.m2` by hand (jar and pom, nothing signed), with `make bump-check GRADLE_FLAGS=-PuseMavenLocal`.
    The candidate is deleted from `~/.m2` afterwards.
@@ -314,9 +430,13 @@ What a release consists of, in the order it is run (0.2.0 was the first one run 
    pom, `-sources.jar`, `-javadoc.jar`, `.module`, and `gpg --verify` on each `.asc`.
 6. **GitHub release** from the CHANGELOG entry: the draft the distribution workflow made, with its
    eight files - the zip and the tar.gz, each with `.asc`, `.sha256` and `.sha512`. The notes come from
-   the CHANGELOG. The draft is published once step 5 has verified the artifacts on Central, by whoever
+   the CHANGELOG, and end with a line that links this README's "Rebuilding a release" for the version
+   (#310). The draft is published once step 5 has verified the artifacts on Central, by whoever
    runs the release; the approval in the Central Portal (step 4) stays the maintainer's. Before 0.5.0 a
-   release carried no binaries.
+   release carried no binaries. Where the release carries a security fix, its advisory is published
+   first, as soon as step 5 has verified the artifacts. Only then does the text of the GitHub release
+   name the advisory's id, and a pull request of its own against `develop` adds that id to the neutral
+   line of the CHANGELOG and changes nothing else: the description stays in the advisory.
 7. **`master` follows the release**: a fast-forward to the tagged commit
    (`git push origin "RELEASE-X.Y.Z^{}:master"`), otherwise a merge of the tag on `master`, never a
    force push. Afterwards `git diff RELEASE-X.Y.Z master` is empty. (`master` exists since 0.2.0; the
@@ -324,6 +444,18 @@ What a release consists of, in the order it is run (0.2.0 was the first one run 
 8. **Open the next cycle**: `projectVersion` to the next `-SNAPSHOT`, and a CHANGELOG section
    "(unreleased)" for whatever `develop` already carries beyond the tag.
 9. **The consumer follows**: mystic-crypt-ui's catalog moves to the release, with `make bump-check`.
+
+**A security fix on its way to a release.** Until its advisory is published, nothing public says that
+a change is the fix of an advisory, or describes the defect: not the branch name, not the commit
+message, not the title or the body of the pull request, not a test plan and not the CHANGELOG beyond
+the neutral line of step 1 (rules AG-032 and AG-117 of the
+[rules this family is developed by](https://github.com/astrapi69/astrapi69/blob/main/rules/core/security.md)).
+This holds whoever found the defect, the maintainer included ([SECURITY.md](SECURITY.md)). A fix made
+in an advisory's private fork reaches a public branch as one squash commit with a neutral message,
+because the commits of a pull request stay readable after it is merged. A patch release cut from a
+branch of its own follows the same steps. The steps come from mystic-crypt, where the pull request of
+the fix for 13.11.1 and its CHANGELOG entry described the fix about two hours before the advisory was
+published (astrapi69/mystic-crypt#337).
 
 ## How this project is made
 
@@ -339,12 +471,13 @@ MIT.
 
 Issues and pull requests are welcome at the
 [issues page](https://github.com/astrapi69/lethenon/issues). Pull requests go against `develop`,
-with tests.
+with tests; `./gradlew build` is what CI runs, `./gradlew spotlessApply` formats, and `make help`
+lists the rest.
 
 ## Donations
 
 If you like this project, a donation goes through
-[PayPal](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=B37J9DZF6G9ZC).
+[PayPal](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=MJ7V43GU2H386).
 
 The cryptocurrency donation addresses that used to stand here are deliberately gone from this one
 repository: on a project that is itself a coin, an address in the README reads like a way to buy
