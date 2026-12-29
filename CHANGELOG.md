@@ -19,7 +19,7 @@ that serves the chain file.** Three things to know before the update:
 
 SECURITY:
 
-- Fixes a security issue; its advisory follows once this release is on Maven Central.
+- Fixes a security issue; its advisory follows once this release is on Maven Central (GHSA-6vj6-wrhj-mw4c).
 
 FORMAT:
 
