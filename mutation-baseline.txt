@@ -333,6 +333,8 @@ io.github.astrapi69.lethenon.ChainDatabase | waiting | NegateConditionalsMutator
 io.github.astrapi69.lethenon.ChainDatabase | waitingIn | EmptyObjectReturnValsMutator | replaced return value with Collections.emptyList for io/github/astrapi69/lethenon/ChainDatabase::waitingIn
 io.github.astrapi69.lethenon.ChainDatabase | waitingIn | NegateConditionalsMutator | negated conditional
 # io.github.astrapi69.lethenon.ChainExport
+io.github.astrapi69.lethenon.ChainExport | create | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/ChainExport::create
+io.github.astrapi69.lethenon.ChainExport | inTheWay | EmptyObjectReturnValsMutator | replaced return value with "" for io/github/astrapi69/lethenon/ChainExport::inTheWay
 io.github.astrapi69.lethenon.ChainExport | requireADatabase | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.ChainExport | requireADatabase | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.ChainExport | requireFree | NegateConditionalsMutator | negated conditional
@@ -352,6 +354,7 @@ io.github.astrapi69.lethenon.ChainExport | to | VoidMethodCallMutator | removed 
 io.github.astrapi69.lethenon.ChainExport | to | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/ChainExport::requireFree
 io.github.astrapi69.lethenon.ChainExport | to | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/ChainExport::writeNew
 io.github.astrapi69.lethenon.ChainExport | to | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/ChainExport::writeNew
+io.github.astrapi69.lethenon.ChainExport | writeNew | VoidMethodCallMutator | removed call to java/io/OutputStream::write
 # io.github.astrapi69.lethenon.ChainFile
 io.github.astrapi69.lethenon.ChainFile | change | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/ChainDatabase::change
 io.github.astrapi69.lethenon.ChainFile | database | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/ChainFile::database
@@ -714,7 +717,6 @@ io.github.astrapi69.lethenon.SeedPhrase | eachWordOf | NegateConditionalsMutator
 io.github.astrapi69.lethenon.SeedPhrase | eachWordOf | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.SeedPhrase | eachWordOf | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.SeedPhrase | eachWordOf | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
-io.github.astrapi69.lethenon.SeedPhrase | eachWordOf | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.SeedPhrase | entropyOf | ConditionalsBoundaryMutator | changed conditional boundary
 io.github.astrapi69.lethenon.SeedPhrase | entropyOf | ConditionalsBoundaryMutator | changed conditional boundary
 io.github.astrapi69.lethenon.SeedPhrase | entropyOf | ConditionalsBoundaryMutator | changed conditional boundary
@@ -748,8 +750,6 @@ io.github.astrapi69.lethenon.SeedPhrase | entropyOf | NegateConditionalsMutator 
 io.github.astrapi69.lethenon.SeedPhrase | entropyOf | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.SeedPhrase | entropyOf | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/SeedPhrase::entropyOf
 io.github.astrapi69.lethenon.SeedPhrase | entropyOf | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/SeedPhrase::requireChecksum
-io.github.astrapi69.lethenon.SeedPhrase | entropyOf | VoidMethodCallMutator | removed call to io/github/astrapi69/mystic/crypt/secret/SecretBuffers::wipe
-io.github.astrapi69.lethenon.SeedPhrase | entropyOf | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.SeedPhrase | fromEntropy | EmptyObjectReturnValsMutator | replaced return value with Collections.emptyList for io/github/astrapi69/lethenon/SeedPhrase::fromEntropy
 io.github.astrapi69.lethenon.SeedPhrase | fromEntropy | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/SeedPhrase::eachWordOf
 io.github.astrapi69.lethenon.SeedPhrase | indexOfWord | NegateConditionalsMutator | negated conditional
@@ -757,15 +757,14 @@ io.github.astrapi69.lethenon.SeedPhrase | indexOfWord | PrimitiveReturnsMutator 
 io.github.astrapi69.lethenon.SeedPhrase | isKnownWord | BooleanTrueReturnValsMutator | replaced boolean return with true for io/github/astrapi69/lethenon/SeedPhrase::isKnownWord
 io.github.astrapi69.lethenon.SeedPhrase | isKnownWord | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.SeedPhrase | isKnownWord | NegateConditionalsMutator | negated conditional
-io.github.astrapi69.lethenon.SeedPhrase | lambda$phraseChars$1 | MathMutator | Replaced integer addition with subtraction
-io.github.astrapi69.lethenon.SeedPhrase | lambda$phraseChars$2 | NegateConditionalsMutator | negated conditional
+io.github.astrapi69.lethenon.SeedPhrase | lambda$phraseChars$0 | MathMutator | Replaced integer addition with subtraction
+io.github.astrapi69.lethenon.SeedPhrase | lambda$phraseChars$1 | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.SeedPhrase | lambda$toEntropy$0 | PrimitiveReturnsMutator | replaced int return with 0 for io/github/astrapi69/lethenon/SeedPhrase::lambda$toEntropy$0
-io.github.astrapi69.lethenon.SeedPhrase | lambda$toEntropy$3 | PrimitiveReturnsMutator | replaced int return with 0 for io/github/astrapi69/lethenon/SeedPhrase::lambda$toEntropy$3
+io.github.astrapi69.lethenon.SeedPhrase | lambda$toEntropy$1 | PrimitiveReturnsMutator | replaced int return with 0 for io/github/astrapi69/lethenon/SeedPhrase::lambda$toEntropy$1
 io.github.astrapi69.lethenon.SeedPhrase | lambda$wordsStartingWith$0 | BooleanFalseReturnValsMutator | replaced boolean return with false for io/github/astrapi69/lethenon/SeedPhrase::lambda$wordsStartingWith$0
 io.github.astrapi69.lethenon.SeedPhrase | lambda$wordsStartingWith$0 | BooleanTrueReturnValsMutator | replaced boolean return with true for io/github/astrapi69/lethenon/SeedPhrase::lambda$wordsStartingWith$0
 io.github.astrapi69.lethenon.SeedPhrase | parse | EmptyObjectReturnValsMutator | replaced return value with Collections.emptyList for io/github/astrapi69/lethenon/SeedPhrase::parse
 io.github.astrapi69.lethenon.SeedPhrase | parse | NegateConditionalsMutator | negated conditional
-io.github.astrapi69.lethenon.SeedPhrase | phraseChars | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/SeedPhrase::phraseChars
 io.github.astrapi69.lethenon.SeedPhrase | phraseChars | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/SeedPhrase::phraseChars
 io.github.astrapi69.lethenon.SeedPhrase | phraseChars | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/SeedPhrase::eachWordOf
 io.github.astrapi69.lethenon.SeedPhrase | phraseChars | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/SeedPhrase::eachWordOf
@@ -773,11 +772,9 @@ io.github.astrapi69.lethenon.SeedPhrase | requireChecksum | MathMutator | Replac
 io.github.astrapi69.lethenon.SeedPhrase | requireChecksum | MathMutator | Replaced bitwise AND with OR
 io.github.astrapi69.lethenon.SeedPhrase | requireChecksum | MathMutator | Replaced integer subtraction with addition
 io.github.astrapi69.lethenon.SeedPhrase | requireChecksum | NegateConditionalsMutator | negated conditional
-io.github.astrapi69.lethenon.SeedPhrase | requireChecksum | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.SeedPhrase | seed | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/SeedPhrase::seed
 io.github.astrapi69.lethenon.SeedPhrase | toEntropy | IncrementsMutator | Changed increment from 1 to -1
 io.github.astrapi69.lethenon.SeedPhrase | toEntropy | NegateConditionalsMutator | negated conditional
-io.github.astrapi69.lethenon.SeedPhrase | toEntropy | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/SeedPhrase::toEntropy
 io.github.astrapi69.lethenon.SeedPhrase | toEntropy | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/SeedPhrase::toEntropy
 io.github.astrapi69.lethenon.SeedPhrase | toEntropy | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/SeedPhrase::toEntropy
 io.github.astrapi69.lethenon.SeedPhrase | unknownWord | MathMutator | Replaced integer addition with subtraction
@@ -949,7 +946,6 @@ io.github.astrapi69.lethenon.TypedText | isSpace | BooleanTrueReturnValsMutator 
 io.github.astrapi69.lethenon.TypedText | lambda$asCharacterClass$0 | EmptyObjectReturnValsMutator | replaced return value with "" for io/github/astrapi69/lethenon/TypedText::lambda$asCharacterClass$0
 # io.github.astrapi69.lethenon.Wallet
 io.github.astrapi69.lethenon.Wallet | <init> | NegateConditionalsMutator | negated conditional
-io.github.astrapi69.lethenon.Wallet | <init> | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.Wallet | address | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::address
 io.github.astrapi69.lethenon.Wallet | close | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.Wallet | close | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/Wallet::close
@@ -958,27 +954,19 @@ io.github.astrapi69.lethenon.Wallet | close | VoidMethodCallMutator | removed ca
 io.github.astrapi69.lethenon.Wallet | close | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.Wallet | close | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.Wallet | create | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::create
-io.github.astrapi69.lethenon.Wallet | create | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::create
 io.github.astrapi69.lethenon.Wallet | create | VoidMethodCallMutator | removed call to java/security/SecureRandom::nextBytes
-io.github.astrapi69.lethenon.Wallet | create | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.Wallet | entropy | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::entropy
 io.github.astrapi69.lethenon.Wallet | entropy | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/Wallet::requireOpen
 io.github.astrapi69.lethenon.Wallet | fromPhrase | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::fromPhrase
 io.github.astrapi69.lethenon.Wallet | fromPhrase | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::fromPhrase
-io.github.astrapi69.lethenon.Wallet | fromPhrase | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::fromPhrase
-io.github.astrapi69.lethenon.Wallet | fromPhrase | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::fromPhrase
-io.github.astrapi69.lethenon.Wallet | fromPhrase | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
+io.github.astrapi69.lethenon.Wallet | keyPairAt | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::keyPairAt
 io.github.astrapi69.lethenon.Wallet | ofEntropy | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::ofEntropy
 io.github.astrapi69.lethenon.Wallet | oneTimeKey | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::oneTimeKey
 io.github.astrapi69.lethenon.Wallet | phrase | EmptyObjectReturnValsMutator | replaced return value with "" for io/github/astrapi69/lethenon/Wallet::phrase
-io.github.astrapi69.lethenon.Wallet | phrase | EmptyObjectReturnValsMutator | replaced return value with "" for io/github/astrapi69/lethenon/Wallet::phrase
-io.github.astrapi69.lethenon.Wallet | phrase | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.Wallet | phraseChars | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::phraseChars
 io.github.astrapi69.lethenon.Wallet | phraseChars | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/Wallet::requireOpen
 io.github.astrapi69.lethenon.Wallet | requireOpen | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.Wallet | restore | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::restore
-io.github.astrapi69.lethenon.Wallet | restore | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::restore
-io.github.astrapi69.lethenon.Wallet | restore | VoidMethodCallMutator | removed call to java/util/function/Consumer::accept
 io.github.astrapi69.lethenon.Wallet | sign | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.Wallet | sign | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::sign
 io.github.astrapi69.lethenon.Wallet | spendKey | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/Wallet::spendKey
@@ -1208,6 +1196,10 @@ io.github.astrapi69.lethenon.cli.NodeCommand | millisUntil | NegateConditionalsM
 io.github.astrapi69.lethenon.cli.NodeCommand | millisUntil | PrimitiveReturnsMutator | replaced long return with 0 for io/github/astrapi69/lethenon/cli/NodeCommand::millisUntil
 io.github.astrapi69.lethenon.cli.NodeCommand | millisUntil | PrimitiveReturnsMutator | replaced long return with 0 for io/github/astrapi69/lethenon/cli/NodeCommand::millisUntil
 io.github.astrapi69.lethenon.cli.NodeCommand | millisUntil | PrimitiveReturnsMutator | replaced long return with 0 for io/github/astrapi69/lethenon/cli/NodeCommand::millisUntil
+io.github.astrapi69.lethenon.cli.NodeCommand | missesASeed | BooleanTrueReturnValsMutator | replaced boolean return with true for io/github/astrapi69/lethenon/cli/NodeCommand::missesASeed
+io.github.astrapi69.lethenon.cli.NodeCommand | missesASeed | NegateConditionalsMutator | negated conditional
+io.github.astrapi69.lethenon.cli.NodeCommand | missesASeed | NegateConditionalsMutator | negated conditional
+io.github.astrapi69.lethenon.cli.NodeCommand | missesASeed | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.cli.NodeCommand | openWallet | NullReturnValsMutator | replaced return value with null for io/github/astrapi69/lethenon/cli/NodeCommand::openWallet
 io.github.astrapi69.lethenon.cli.NodeCommand | peersToDial | EmptyObjectReturnValsMutator | replaced return value with Collections.emptyList for io/github/astrapi69/lethenon/cli/NodeCommand::peersToDial
 io.github.astrapi69.lethenon.cli.NodeCommand | peersToDial | EmptyObjectReturnValsMutator | replaced return value with Collections.emptyList for io/github/astrapi69/lethenon/cli/NodeCommand::peersToDial
@@ -1233,9 +1225,11 @@ io.github.astrapi69.lethenon.cli.NodeCommand | run | NegateConditionalsMutator |
 io.github.astrapi69.lethenon.cli.NodeCommand | run | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.cli.NodeCommand | run | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.cli.NodeCommand | run | NegateConditionalsMutator | negated conditional
+io.github.astrapi69.lethenon.cli.NodeCommand | run | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.cli.NodeCommand | run | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/ChainFile::write
 io.github.astrapi69.lethenon.cli.NodeCommand | run | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/cli/ChainCommand::refuseAnOnionPeerWithoutTor
 io.github.astrapi69.lethenon.cli.NodeCommand | run | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/transport/Node::connectAll
+io.github.astrapi69.lethenon.cli.NodeCommand | run | VoidMethodCallMutator | removed call to java/io/PrintStream::println
 io.github.astrapi69.lethenon.cli.NodeCommand | run | VoidMethodCallMutator | removed call to java/io/PrintStream::println
 io.github.astrapi69.lethenon.cli.NodeCommand | run | VoidMethodCallMutator | removed call to java/io/PrintStream::println
 io.github.astrapi69.lethenon.cli.NodeCommand | run | VoidMethodCallMutator | removed call to java/io/PrintStream::println
@@ -1264,6 +1258,7 @@ io.github.astrapi69.lethenon.cli.NodeCommand | runUntilStopped | VoidMethodCallM
 io.github.astrapi69.lethenon.cli.NodeCommand | runUntilStopped | VoidMethodCallMutator | removed call to java/lang/Thread::interrupt
 io.github.astrapi69.lethenon.cli.NodeCommand | start | EmptyObjectReturnValsMutator | replaced return value with Collections.emptyList for io/github/astrapi69/lethenon/cli/NodeCommand::start
 io.github.astrapi69.lethenon.cli.NodeCommand | start | EmptyObjectReturnValsMutator | replaced return value with Collections.emptyList for io/github/astrapi69/lethenon/cli/NodeCommand::start
+io.github.astrapi69.lethenon.cli.NodeCommand | start | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.cli.NodeCommand | start | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.cli.NodeCommand | start | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.cli.NodeCommand | start | NegateConditionalsMutator | negated conditional
@@ -1982,6 +1977,7 @@ io.github.astrapi69.lethenon.transport.Node$1 | outgoing | PrimitiveReturnsMutat
 # io.github.astrapi69.lethenon.transport.Node$2
 io.github.astrapi69.lethenon.transport.Node$2 | dial | NegateConditionalsMutator | negated conditional
 io.github.astrapi69.lethenon.transport.Node$2 | dial | VoidMethodCallMutator | removed call to io/github/astrapi69/lethenon/transport/Node::connectAnonymously
+io.github.astrapi69.lethenon.transport.Node$2 | handshaking | EmptyObjectReturnValsMutator | replaced return value with Collections.emptySet for io/github/astrapi69/lethenon/transport/Node$2::handshaking
 io.github.astrapi69.lethenon.transport.Node$2 | maximum | PrimitiveReturnsMutator | replaced int return with 0 for io/github/astrapi69/lethenon/transport/Node$2::maximum
 io.github.astrapi69.lethenon.transport.Node$2 | outgoing | PrimitiveReturnsMutator | replaced int return with 0 for io/github/astrapi69/lethenon/transport/Node$2::outgoing
 # io.github.astrapi69.lethenon.transport.Outbound
