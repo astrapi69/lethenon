@@ -19,7 +19,9 @@
 # as detected has to stay detected (strictness lenient: a mutant that is gone or new fails nothing,
 # it is only said). The accepted state is a pull request's diff of the file. To write it, or to
 # accept a new one, start this workflow by hand with ratchet-mode update and take the file from the
-# artifact mutation-baseline of that run; so does a run whose check found a difference.
+# artifact mutation-baseline of that run; so does a run whose check found a difference. Every check
+# writes its counts and the changed mutants to the summary of the job "floor", and as a page,
+# mutation-ratchet.html, into the artifact mutation-report, beside the merged mutations.xml.
 #
 # A red run on develop is fixed before anything else: a part that is red, a part without a report,
 # a score below the floor and a mutant that is no longer detected all turn the job "floor" red.
@@ -187,10 +189,19 @@ jobs:
       # schedule or of a pull request has no input, so it checks.
       - name: The mutation ratchet on the merged report
         if: ${{ !cancelled() && hashFiles('merged/mutations.xml') != '' }}
-        uses: astrapi69/mutation-ratchet@73b13e8e7999ef593ebf4256f7496010f63b0521 # v1.3.0
+        uses: astrapi69/mutation-ratchet@a07c797ffff4129634d280752776e171a8a8dad2 # v1.4.0
         with:
           report: merged/mutations.xml
           baseline: mutation-baseline.txt
           mode: ${{ inputs.ratchet-mode || 'check' }}
           strictness: lenient
           artifact-name: mutation-baseline
+          html-report: merged/mutation-ratchet.html
+      - name: Keep the merged report and the page of the ratchet
+        if: ${{ !cancelled() && hashFiles('merged/mutations.xml') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: merged
+          if-no-files-found: error
+          retention-days: 14
