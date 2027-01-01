@@ -206,9 +206,12 @@ method with callers is pinned by a test rather than listed:
   what the peer sends after that fails. `BootstrapTest.theBootstrap_readsWhatAPeerStillSends_andEndsOnceThePeerHasClosed`
   takes a peer that relays a block after it has seen the bootstrap's direction end, and asserts that the block goes
   out and that `genesisFrom` returns only once the peer is closing its side. The entry here called the mutant
-  equivalent, because what `genesisFrom` returns is the same either way; what the peer sees is not. Tried: the call
-  removed, the test fails in three runs out of three, the peer's relayed block with `java.net.SocketException:
-  Broken pipe`.
+  equivalent, because what `genesisFrom` returns is the same either way; what the peer sees is not. The mutant
+  survived again in run [53153051673](https://github.com/astrapi69/lethenon/actions/runs/53153051673): the relayed
+  block had 1 KiB, which fits into the client's receive buffer between the end of its direction and the close of its
+  socket, so the peer could be done first. It has 2 MiB now, more than the buffers of both sockets take. Tried: the
+  call removed, with sixteen busy processes on four cores beside the test: it fails in 5000 runs out of 5000, the
+  peer's relayed block with `java.net.SocketException: Broken pipe`; with 1 KiB it passed in 1151 of 5000.
 
 ## transport-R-S-T-W
 
