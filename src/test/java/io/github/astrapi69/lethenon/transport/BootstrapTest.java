@@ -61,8 +61,14 @@ import io.github.astrapi69.lethenon.Chain;
 class BootstrapTest
 {
 
-	/** The size of the block a peer relays after its answer; nobody decodes it */
-	private static final int RELAYED_BLOCK_BYTES = 1024;
+	/**
+	 * The size of the block a peer relays after its answer; nobody decodes it. It is more than the
+	 * buffers of the two sockets take, so it goes out only while the other side reads
+	 */
+	private static final int RELAYED_BLOCK_BYTES = 2 * 1024 * 1024;
+
+	/** The send buffer of the peer's socket; without a limit the whole block fits into it */
+	private static final int PEER_SEND_BUFFER_BYTES = 256 * 1024;
 
 	/** Block 0 alone: nothing here spends, so the holder's block 1 would only shift the heights */
 	private final List<BlockBody> genesis = testGenesis(Bytes.of(new byte[] { 1 })).subList(0, 1);
@@ -117,6 +123,7 @@ class BootstrapTest
 			Future<IOException> howThePeerSawTheEnd = thread.submit(() -> {
 				try (Socket socket = server.accept())
 				{
+					socket.setSendBufferSize(PEER_SEND_BUFFER_BYTES);
 					DataInputStream in = new DataInputStream(socket.getInputStream());
 					DataOutputStream out = new DataOutputStream(socket.getOutputStream());
 					Frames.write(out, new Frame(MessageType.HELLO, Hello.of(genesis).encode()));
